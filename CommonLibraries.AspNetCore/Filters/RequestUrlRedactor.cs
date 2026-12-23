@@ -24,11 +24,14 @@ public static partial class RequestUrlRedactor
     public static bool IsSensitive(string parameterName) =>
         CredentialNameRules.IsCredential(parameterName);
 
-    /// <summary>The <c>GetDisplayUrl()</c> shape (scheme://host/path?query) with the query redacted.</summary>
+    /// <summary>
+    /// The URL of the request with the query redacted. The path stays encoded: a line break in it could otherwise write a line of
+    /// its own into the log.
+    /// </summary>
     public static string FormatForLog(HttpRequest request) =>
         string.Concat(
             request.Scheme, "://", request.Host.Value,
-            request.PathBase.Value, request.Path.Value,
+            request.PathBase.ToUriComponent(), new PathString(RedactUrlsIn(RedactPathAndQuery(request.Path.Value))).ToUriComponent(),
             RedactQuery(request.QueryString.Value));
 
     /// <summary>

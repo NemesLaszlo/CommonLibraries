@@ -36,7 +36,7 @@ internal sealed class FrontendService(IWebHostEnvironment environment, IOptions<
             await sendAsync(context, file, next);
         else if (_prefixes.Contains(path))
             // Without the slash, the browser would look for the files of this page next to it, at the root.
-            context.Response.Redirect($"{context.Request.PathBase}{path}/{context.Request.QueryString}");
+            context.Response.Redirect($"{context.Request.PathBase}{context.Request.Path}/{context.Request.QueryString}");
         else
             await next(context);
     }
