@@ -31,7 +31,7 @@ public static partial class RequestUrlRedactor
     public static string FormatForLog(HttpRequest request) =>
         string.Concat(
             request.Scheme, "://", request.Host.Value,
-            request.PathBase.ToUriComponent(), new PathString(RedactUrlsIn(request.Path.Value)).ToUriComponent(),
+            request.PathBase.ToUriComponent(), new PathString(RedactPathAndQuery(request.Path.Value)).ToUriComponent(),
             RedactQuery(request.QueryString.Value));
 
     /// <summary>
