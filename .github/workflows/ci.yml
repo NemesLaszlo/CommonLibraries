@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call: # release.yml runs these checks before it creates the release
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet build -c Release
+      - run: dotnet test -c Release --no-build
+
+  servers:
+    name: Databases and sample
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMMONLIBRARIES_LIVE_TESTS: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Start PostgreSQL, SQL Server, MySQL and Redis
+        run: docker compose -f CommonLibraries.Tests/compose.yaml up -d --wait --wait-timeout 180
+      - run: dotnet build -c Release
+      - run: dotnet test -c Release --no-build --filter TestCategory=Live
+      - name: Run the sample
+        working-directory: samples/BookStore
+        run: |
+          dotnet run -c Release --no-build -- database migrations migrate
+          dotnet run -c Release --no-build -- database populate --record-count 100
+          dotnet run -c Release --no-build &
+          curl -sf --retry 30 --retry-delay 1 --retry-all-errors http://localhost:5080/ | grep -q 'Book store'
+          curl -sf 'http://localhost:5080/api/books?count=5' | grep -q '"totalItemCount":100'
+      - name: Server logs
+        if: failure()
+        run: docker compose -f CommonLibraries.Tests/compose.yaml logs --tail 50
+
+  format:
+    name: Format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet format --verify-no-changes
+
+  dependencies:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate

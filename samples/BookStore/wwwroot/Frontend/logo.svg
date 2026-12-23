@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Common Libraries: three stacked layers held between two braces">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#background)"/>
+  <g fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M70 58c-18 0-24 9-24 25v21c0 14-5 21-16 24 11 3 16 10 16 24v21c0 16 6 25 24 25"/>
+    <path d="M186 58c18 0 24 9 24 25v21c0 14 5 21 16 24-11 3-16 10-16 24v21c0 16-6 25-24 25"/>
+  </g>
+  <g fill="#fff">
+    <path d="M128 70l48 25-48 25-48-25z"/>
+    <path d="M94 113.3l34 17.7 34-17.7 14 7.300-48 25-48-25z" opacity=".88"/>
+    <path d="M94 138.900l34 17.7 34-17.7 14 7.300-48 25-48-25z" opacity=".72"/>
+  </g>
+</svg>

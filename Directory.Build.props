@@ -1,0 +1,25 @@
+<Project>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <!-- Also needed by the analyzer that finds unused usings. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Only in this repository's CI: a project that uses the libraries as a submodule may build them with a newer SDK. -->
+    <TreatWarningsAsErrors Condition="'$(GITHUB_REPOSITORY)' == 'NemesLaszlo/CommonLibraries'">true</TreatWarningsAsErrors>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- One version for the three libraries; the release tag has to match it. They are used as source, not as packages. -->
+    <Version>1.0.0</Version>
+    <Authors>László Nemes</Authors>
+    <Copyright>Copyright (c) 2026 László Nemes</Copyright>
+    <RepositoryUrl>https://github.com/NemesLaszlo/CommonLibraries</RepositoryUrl>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,2 @@
+<!-- Empty on purpose: without it, MSBuild would apply the Directory.Build.targets of a solution that holds this repository as a submodule. -->
+<Project />

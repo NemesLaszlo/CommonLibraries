@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- ASP.NET Core comes from the shared framework, not from packages. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Community.Microsoft.Extensions.Caching.PostgreSql" />
+    <PackageReference Include="Microsoft.Extensions.Caching.SqlServer" />
+    <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" />
+    <PackageReference Include="Pomelo.Extensions.Caching.MySql" />
+  </ItemGroup>
+
+  <ItemGroup Label="Named here, so an application gets the versions without known vulnerabilities too">
+    <PackageReference Include="MySqlConnector" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../CommonLibraries.AspNetCore/CommonLibraries.AspNetCore.csproj" />
+    <InternalsVisibleTo Include="CommonLibraries.Tests" />
+  </ItemGroup>
+
+</Project>

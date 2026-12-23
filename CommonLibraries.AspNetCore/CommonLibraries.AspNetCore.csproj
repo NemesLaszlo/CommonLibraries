@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- ASP.NET Core comes from the shared framework, not from packages. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommandLineParser" />
+    <PackageReference Include="Serilog.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../CommonLibraries.Core/CommonLibraries.Core.csproj" />
+    <InternalsVisibleTo Include="CommonLibraries.Tests" />
+  </ItemGroup>
+
+</Project>

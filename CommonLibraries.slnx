@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="CommonLibraries.AspNetCore/CommonLibraries.AspNetCore.csproj" />
+  <Project Path="CommonLibraries.Caching/CommonLibraries.Caching.csproj" />
+  <Project Path="CommonLibraries.Core/CommonLibraries.Core.csproj" />
+  <Project Path="CommonLibraries.Tests/CommonLibraries.Tests.csproj" />
+  <Folder Name="/samples/">
+    <Project Path="samples/BookStore/BookStore.csproj" />
+  </Folder>
+</Solution>

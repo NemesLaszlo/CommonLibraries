@@ -1,0 +1,43 @@
+# The databases of the tests in Live/:
+#   docker compose -f CommonLibraries.Tests/compose.yaml up -d --wait
+#   COMMONLIBRARIES_LIVE_TESTS=1 dotnet test
+# The password protects nothing: the containers hold no data and listen on this machine only.
+name: commonlibraries-tests
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: CommonLibs_1
+    ports: ["127.0.0.1:25432:5432"]
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U postgres
+      interval: 2s
+      retries: 60
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: CommonLibs_1
+      MYSQL_DATABASE: cache
+    ports: ["127.0.0.1:23306:3306"]
+    healthcheck:
+      # Over TCP: the server that only prepares the data folder listens on its socket alone.
+      test: mysqladmin ping -h 127.0.0.1 -uroot -pCommonLibs_1
+      interval: 2s
+      retries: 60
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: CommonLibs_1
+    ports: ["127.0.0.1:21433:1433"]
+    healthcheck:
+      test: /opt/mssql-tools18/bin/sqlcmd -C -S 127.0.0.1 -U sa -P CommonLibs_1 -Q "SELECT 1"
+      interval: 2s
+      retries: 60
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:26379:6379"]
+    healthcheck:
+      test: redis-cli ping
+      interval: 2s
+      retries: 60
