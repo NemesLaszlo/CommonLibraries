@@ -12,7 +12,7 @@
     <PackageVersion Include="Microsoft.Extensions.Caching.SqlServer" Version="10.0.14" />
     <PackageVersion Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.14" />
     <PackageVersion Include="Pomelo.Extensions.Caching.MySql" Version="2.2.1" />
-    <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
+    <PackageVersion Include="Serilog.AspNetCore" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup Label="Raised above what the packages ask for, because those versions have known vulnerabilities">
