@@ -81,6 +81,18 @@ public class RedactionTests
         Assert.That(work.Wait(4000, cancelToken), Is.True);
     }
 
+    [TestCase("/books/5", "/books/5")]
+    [TestCase("/a\r\nFake line", "/a%0D%0AFake%20line")]
+    [TestCase("/cb?token=hidden", "/cb%3Ftoken=***")]
+    [TestCase("", "")]
+    public void A_path_cannot_write_a_line_of_its_own(string path, string expected)
+    {
+        var request = new DefaultHttpContext().Request;
+        (request.Scheme, request.Host, request.PathBase, request.Path) = ("https", new HostString("a.example"), "/app", path);
+        request.QueryString = new QueryString("?token=hidden&a=1");
+        Assert.That(RequestUrlRedactor.FormatForLog(request), Is.EqualTo($"https://a.example/app{expected}?token=***&a=1"));
+    }
+
     [Test]
     public void The_enricher_looks_into_every_kind_of_value()
     {
