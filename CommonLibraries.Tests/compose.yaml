@@ -5,7 +5,7 @@
 name: commonlibraries-tests
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_PASSWORD: CommonLibs_1
     ports: ["127.0.0.1:25432:5432"]
