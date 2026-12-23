@@ -85,6 +85,7 @@ public class RedactionTests
     [TestCase("/a\r\nFake line", "/a%0D%0AFake%20line")]
     [TestCase("/cb?token=hidden", "/cb%3Ftoken=***")]
     [TestCase("/x?a=b c&token=hidden", "/x%3Fa=b%20c&token=***")]
+    [TestCase("/to/https://user:hidden@b.example", "/to/https://user:***@b.example")]
     [TestCase("", "")]
     public void A_path_cannot_write_a_line_of_its_own(string path, string expected)
     {
