@@ -17,7 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **CommonLibraries.Caching** uses MySqlConnector 3.0.0 instead of 2.6.2. A project that references version 2 itself has to
   update it too.
-- The packages of Microsoft are at 10.0.16.
+- Microsoft's packages for Entity Framework Core, the caches and cryptography are at 10.0.16.
 
 ## [1.0.0] - 2026-12-23
 
