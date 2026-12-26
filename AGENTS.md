@@ -16,7 +16,7 @@ libraries need. Contributors do not have to use it; `CONTRIBUTING.md` is enough 
 Also: `investigate` (root cause before fixing a bug you do not understand), `security-scan` (before a release),
 `unslop` (every text a person will read).
 
-A change is **small** when it touches a few files and none of the public API, stored data, credentials or the
+A change is **small** when it touches a few files and none of the public API, settings, stored data, credentials or the
 workflows. Anything else gets a plan.
 
 ## How a change lands
@@ -82,6 +82,28 @@ docker compose -f CommonLibraries.Tests/compose.yaml up -d --wait
 COMMONLIBRARIES_LIVE_TESTS=1 dotnet test -c Release --filter TestCategory=Live
 docker compose -f CommonLibraries.Tests/compose.yaml down
 ```
+
+### Code
+
+- In `CommonLibraries.AspNetCore`, a feature that is switched on has a folder with its code, its settings and a `Startup.cs`
+  that extends `CommonServicesBuilder` or `CommonInitBuilder`. Methods for the host are in `StartupHelper.cs`, filters and base
+  services in `CommonBuilders.cs`, and caches extend `CacheServicesBuilder`. Nothing registers itself or scans assemblies.
+- File-scoped namespaces, and an XML comment on every public member of the libraries: a warning of the build, an error in CI.
+  Aim for lines up to 140 characters; nothing checks that. Private names are written in more than one way: follow the file you are in.
+- Package versions are in `Directory.Packages.props` only. One raised because of a vulnerability is in the group that says so.
+- `Directory.Build.targets` is empty on purpose. It keeps the settings of the solution around the submodule out.
+
+### Environment and tests
+
+- Any .NET 10 SDK (`global.json` takes the newest feature band). `dotnet test` needs nothing else: SQLite in memory.
+- The servers of the live tests listen on this computer only: PostgreSQL 25432, SQL Server 21433, MySQL 23306, Redis 26379.
+  A
+  test makes a database with a name of its own and deletes it. The cache tests leave a table behind, which goes with
+  `docker compose down`.
+- On MySQL, the live tests cover only the cache, and taking and releasing the migration lock. No test migrates a MySQL
+  database: say so when a change touches migrations, schemas, `Populate` or the `database` commands.
+- The sample runs from its folder with `dotnet run`, http://localhost:5080. It migrates its database at the start; before
+  that, `dotnet run -- database migrations migrate` does it for the other `database` commands.
 
 ### Hard invariants and one-way doors
 

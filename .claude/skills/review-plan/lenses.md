@@ -25,7 +25,7 @@ conflict; a silent one is a blocker.
 ## omissions (correctness)
 
 Read `REVIEW.md`, the hard invariants and the code the plan changes, and list what they require that the plan does
-not mention: the async twin of a sync method, the other direction of a type mapping, a test suite that should run, a docs or changelog update, cache
+not mention: another database engine, a second server that starts at the same time, a line in the sample, a test suite that should run, a docs or changelog update, cache
 invalidation, a permission check, cleanup of what the tests create, the rollback.
 
 ## facts (correctness)

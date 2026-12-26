@@ -313,3 +313,13 @@ If the feature changes or new information surfaces:
 3. **Update the plan** — Show what changed and why
 4. **Re-confirm agent assignments** — Ensure they still make sense
 
+## Project notes (CommonLibraries)
+
+- Say which of the three projects a change belongs to, and why not the one below it. For a new package, name the project and
+  the license.
+- A new feature names: its folder, its method on a `Common()` builder if it is switched on, its settings with their defaults, the guide in
+  `docs/`, its use in `samples/BookStore`, and the line in `CHANGELOG.md`.
+- Settings, tables, stored values and command line options are only added to, and a new column makes every application add a
+  migration. A plan that needs one asks the owner first.
+- `REVIEW.md` has the project lenses `several-servers`, `every-engine` and `request-pipeline`. Answer them in the plan, and name the
+  engines on which each task is proven.

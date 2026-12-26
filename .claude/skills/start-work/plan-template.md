@@ -1,7 +1,7 @@
 # Plan folder
 
 A non-trivial change gets a folder in the git-ignored `_Plans/`, named `<topic>-YYYY-MM` (the month it started), for
-example `_Plans/range-parameters-2026-11/`. When the work is done and the owner says so, the folder moves to
+example `_Plans/valkey-cache-2027-01/`. When the work is done and the owner says so, the folder moves to
 `_Plans/_Done/`. A done plan is a record of what was decided and why at the time, not a spec to keep current.
 
 | File | Holds | Written by |

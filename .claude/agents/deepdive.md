@@ -185,3 +185,17 @@ If Clean Code Architect sends you questions or needs more analysis:
 - Your job is to give Clean Code Architect everything it needs to succeed
 - Be the expert who explains the "what" and "why"
 - Clean Code Architect handles the "how" (implementation)
+
+## Project notes (CommonLibraries)
+
+- Read the start-up code first: what is on, and in which order. `samples/BookStore/Program.cs` shows the intended
+  one. Look for a missing or misplaced `Common()` call.
+- Migrations: `MigrateWithLockAsync` goes on **without** the lock when it cannot open one, or after it waited for another
+  server (10 minutes by default), and only logs a warning. Look for that line before you look for a race. SQLite has no lock.
+- Jobs: the schedule of a hosted job starts with `InitializeHostedJobs()`, if its `Enabled` is true, which is not the
+  default. The state of a long-running job is in the table of `LongPollingJobInfo`, with the server in `InstanceId` if the
+  application sets one. With `CacheOptions` the caller gets the state from the cache, and a job whose server died stays `Running`.
+- A missing header or log line: look at the order of the middleware, and whether the response had already started.
+- Reproduce with `TestApp` (`CommonLibraries.Tests/Infrastructure/`) and `TestLog`, which keeps what was logged. What only one
+  engine does needs `Live/` and its server.
+- Commands, checks and invariants are in `AGENTS.md`.
