@@ -14,7 +14,7 @@ services:
       interval: 2s
       retries: 60
   mysql:
-    image: mysql:26.7
+    image: mysql:9.7 # the LTS version; the ones in between get fixes for three months only
     environment:
       MYSQL_ROOT_PASSWORD: CommonLibs_1
       MYSQL_DATABASE: cache
