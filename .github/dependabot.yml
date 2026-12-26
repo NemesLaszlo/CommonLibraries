@@ -34,3 +34,7 @@ updates:
     directory: /CommonLibraries.Tests
     schedule:
       interval: monthly
+    # The tests stay on an LTS version of MySQL. The next one is chosen by hand.
+    ignore:
+      - dependency-name: "mysql"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
