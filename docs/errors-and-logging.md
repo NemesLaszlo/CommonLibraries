@@ -76,7 +76,8 @@ This covers the URLs in the values of a log line (`"Calling {Url}", url`), also 
 ASP.NET Core itself, in the header `Referer` and inside another parameter. The password in `https://user:password@host` is
 hidden too. Headers are logged at the level Debug only.
 
-Line breaks and other control characters in the URL and the headers of a request are written encoded, as `%0D`.
+Line breaks and other control characters except tabs are encoded in the URL, the headers and the method of a request: a
+carriage return is written as `%0D`.
 
 Not recognised are a credential in the path of a URL or in free text, and everything that is not a value: an interpolated
 message (`$"Calling {url}"`) and the text of an exception.

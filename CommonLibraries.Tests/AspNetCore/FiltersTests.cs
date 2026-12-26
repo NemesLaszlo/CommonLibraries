@@ -27,6 +27,9 @@ public class FiltersController : ControllerBase
     [HttpGet("ok")]
     public string Get() => "fine";
 
+    [Route("any")]
+    public string GetByAnyMethod() => "fine";
+
     [HttpGet("missing")]
     public string GetMissing() => throw new AppException<TestError>(TestError.NotFound, new { Id = 5 }, "There is no such book", 404);
 
@@ -159,6 +162,18 @@ public class FiltersTests
             Assert.That(string.Join("\n", lines), Does.Not.Contain("hidden"));
             Assert.That(lines, Has.Some.Contains("access_token=***&page=2"));
         });
+    }
+
+    [Test]
+    public async Task A_method_cannot_write_a_line_of_its_own()
+    {
+        // The test server takes any method. In an application, X-HTTP-Method-Override can set one like this.
+        await _app.GetTestServer().SendAsync(context =>
+        {
+            context.Request.Method = "GET\u001b[2K";
+            context.Request.Path = "/filters/any";
+        });
+        Assert.That(_log.Text, Does.Contain("Request starting on GET%1B[2K http"));
     }
 
     [Test]

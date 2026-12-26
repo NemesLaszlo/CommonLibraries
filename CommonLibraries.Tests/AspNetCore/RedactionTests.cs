@@ -138,6 +138,17 @@ public class RedactionTests
     }
 
     [Test]
+    public void A_request_cannot_write_a_line_into_the_events_of_other_libraries()
+    {
+        var sink = new EventSink();
+        using var log = new LoggerConfiguration().Enrich.With<RequestUrlRedactingEnricher>().WriteTo.Sink(sink).CreateLogger();
+        log.Information("{Method:l} {PathBase:l}{Path:l}{QueryString:l} {RequestPath:l}", "G\u001bET", "/app", "/a\nFake", "?token=hid\rden&a=\t1", "/a\nFake");
+        log.Information("{Text:l}", "two\nlines stay");
+        Assert.That(sink.Events[0].RenderMessage(), Is.EqualTo("G%1BET /app/a%0AFake?token=***&a=\t1 /a%0AFake"));
+        Assert.That(sink.Events[1].RenderMessage(), Is.EqualTo("two\nlines stay"));
+    }
+
+    [Test]
     public void Log_levels_can_be_changed_and_reset()
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>

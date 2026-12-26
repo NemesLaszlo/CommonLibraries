@@ -7,8 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
-- Line breaks and other control characters in the query, the headers and the method of a request are encoded in the log. A
-  caller could change how a log looks in a terminal.
+- Line breaks and other control characters except tabs are encoded in the logged URL, headers and method of a request, also
+  in the lines of ASP.NET Core. A caller could change how a log looks in a terminal.
 - `UseFrontend` no longer redirects to another site when an application trusts `X-Forwarded-Prefix` from everyone.
 
 ## [1.0.0] - 2026-12-23
