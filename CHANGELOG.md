@@ -5,6 +5,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-26
+
+### Security
+
+- **CommonLibraries.Caching** uses MySqlConnector 3.1.0, which closes three security holes. The connection could trust a
+  server with a wrong certificate, and could send Windows credentials to it:
+  [GHSA-7mx5-fvfm-f6jj](https://github.com/mysql-net/MySqlConnector/security/advisories/GHSA-7mx5-fvfm-f6jj),
+  [GHSA-w59r-f6h9-v29h](https://github.com/mysql-net/MySqlConnector/security/advisories/GHSA-w59r-f6h9-v29h),
+  [GHSA-jx6c-6rxp-3j2m](https://github.com/mysql-net/MySqlConnector/security/advisories/GHSA-jx6c-6rxp-3j2m).
+
+  With `SslMode=VerifyCA` or `VerifyFull`, connections that worked before can fail now, for example when the certificate of
+  the server is revoked. Read the [notes of MySqlConnector](https://github.com/mysql-net/MySqlConnector/releases/tag/3.1.0)
+  before the update. Projects without the MySQL cache are not affected.
+
 ## [1.0.1] - 2026-12-26
 
 ### Security
@@ -31,6 +45,7 @@ First release.
   `appsettings.json`, Razor views as text.
 - **CommonLibraries.Caching**: the same cache on Redis, SQL Server, PostgreSQL or MySQL.
 
-[Unreleased]: https://github.com/NemesLaszlo/CommonLibraries/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/NemesLaszlo/CommonLibraries/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/NemesLaszlo/CommonLibraries/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/NemesLaszlo/CommonLibraries/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/NemesLaszlo/CommonLibraries/releases/tag/v1.0.0
