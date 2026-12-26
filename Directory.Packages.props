@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup Label="Raised above what the packages ask for, because those versions have known vulnerabilities">
-    <PackageVersion Include="MySqlConnector" Version="3.0.0" />
+    <PackageVersion Include="MySqlConnector" Version="3.1.0" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
   </ItemGroup>
 
