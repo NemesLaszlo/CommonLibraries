@@ -11,12 +11,14 @@ want through the `Common()` builders. Several servers and four database engines 
 
 ## Where to work
 
+A file without a folder is in the folder of the one before it, a test class in the test project.
+
 | If the task touches... | Work in | Read first | Proven by (`CommonLibraries.Tests/`) |
 |---|---|---|---|
 | Contexts, schemas, migrations and their lock | `CommonLibraries.Core/Database/` | `docs/database.md` | `Core/SchemaTests`, `Core/ModelOrderAndPopulateTests`, `Live/LiveTests` (the lock) |
 | Paging and order | `CommonLibraries.Core/Pagination/` | `docs/queries.md` | `Core/QueryHelperTests` |
 | Encryption and other extensions | `CommonLibraries.Core/Extensions/` | `docs/queries.md`, Other extensions | `Core/EncryptExtensionsTests`, `Core/ExtensionsTests` |
-| Error responses, input checks, credentials in logs | `CommonLibraries.Core/ErrorHandling/`, `CommonLibraries.AspNetCore/Filters/` and `Services/LogHelperService/` | `docs/errors-and-logging.md` | `AspNetCore/FiltersTests`, `RedactionTests` |
+| Error responses, input checks, credentials in logs | `CommonLibraries.Core/ErrorHandling/`, `CommonLibraries.AspNetCore/Filters/`, `CommonLibraries.AspNetCore/Services/LogHelperService/` | `docs/errors-and-logging.md` | `AspNetCore/FiltersTests`, `RedactionTests` |
 | Scheduled and long-running jobs | `HostedJobs/`, `LongPollingJobs/` in `CommonLibraries.AspNetCore/` | `docs/jobs.md` | `AspNetCore/HostedJobsTests`, `LongPollingJobsTests` |
 | The `database` commands | `DatabaseCli/`, `Cli/` in `CommonLibraries.AspNetCore/` | `docs/database.md` | `AspNetCore/CliTests`, `DatabaseCopyTests`, `Live/LiveTests` |
 | CORS, headers, hosting a frontend | `Cors/`, `SecurityHeaders/`, `Frontend/` in `CommonLibraries.AspNetCore/` | `docs/browser.md` | `AspNetCore/HeadersTests`, `FrontendTests` |
