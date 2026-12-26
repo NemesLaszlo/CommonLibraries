@@ -13,7 +13,7 @@ namespace CommonLibraries.AspNetCore.Services.LogHelperService;
 public sealed class RequestUrlRedactingEnricher : ILogEventEnricher
 {
     // The names that ASP.NET Core gives to them.
-    private static readonly HashSet<string> requestParts = ["Method", "PathBase", "Path", "QueryString", "RequestPath"];
+    private static readonly HashSet<string> requestParts = ["Method", "PathBase", "Path", "QueryString", "RequestPath", "ContentType"];
 
     private static readonly UrlRewriter rewriter = new();
 

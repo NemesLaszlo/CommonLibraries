@@ -142,9 +142,10 @@ public class RedactionTests
     {
         var sink = new EventSink();
         using var log = new LoggerConfiguration().Enrich.With<RequestUrlRedactingEnricher>().WriteTo.Sink(sink).CreateLogger();
-        log.Information("{Method:l} {PathBase:l}{Path:l}{QueryString:l} {RequestPath:l}", "G\u001bET", "/app", "/a\nFake", "?token=hid\rden&a=\t1", "/a\nFake");
+        log.Information("{Method:l} {PathBase:l}{Path:l}{QueryString:l} {RequestPath:l} {ContentType:l}",
+            "G\u001bET", "/app", "/a\nFake", "?token=hid\rden&a=\t1&b=\r2", "/a\nFake", "text/\u001b[2Kplain");
         log.Information("{Text:l}", "two\nlines stay");
-        Assert.That(sink.Events[0].RenderMessage(), Is.EqualTo("G%1BET /app/a%0AFake?token=***&a=\t1 /a%0AFake"));
+        Assert.That(sink.Events[0].RenderMessage(), Is.EqualTo("G%1BET /app/a%0AFake?token=***&a=\t1&b=%0D2 /a%0AFake text/%1B[2Kplain"));
         Assert.That(sink.Events[1].RenderMessage(), Is.EqualTo("two\nlines stay"));
     }
 
