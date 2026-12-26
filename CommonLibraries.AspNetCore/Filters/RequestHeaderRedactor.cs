@@ -13,11 +13,13 @@ public static class RequestHeaderRedactor
 
     /// <summary>
     /// The value, or <see cref="RedactedValue"/>. A URL in the value, as in <c>Referer</c>, loses its credentials only.
+    /// Control characters are encoded: a line break could otherwise write a line of its own into the log.
     /// </summary>
     public static string FormatValue(string headerName, StringValues value) =>
-        IsSensitive(headerName) ? RedactedValue : RequestUrlRedactor.RedactUrlsIn(value.ToString());
+        IsSensitive(headerName) ? RedactedValue : RequestUrlRedactor.RedactUrlsIn(RequestUrlRedactor.EncodeControlCharacters(value.ToString()));
 
     /// <summary>One "Name=value" line for each header.</summary>
     public static string Format(IEnumerable<KeyValuePair<string, StringValues>> headers) =>
-        string.Join("\n", headers.Select(header => $"{header.Key}={FormatValue(header.Key, header.Value)}"));
+        string.Join("\n", headers.Select(header =>
+            $"{RequestUrlRedactor.EncodeControlCharacters(header.Key)}={FormatValue(header.Key, header.Value)}"));
 }

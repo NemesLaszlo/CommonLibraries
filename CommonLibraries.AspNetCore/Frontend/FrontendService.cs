@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -34,12 +35,15 @@ internal sealed class FrontendService(IWebHostEnvironment environment, IOptions<
             await next(context);
         else if (_files.TryGetValue(path, out var file))
             await sendAsync(context, file, next);
-        else if (_prefixes.Contains(path))
-            // Without the slash, the browser would look for the files of this page next to it, at the root.
-            context.Response.Redirect($"{context.Request.PathBase}{context.Request.Path}/{context.Request.QueryString}");
+        else if (_prefixes.Contains(path) && withSlash(context.Request) is var target && RedirectHttpResult.IsLocalUrl(target))
+            context.Response.Redirect(target);
         else
             await next(context);
     }
+
+    // Without the slash, the browser would look for the files of this page next to it, at the root. The base path can come from
+    // the header X-Forwarded-Prefix, so the caller checks that the result stays on this site.
+    private static string withSlash(HttpRequest request) => $"{request.PathBase}{request.Path}/{request.QueryString}";
 
     /// <summary>Answers a route inside a frontend with the page of that frontend.</summary>
     public Task ServePageAsync(HttpContext context)

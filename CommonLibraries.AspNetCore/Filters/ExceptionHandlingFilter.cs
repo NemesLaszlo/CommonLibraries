@@ -24,7 +24,8 @@ public class ExceptionHandlingFilter(
     {
         var http = context.HttpContext;
         using var _ = LogContext.PushProperty("RequestId", requestService.RequestId);
-        log.LogInformation("Request starting on {Method} {Url}", http.Request.Method, RequestUrlRedactor.FormatForLog(http.Request));
+        log.LogInformation("Request starting on {Method} {Url}",
+            RequestUrlRedactor.EncodeControlCharacters(http.Request.Method), RequestUrlRedactor.FormatForLog(http.Request));
         if (log.IsEnabled(LogLevel.Debug))
             log.LogDebug("Incoming headers:\n{Headers}", RequestHeaderRedactor.Format(http.Request.Headers));
 

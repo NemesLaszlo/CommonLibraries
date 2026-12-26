@@ -25,14 +25,14 @@ public static partial class RequestUrlRedactor
         CredentialNameRules.IsCredential(parameterName);
 
     /// <summary>
-    /// The URL of the request with the query redacted. The path stays encoded: a line break in it could otherwise write a line of
-    /// its own into the log.
+    /// The URL of the request with the query redacted. The path stays encoded, and so do control characters in the query: a line
+    /// break could otherwise write a line of its own into the log.
     /// </summary>
     public static string FormatForLog(HttpRequest request) =>
-        string.Concat(
+        EncodeControlCharacters(string.Concat(
             request.Scheme, "://", request.Host.Value,
             request.PathBase.ToUriComponent(), new PathString(RedactUrlsIn(RedactPathAndQuery(request.Path.Value))).ToUriComponent(),
-            RedactQuery(request.QueryString.Value));
+            RedactQuery(request.QueryString.Value)));
 
     /// <summary>
     /// Redacts the query, the fragment and the password of every URL inside a text; the rest of the text stays.
@@ -76,6 +76,13 @@ public static partial class RequestUrlRedactor
             return query[0] is '?' or '#' ? query[0] + RedactedValue : RedactedValue;
         }
     }
+
+    /// <summary>Writes line breaks and other control characters except tabs as in a URL, so that they do nothing in a log or a terminal.</summary>
+    internal static string EncodeControlCharacters(string text) =>
+        ControlCharacters().Replace(text, character => Uri.EscapeDataString(character.Value));
+
+    [GeneratedRegex(@"[\p{Cc}\u2028\u2029-[\t]]", RegexOptions.CultureInvariant)]
+    private static partial Regex ControlCharacters();
 
     // Starts at the query, not at the URL: a search for the start of a URL takes quadratic time on a long path.
     [GeneratedRegex("""[?#][^\s"]*""", RegexOptions.CultureInvariant)]
