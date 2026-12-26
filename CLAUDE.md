@@ -11,7 +11,8 @@ want through the `Common()` builders. Several servers and four database engines 
 
 ## Where to work
 
-A file without a folder is in the folder of the one before it, a test class in the test project.
+Tests are in `CommonLibraries.Tests/`, and one without a folder is in the same folder as the test named before it. Other
+paths start at the root of the repository.
 
 | If the task touches... | Work in | Read first | Proven by (`CommonLibraries.Tests/`) |
 |---|---|---|---|
