@@ -5,11 +5,39 @@
 `AGENTS.md` (imported above) owns the loop, the landing rules and everything about this repo. `REVIEW.md` holds the
 review questions. This file holds only what Claude Code needs on top of them.
 
+Three libraries for ASP.NET Core applications on .NET 10: errors and logging, paging, migrations, background jobs, caching,
+security headers and hosting of a frontend. Applications add them as a git submodule, as source, and switch on what they
+want through the `Common()` builders. Several servers and four database engines are the normal case.
+
+## Where to work
+
+Tests are in `CommonLibraries.Tests/`, and one without a folder is in the same folder as the test named before it. Other
+paths start at the root of the repository.
+
+| If the task touches... | Work in | Read first | Proven by (`CommonLibraries.Tests/`) |
+|---|---|---|---|
+| Contexts, schemas, migrations and their lock | `CommonLibraries.Core/Database/` | `docs/database.md` | `Core/SchemaTests`, `Core/ModelOrderAndPopulateTests`, `Live/LiveTests` (the lock) |
+| Paging and order | `CommonLibraries.Core/Pagination/` | `docs/queries.md` | `Core/QueryHelperTests` |
+| Encryption and other extensions | `CommonLibraries.Core/Extensions/` | `docs/queries.md`, Other extensions | `Core/EncryptExtensionsTests`, `Core/ExtensionsTests` |
+| Error responses, input checks, credentials in logs | `CommonLibraries.Core/ErrorHandling/`, `CommonLibraries.AspNetCore/Filters/`, `CommonLibraries.AspNetCore/Services/LogHelperService/` | `docs/errors-and-logging.md` | `AspNetCore/FiltersTests`, `RedactionTests` |
+| Scheduled and long-running jobs | `HostedJobs/`, `LongPollingJobs/` in `CommonLibraries.AspNetCore/` | `docs/jobs.md` | `AspNetCore/HostedJobsTests`, `LongPollingJobsTests` |
+| The `database` commands | `DatabaseCli/`, `Cli/` in `CommonLibraries.AspNetCore/` | `docs/database.md` | `AspNetCore/CliTests`, `DatabaseCopyTests`, `Live/LiveTests` |
+| CORS, headers, hosting a frontend | `Cors/`, `SecurityHeaders/`, `Frontend/` in `CommonLibraries.AspNetCore/` | `docs/browser.md` | `AspNetCore/HeadersTests`, `FrontendTests` |
+| Updating `appsettings.json` | `CommonLibraries.AspNetCore/Services/AppSettingsPatch/` | `docs/settings.md` | `AspNetCore/AppSettingsPatchTests` |
+| Caches | `CommonLibraries.AspNetCore/Cache/`, `CommonLibraries.Caching/` | `docs/caching.md` | `AspNetCore/CacheTests`, `Live/LiveTests` |
+| How it looks to an application | `samples/BookStore/` | `docs/getting-started.md` | CI runs the sample |
+| Checks and releases | `.github/workflows/` | `AGENTS.md`, Releasing | the checks of the pull request; `release.yml` runs only on a tag |
+
 ## Rules
 
 - Run the loop without being asked: `start-work` before the first edit of a code change, `review-code` after the
   last one, `finish-work` before saying anything is done. Say in one line which step you are on.
-- Query Microsoft Learn (in `.mcp.json`) or Context7, if you have it, before coding against a library, SDK, CLI tool or GitHub action.
+- Query Microsoft Learn (in `.mcp.json`) or Context7, if you have it, before coding against a library, SDK, CLI tool or
+  GitHub action.
+- C#: questions about a symbol (callers, implementations, unused code) go to the LSP tool first, if you have it; grep is
+  for text in docs, settings and strings.
+- Before you change a public member, a setting or a table, think of an application that updates the submodule and changes
+  nothing else.
 - Models: agents that plan, investigate or review correctness run on **fable**; agents that build, and the design side
   of reviews, run on **opus**. Never downgrade an agent without asking.
 - Builders do the building: a task or a fix goes to its builder agent, unless it is a one-line change.
@@ -18,13 +46,15 @@ review questions. This file holds only what Claude Code needs on top of them.
 
 ## Agents
 
+Each agent ends with project notes: what matters in this repo for its job.
+
 | Agent | Role | Model |
 |---|---|---|
-| Feature Planner (`feature-planner`) | Drafts plans in three validation phases, read-only | fable |
-| DeepDive (`deepdive`) | Root cause analysis, read-only | fable |
-| Security Vulnerability Scanner (`security-vulnerability-scanner`) | Security audit, read-only | fable |
-| Clean Code Architect (`clean-code-architect`) | Library code, tests, samples, docs | opus |
-| DevOps Automator (`devops-automator`) | Workflows, releases | opus |
+| Feature Planner (`feature-planner`) | Plans against the public API, stored data, several servers and every engine, read-only | fable |
+| DeepDive (`deepdive`) | Root causes in migrations, jobs, caches and the request pipeline, read-only | fable |
+| Security Vulnerability Scanner (`security-vulnerability-scanner`) | Redactors, encryption, CORS and headers, read-only | fable |
+| Clean Code Architect (`clean-code-architect`) | The three libraries, their tests, the sample, docs | opus |
+| DevOps Automator (`devops-automator`) | Workflows, the servers of the live tests, releases | opus |
 
 ## Which skill runs which agent
 
@@ -34,5 +64,14 @@ review questions. This file holds only what Claude Code needs on top of them.
 | Build | `implement` | Clean Code Architect or DevOps Automator, per task |
 | Review | `review-code` | fresh reviewers; fixes by the builder that owns each file |
 | Finish | `finish-work` | main context |
-| Any | `investigate` | DeepDive, whose handoff goes to Clean Code Architect |
+| Any | `investigate` | DeepDive |
 | Before a release | `security-scan` | Security Vulnerability Scanner |
+
+## Hand-offs between agents
+
+- Bug: DeepDive (`investigate`) → the builder that owns the file, with the handoff as its brief, or `plan-feature`
+  when the fix has several tasks → `review-code`.
+- Security: Security Scanner (`security-scan`) → the owner's yes for a sensitive area (`REVIEW.md`) →
+  the builder that owns each file → `review-code`.
+- Another server for the live tests: DevOps Automator (`compose.yaml`, `ci.yml`) → Clean Code Architect (tests).
+- Applications that use the libraries are updated afterwards, in their own repos.
