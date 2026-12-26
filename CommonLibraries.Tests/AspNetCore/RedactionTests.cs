@@ -95,6 +95,25 @@ public class RedactionTests
         Assert.That(RequestUrlRedactor.FormatForLog(request), Is.EqualTo($"https://a.example/app{expected}?token=***&a=1"));
     }
 
+    // Kestrel lets these through in a query. In a terminal, they write over a line or change how it looks.
+    [TestCase("?a=1\rFake line", "?a=1%0DFake line")]
+    [TestCase("?a=1\n\u001b[2K", "?a=1%0A%1B[2K")]
+    [TestCase("?a=1\u2028b", "?a=1%E2%80%A8b")]
+    [TestCase("?token=hid\rden&a=\u00e9", "?token=***&a=\u00e9")]
+    public void A_query_cannot_write_a_line_of_its_own(string query, string expected)
+    {
+        var request = new DefaultHttpContext().Request;
+        (request.Scheme, request.Host, request.Path, request.QueryString) = ("https", new HostString("a.example"), "/b", new QueryString(query));
+        Assert.That(RequestUrlRedactor.FormatForLog(request), Is.EqualTo($"https://a.example/b{expected}"));
+    }
+
+    [TestCase("a\nFake=line", "a%0AFake=line")]
+    [TestCase("a\u001b[2K", "a%1B[2K")]
+    [TestCase("/a?token=hid\u000bden", "/a?token=***")]
+    [TestCase("text/html,\t\"quoted\" \u00e9", "text/html,\t\"quoted\" \u00e9")]
+    public void A_header_cannot_write_a_line_of_its_own(string value, string expected) =>
+        Assert.That(RequestHeaderRedactor.Format(new HeaderDictionary { ["X-Text"] = value }), Is.EqualTo($"X-Text={expected}"));
+
     [Test]
     public void The_enricher_looks_into_every_kind_of_value()
     {

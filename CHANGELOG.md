@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- Line breaks and other control characters in the query, the headers and the method of a request are encoded in the log. A
+  caller could change how a log looks in a terminal.
+- `UseFrontend` no longer redirects to another site when an application trusts `X-Forwarded-Prefix` from everyone.
+
 ## [1.0.0] - 2026-12-23
 
 First release.

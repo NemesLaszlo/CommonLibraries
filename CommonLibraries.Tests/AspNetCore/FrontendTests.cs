@@ -57,6 +57,28 @@ public class FrontendTests
         Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo("/admin/?a=1"));
     }
 
+    // An application that trusts every proxy takes the base path from the header X-Forwarded-Prefix.
+    [TestCase("/shop", HttpStatusCode.Redirect, "/shop/admin/?a=1")]
+    [TestCase("//evil.example", HttpStatusCode.NotFound, null)]
+    public async Task The_added_slash_never_leads_to_another_site(string pathBase, HttpStatusCode status, string? location)
+    {
+        await using var app = await TestApp.StartAsync(
+            b => b.Services.Common().AddFrontend(s => s.ExtraFrontendSettings =
+                [new ExtraFrontendSettings { UrlPrefix = "admin", RootFolder = "Admin" }]),
+            a =>
+            {
+                a.Use((context, next) =>
+                {
+                    context.Request.PathBase = pathBase;
+                    return next(context);
+                });
+                a.Common().UseFrontend();
+            }, new WebApplicationOptions { ContentRootPath = _folder });
+        using var client = app.GetTestClient();
+        var response = await client.GetAsync("/admin?a=1");
+        Assert.That((response.StatusCode, response.Headers.Location?.OriginalString), Is.EqualTo((status, location)));
+    }
+
     [TestCase("/books/5", HttpStatusCode.OK, "main page")]
     [TestCase("/admin/users/5", HttpStatusCode.OK, "admin page")]
     [TestCase("/admin/reports/5", HttpStatusCode.OK, "reports page")]
