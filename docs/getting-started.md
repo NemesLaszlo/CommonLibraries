@@ -25,7 +25,7 @@ To move to a release:
 
 ```bash
 git -C submodules/CommonLibraries fetch --tags
-git -C submodules/CommonLibraries checkout v1.0.0
+git -C submodules/CommonLibraries checkout v1.0.1
 git add submodules/CommonLibraries
 ```
 
