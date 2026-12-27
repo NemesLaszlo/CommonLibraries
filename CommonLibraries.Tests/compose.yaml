@@ -1,4 +1,4 @@
-# The databases of the tests in Live/:
+# The databases and directories of the tests in Live/ and Accounts/DirectoryLogin/:
 #   docker compose -f CommonLibraries.Tests/compose.yaml up -d --wait
 #   COMMONLIBRARIES_LIVE_TESTS=1 dotnet test
 # The password protects nothing: the containers hold no data and listen on this machine only.
@@ -41,3 +41,94 @@ services:
       test: redis-cli ping
       interval: 2s
       retries: 60
+  # A certificate authority of their own for the two directories. Their certificate is for 127.0.0.1 only. "localhost" would not
+  # work: the LDAP library of Linux compares the certificate with the name of the computer then.
+  certificates:
+    image: &samba diegogslomp/samba-ad-dc@sha256:13914c3a9757161b5bcf7a47a4eb286c7fafb51e91826add35f718c12f625460 # Samba 4.25.4
+    volumes: ["certificates:/certificates"]
+    working_dir: /certificates
+    command:
+      - bash
+      - -ec
+      - |
+        [ -f chain.pem ] && exit
+        openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/O=CommonLibraries Tests/CN=Test authority" \
+          -keyout ca.key -out ca.pem
+        openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=Test directory" -CA ca.pem -CAkey ca.key \
+          -addext subjectAltName=IP:127.0.0.1 -addext basicConstraints=critical,CA:false \
+          -addext extendedKeyUsage=serverAuth -keyout server.key -out server.pem
+        chmod a+r server.key
+        cat server.pem ca.pem > chain.pem
+  openldap:
+    image: osixia/openldap:2.6.15
+    depends_on: { certificates: { condition: service_completed_successfully } }
+    volumes: ["certificates:/certificates:ro"]
+    configs:
+      - { source: slapd, target: /slapd.conf }
+      - { source: suffix, target: /suffix.ldif }
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        [ -f /var/lib/openldap/openldap-data/data.mdb ] || slapadd -f /slapd.conf -l /suffix.ldif
+        exec slapd -f /slapd.conf -h "ldap:/// ldaps:///" -d none
+    ports: ["127.0.0.1:34500:389", "127.0.0.1:34501:636"]
+    healthcheck:
+      test: ldapsearch -x -H ldap://127.0.0.1 -b dc=example,dc=com -s base -D cn=admin,dc=example,dc=com -w CommonLibs_1
+      interval: 2s
+      retries: 60
+  samba:
+    image: *samba
+    depends_on: { certificates: { condition: service_completed_successfully } }
+    volumes: ["certificates:/certificates:ro"]
+    environment:
+      REALM: AD.EXAMPLE.COM
+      DOMAIN: EXAMPLE
+      ADMIN_PASS: CommonLibs_1
+      DNS_FORWARDER: 127.0.0.1
+      BIND_NETWORK_INTERFACES: "false"
+    # For the access rights on the files of a domain, which are attributes that only an administrator can write.
+    cap_add: [SYS_ADMIN]
+    # Samba accepts a key only when nobody else can read it.
+    command:
+      - bash
+      - -ec
+      - |
+        samba-domain-provision
+        install -m 600 /certificates/server.key /certificates/chain.pem /usr/local/samba/private/tls/
+        exec samba -F --option="tls keyfile=tls/server.key" --option="tls certfile=tls/chain.pem" --option="tls cafile="
+    ports: ["127.0.0.1:34510:389", "127.0.0.1:34511:636"]
+    healthcheck:
+      test: LDAPTLS_REQCERT=never ldapsearch -x -H ldaps://127.0.0.1 -b dc=ad,dc=example,dc=com -s base -D administrator@ad.example.com -w CommonLibs_1
+      interval: 2s
+      retries: 60
+
+volumes:
+  certificates:
+
+configs:
+  slapd:
+    content: |
+      include /etc/openldap/schema/core.schema
+      include /etc/openldap/schema/cosine.schema
+      include /etc/openldap/schema/inetorgperson.schema
+      include /etc/openldap/schema/nis.schema
+      modulepath /usr/lib/openldap
+      moduleload back_mdb.so
+      moduleload ppolicy.so
+      TLSCertificateFile /certificates/chain.pem
+      TLSCertificateKeyFile /certificates/server.key
+      database mdb
+      directory /var/lib/openldap/openldap-data
+      suffix dc=example,dc=com
+      rootdn cn=admin,dc=example,dc=com
+      rootpw CommonLibs_1
+      access to attrs=userPassword by anonymous auth
+      access to * by users read
+      # Locks people, with the attribute pwdAccountLockedTime.
+      overlay ppolicy
+  suffix:
+    content: |
+      dn: dc=example,dc=com
+      objectClass: domain
+      dc: example

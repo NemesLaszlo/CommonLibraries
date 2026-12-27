@@ -10,7 +10,7 @@ namespace CommonLibraries.Tests.Accounts;
 public class LoginSettingsFileTests
 {
     // The settings of the company directory are not in the file yet.
-    private static readonly string[] missing = ["Directory", "DirectoryRecheckInterval", "DirectoryOfflineLimit"];
+    private static readonly string[] missing = ["Directory"];
 
     [Test]
     public void The_file_has_every_setting_and_no_other() =>

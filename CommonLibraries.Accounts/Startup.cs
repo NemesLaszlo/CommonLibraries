@@ -2,6 +2,7 @@ using CommonLibraries.Accounts;
 using CommonLibraries.Accounts.Database;
 using CommonLibraries.Accounts.Endpoints;
 using CommonLibraries.Accounts.Login;
+using CommonLibraries.Accounts.Login.Directory;
 using CommonLibraries.Accounts.Login.Local;
 using CommonLibraries.Accounts.Mail;
 using CommonLibraries.Accounts.Requests;
@@ -65,6 +66,7 @@ public static class AccountsStartup
         var accounts = new AccountsBuilder(services);
         services.AddControllers().ConfigureApplicationPartManager(parts => parts.FeatureProviders.Add(new AccountControllers(accounts)));
         addAccounts(services);
+        services.AddDirectoryLogin();
         addRequestChecks(services);
         addSessions(services);
         addProtectionKeys(services, configuration, applicationName);
@@ -77,11 +79,14 @@ public static class AccountsStartup
     /// Prepares the tables and the keys that protect cookies, and starts the clean-up. Call it after the migration and before the
     /// first request. Several servers may do it at the same time.
     /// </summary>
-    /// <exception cref="OptionsValidationException">Settings are missing or contradict each other.</exception>
+    /// <exception cref="OptionsValidationException">
+    /// Settings are missing or contradict each other, or the directory does not know a name in them.
+    /// </exception>
     /// <exception cref="InvalidOperationException">A key in the database cannot be read with the certificate of the settings.</exception>
     public static async Task InitializeAccountsAsync(this IServiceProvider services, CancellationToken cancelToken = default)
     {
         checkSettings(services);
+        await services.GetRequiredService<DirectoryStartCheck>().RunAsync();
         await using (var scope = services.CreateAsyncScope())
             await addAdministratorsRowAsync(scope.ServiceProvider.GetRequiredService<IAccountsDbContext>(),
                 services.GetRequiredService<TimeProvider>(), cancelToken);

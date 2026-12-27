@@ -61,30 +61,30 @@ internal sealed class LoginSettingsValidator(ApplicationRoles roles, IOptions<Ht
         // Windows login finds its users there too.
         if (!directory.Enabled && !settings.Windows.Enabled)
             yield break;
-        foreach (var missing in missingOf("LoginSettings:Directory", (nameof(directory.Server), directory.Server),
-            (nameof(directory.SearchBase), directory.SearchBase), (nameof(directory.UserName), directory.UserName),
+        foreach (var missing in missingOf("LoginSettings:Directory", (nameof(directory.Host), directory.Host),
+            (nameof(directory.LdapRoot), directory.LdapRoot), (nameof(directory.User), directory.User),
             (nameof(directory.Password), directory.Password)))
             yield return missing;
         var administrators = roles.Administrator;
-        if (!settings.Local.Enabled && !settings.OAuthSettings.EnabledProviders.Any() && !hasEntry(directory.AdminUsers)
-            && !hasEntry(directory.RoleGroups.GetValueOrDefault(administrators)))
+        if (!settings.Local.Enabled && !settings.OAuthSettings.EnabledProviders.Any() && !directory.FilledAdminUsers.Any()
+            && !directory.GroupsOf(administrators).Any())
             yield return "Nobody could become an administrator, because all users come from the directory: name some in " +
                 $"LoginSettings:Directory:AdminUsers, or a group in LoginSettings:Directory:RoleGroups:{administrators}.";
         if (directory.Port is < 1 or > 65535)
             yield return "LoginSettings:Directory:Port has to be between 1 and 65535.";
-        if (directory is { StartTls: true, AllowUnencrypted: true })
-            yield return "LoginSettings:Directory:StartTls and LoginSettings:Directory:AllowUnencrypted contradict each other: set one of them.";
         if (!string.IsNullOrEmpty(directory.CaCertificatesPath) && !Path.Exists(directory.CaCertificatesPath))
             yield return $"LoginSettings:Directory:CaCertificatesPath names a file or folder that does not exist: {directory.CaCertificatesPath}.";
         if (directory.Timeout <= TimeSpan.Zero)
             yield return "LoginSettings:Directory:Timeout has to be longer than zero.";
-        foreach (var role in directory.RoleGroups.Keys.Except(roles.All))
+        if (directory.Names.UserFilter?.Trim() is { Length: > 0 } filter && !(filter.StartsWith('(') && filter.EndsWith(')')))
+            yield return "LoginSettings:Directory:Names:UserFilter has to be a filter in parentheses, such as (objectClass=person).";
+        foreach (var role in directory.RoleGroups.Keys.Except(roles.All, StringComparer.OrdinalIgnoreCase))
             yield return $"LoginSettings:Directory:RoleGroups names the role '{role}', which the application does not have. " +
                 $"Its roles are {string.Join(", ", roles.All)}.";
-        if (settings.DirectoryRecheckInterval <= TimeSpan.Zero)
-            yield return "LoginSettings:DirectoryRecheckInterval has to be longer than zero.";
-        if (settings.DirectoryOfflineLimit < settings.DirectoryRecheckInterval)
-            yield return "LoginSettings:DirectoryOfflineLimit cannot be shorter than LoginSettings:DirectoryRecheckInterval.";
+        if (directory.RecheckInterval <= TimeSpan.Zero)
+            yield return "LoginSettings:Directory:RecheckInterval has to be longer than zero.";
+        if (directory.OfflineLimit < directory.RecheckInterval)
+            yield return "LoginSettings:Directory:OfflineLimit cannot be shorter than LoginSettings:Directory:RecheckInterval.";
     }
 
     private IEnumerable<string> problemsOfWindows(LoginSettings settings)
@@ -167,8 +167,6 @@ internal sealed class LoginSettingsValidator(ApplicationRoles roles, IOptions<Ht
     }
 
     private static bool isHttps(string? address) => Uri.TryCreate(address, UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps;
-
-    private static bool hasEntry(string[]? names) => names?.Any(n => !string.IsNullOrWhiteSpace(n)) == true;
 
     private static IEnumerable<string> missingOf(string section, params (string Name, string? Value)[] settings) =>
         settings.Where(s => string.IsNullOrWhiteSpace(s.Value)).Select(s => $"{section}:{s.Name} is missing.");

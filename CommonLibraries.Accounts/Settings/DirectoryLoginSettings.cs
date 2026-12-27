@@ -1,7 +1,7 @@
 namespace CommonLibraries.Accounts.Settings;
 
-/// <summary>The kinds of directory.</summary>
-public enum DirectoryType
+/// <summary>The kinds of directory. They differ in the names of attributes, see <see cref="DirectoryNameSettings"/>.</summary>
+internal enum DirectoryType
 {
     /// <summary>Active Directory, or Samba as a domain controller.</summary>
     ActiveDirectory,
@@ -10,45 +10,150 @@ public enum DirectoryType
     OpenLdap
 }
 
-/// <summary>The LDAP server or Active Directory.</summary>
-public class DirectoryLoginSettings
+/// <summary>How the connection to the directory is protected.</summary>
+internal enum DirectoryEncryption
 {
-    /// <summary>True to accept the login with a name and password of the directory.</summary>
+    /// <summary>Encrypted from the start (LDAPS). The right choice for most servers.</summary>
+    Ldaps,
+
+    /// <summary>
+    /// Begins without encryption and switches it on before a name or password is sent, for servers that offer only this.
+    /// </summary>
+    StartTls,
+
+    /// <summary>
+    /// Not at all: everybody on the way can read the passwords. Only for tests; the log warns at every start.
+    /// </summary>
+    None
+}
+
+/// <summary>The LDAP server or Active Directory that people sign in with.</summary>
+internal class DirectoryLoginSettings
+{
+    /// <summary>True to accept the login with a name and password of the directory; false by default.</summary>
     public bool Enabled { get; set; }
 
-    /// <summary>The kind of directory.</summary>
+    /// <summary>The kind of directory: <c>ActiveDirectory</c>, the default, or <c>OpenLdap</c>.</summary>
     public DirectoryType Type { get; set; }
 
-    /// <summary>The name of the server, as its certificate has it.</summary>
-    public string? Server { get; set; }
+    /// <summary>
+    /// The name of the server, such as <c>dc1.example.com</c>. Needed, and it has to be a name in the server's certificate.
+    /// On Linux, <c>localhost</c> does not work with encryption: the certificate is compared with the name of the computer then.
+    /// </summary>
+    public string? Host { get; set; }
 
-    /// <summary>The port; when null, 636, or 389 with StartTLS or without encryption.</summary>
+    /// <summary>
+    /// The port, 1 to 65535. By default 636 with <see cref="DirectoryEncryption.Ldaps"/>, and 389 otherwise.
+    /// </summary>
     public int? Port { get; set; }
 
-    /// <summary>True to begin without encryption and switch it on before anything is sent, instead of LDAPS.</summary>
-    public bool StartTls { get; set; }
+    /// <summary>How the connection is protected: <c>Ldaps</c>, the default, <c>StartTls</c> or <c>None</c>.</summary>
+    public DirectoryEncryption Encryption { get; set; }
 
-    /// <summary>True to send passwords through the network as they are. Only for tests.</summary>
-    public bool AllowUnencrypted { get; set; }
-
-    /// <summary>The file or folder with the certificates of a private authority (PEM).</summary>
+    /// <summary>
+    /// A file, or a folder with files, that has the certificates of a private authority in the PEM format, such as
+    /// <c>/etc/app/company-ca.pem</c>. By default the authorities that the computer trusts count.
+    /// </summary>
     public string? CaCertificatesPath { get; set; }
 
-    /// <summary>Where the users are, such as <c>OU=Staff,DC=example,DC=com</c>.</summary>
-    public string? SearchBase { get; set; }
+    /// <summary>
+    /// The distinguished name of the entry below which the users are, such as <c>OU=Staff,DC=example,DC=com</c>. Needed. Whoever
+    /// is somewhere else in the directory cannot sign in.
+    /// </summary>
+    public string? LdapRoot { get; set; }
 
-    /// <summary>The service account that looks users up.</summary>
-    public string? UserName { get; set; }
+    /// <summary>
+    /// The service account that looks users up. Needed; it has to read only. A distinguished name such as
+    /// <c>CN=reader,DC=example,DC=com</c>, and in Active Directory also <c>EXAMPLE\reader</c> or <c>reader@example.com</c>.
+    /// </summary>
+    public string? User { get; set; }
 
-    /// <summary>The password of the service account.</summary>
+    /// <summary>The password of the service account. Needed.</summary>
     public string? Password { get; set; }
 
-    /// <summary>How long a connection or a query may take; 10 seconds.</summary>
+    /// <summary>
+    /// How long a login waits for the directory, and each connection and query in it; 10 seconds. Parts of a second count as a
+    /// whole one for connections and queries.
+    /// </summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(10);
 
-    /// <summary>The names in the directory of people who are always administrators.</summary>
+    /// <summary>
+    /// The login names of people who are always administrators, such as <c>ada</c>; nobody by default. A name that the directory
+    /// does not have stops the start.
+    /// </summary>
     public string[]? AdminUsers { get; set; }
 
-    /// <summary>For each role, the groups of the directory whose members get it.</summary>
+    /// <summary>
+    /// For each role of the application, the groups whose members get it; none by default. A group is a distinguished name such as
+    /// <c>CN=Admins,OU=Groups,DC=example,DC=com</c>, and in Active Directory also <c>EXAMPLE\Admins</c>. In Active Directory,
+    /// members of groups in these groups get the role too. A group that the directory does not have stops the start.
+    /// </summary>
     public Dictionary<string, string[]> RoleGroups { get; set; } = [];
+
+    /// <summary>
+    /// How often the directory is asked again about somebody who is signed in; 15 minutes. So long can somebody who was disabled
+    /// there go on working.
+    /// </summary>
+    public TimeSpan RecheckInterval { get; set; } = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// How long sessions go on while the directory does not answer; 8 hours. Not shorter than <see cref="RecheckInterval"/>.
+    /// </summary>
+    public TimeSpan OfflineLimit { get; set; } = TimeSpan.FromHours(8);
+
+    /// <summary>The names in the directory, where they differ from what is usual for <see cref="Type"/>.</summary>
+    public DirectoryNameSettings Names { get; set; } = new();
+
+    /// <summary><see cref="AdminUsers"/> without empty names.</summary>
+    internal IEnumerable<string> FilledAdminUsers => filled(AdminUsers);
+
+    /// <summary>
+    /// The groups of <see cref="RoleGroups"/> for a role, without empty names. Upper and lower case of the role do not matter:
+    /// environment variables are often written in upper case.
+    /// </summary>
+    internal IEnumerable<string> GroupsOf(string role) =>
+        RoleGroups.Where(r => r.Key.Equals(role, StringComparison.OrdinalIgnoreCase)).SelectMany(r => filled(r.Value));
+
+    private static IEnumerable<string> filled(string[]? names) =>
+        (names ?? []).Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim());
+}
+
+/// <summary>
+/// What the directory calls things. Each is null by default, which means the usual name of the directory's type; the comments
+/// have it for Active Directory first and for OpenLDAP second.
+/// </summary>
+internal class DirectoryNameSettings
+{
+    /// <summary>
+    /// The filter that finds people only: <c>(&amp;(objectCategory=person)(objectClass=user))</c> or <c>(objectClass=person)</c>.
+    /// </summary>
+    public string? UserFilter { get; set; }
+
+    /// <summary>The attribute with the login name: <c>sAMAccountName</c> or <c>uid</c>.</summary>
+    public string? UserName { get; set; }
+
+    /// <summary>
+    /// The attribute with an id that never changes: <c>objectGUID</c> or <c>entryUUID</c>. Do not change this setting later:
+    /// everybody would get a new account.
+    /// </summary>
+    public string? Id { get; set; }
+
+    /// <summary>The attribute with the name to show: <c>displayName</c> or <c>cn</c>.</summary>
+    public string? DisplayName { get; set; }
+
+    /// <summary>The attribute with the email address: <c>mail</c> in both.</summary>
+    public string? Email { get; set; }
+
+    /// <summary>
+    /// The attribute that tells who is disabled: <c>userAccountControl</c> or <c>pwdAccountLockedTime</c>. Another one, such as
+    /// <c>nsAccountLock</c>, has to be <c>TRUE</c> for those who are. The service account has to be able to read it: in OpenLDAP a
+    /// missing value means that the person is not disabled.
+    /// </summary>
+    public string? Disabled { get; set; }
+
+    /// <summary>
+    /// The attribute of a group with its members: for OpenLDAP <c>member</c>, <c>uniqueMember</c> and <c>memberUid</c> together.
+    /// Active Directory does not use this setting.
+    /// </summary>
+    public string? GroupMember { get; set; }
 }

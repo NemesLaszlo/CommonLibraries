@@ -10,7 +10,7 @@ public class LoginSettingsTests
 {
     private const string Google = "OAuthSettings:Google:Enabled=true;OAuthSettings:Google:AppId=id;OAuthSettings:Google:AppSecret=hidden";
     private const string Okta = "OAuthSettings:Okta:Enabled=true;OAuthSettings:Okta:AppId=id;OAuthSettings:Okta:AppSecret=hidden;OAuthSettings:Okta:OktaDomain=https://example.okta.com";
-    private const string Directory = "Directory:Server=dc.example.com;Directory:SearchBase=DC=example;Directory:UserName=reader;Directory:Password=hidden";
+    private const string Directory = "Directory:Host=dc.example.com;Directory:LdapRoot=DC=example;Directory:User=reader;Directory:Password=hidden";
     private const string Windows = "Windows:Enabled=true;Windows:Domain=example.com;" + Directory;
     private const string NoAdministrator = "Local:Enabled=false;Directory:Enabled=true;" + Directory;
 
@@ -30,6 +30,7 @@ public class LoginSettingsTests
     [TestCase("Directory:Enabled=true;" + Directory)]
     [TestCase("Directory:AdminUsers:0=ada;" + NoAdministrator)]
     [TestCase("Directory:RoleGroups:Admin:0=CN=Admins,DC=example;" + NoAdministrator)]
+    [TestCase("Directory:RoleGroups:ADMIN:0=CN=Admins,DC=example;" + NoAdministrator)]
     [TestCase(NoAdministrator + ";" + Google)]
     [TestCase("HttpSettings:TrustedProxies:0=10.1.2.3;Windows:ProxyKeepsConnections=true;" + Windows)]
     [TestCase(Okta)]
@@ -37,19 +38,20 @@ public class LoginSettingsTests
 
     [TestCase("Local:Enabled=false", "LoginSettings:Local:Enabled")]
     [TestCase("Local:RequireConfirmedEmail=true", "LoginSettings:Local:RequireConfirmedEmail")]
-    [TestCase("Directory:Enabled=true", "LoginSettings:Directory:Server is missing", "LoginSettings:Directory:SearchBase is missing",
-        "LoginSettings:Directory:UserName is missing", "LoginSettings:Directory:Password is missing")]
+    [TestCase("Directory:Enabled=true", "LoginSettings:Directory:Host is missing", "LoginSettings:Directory:LdapRoot is missing",
+        "LoginSettings:Directory:User is missing", "LoginSettings:Directory:Password is missing")]
     [TestCase(NoAdministrator, "LoginSettings:Directory:AdminUsers", "LoginSettings:Directory:RoleGroups:Admin")]
     [TestCase("Directory:AdminUsers:0=;Directory:RoleGroups:Member:0=CN=Staff;" + NoAdministrator, "LoginSettings:Directory:AdminUsers")]
     [TestCase("Local:Enabled=false;" + Windows, "LoginSettings:Directory:AdminUsers")]
     [TestCase("Directory:Enabled=true;Directory:Port=70000;" + Directory, "LoginSettings:Directory:Port")]
-    [TestCase("Directory:Enabled=true;Directory:StartTls=true;Directory:AllowUnencrypted=true;" + Directory, "LoginSettings:Directory:AllowUnencrypted")]
+    [TestCase("Directory:Enabled=true;Directory:Encryption=Tls;" + Directory, "LoginSettings:Directory:Encryption")]
+    [TestCase("Directory:Enabled=true;Directory:Names:UserFilter=objectClass:person;" + Directory, "LoginSettings:Directory:Names:UserFilter")]
     [TestCase("Directory:Enabled=true;Directory:CaCertificatesPath=missing.pem;" + Directory, "LoginSettings:Directory:CaCertificatesPath")]
     [TestCase("Directory:Enabled=true;Directory:Timeout=00:00:00;" + Directory, "LoginSettings:Directory:Timeout")]
     [TestCase("Directory:Enabled=true;Directory:RoleGroups:Boss:0=CN=Bosses;" + Directory, "LoginSettings:Directory:RoleGroups", "'Boss'", "Admin, Member")]
-    [TestCase("Directory:Enabled=true;DirectoryRecheckInterval=00:00:00;" + Directory, "LoginSettings:DirectoryRecheckInterval")]
-    [TestCase("Directory:Enabled=true;DirectoryOfflineLimit=00:01:00;" + Directory, "LoginSettings:DirectoryOfflineLimit")]
-    [TestCase("Windows:Enabled=true", "LoginSettings:Windows:Domain is missing", "LoginSettings:Directory:Server is missing")]
+    [TestCase("Directory:Enabled=true;Directory:RecheckInterval=00:00:00;" + Directory, "LoginSettings:Directory:RecheckInterval")]
+    [TestCase("Directory:Enabled=true;Directory:OfflineLimit=00:01:00;" + Directory, "LoginSettings:Directory:OfflineLimit")]
+    [TestCase("Windows:Enabled=true", "LoginSettings:Windows:Domain is missing", "LoginSettings:Directory:Host is missing")]
     [TestCase("Directory:Type=OpenLdap;" + Windows, "LoginSettings:Directory:Type")]
     [TestCase("HttpSettings:TrustedProxies:0=10.1.2.3;" + Windows, "HttpSettings:TrustedProxies", "LoginSettings:Windows:ProxyKeepsConnections")]
     [TestCase("OAuthSettings:Microsoft:Enabled=true", "LoginSettings:OAuthSettings:Microsoft:AppId is missing", "LoginSettings:OAuthSettings:Microsoft:AppSecret is missing",

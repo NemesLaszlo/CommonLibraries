@@ -38,12 +38,6 @@ internal class LoginSettings
     /// <summary>How many attempts are accepted.</summary>
     public LimitSettings Limits { get; set; } = new();
 
-    /// <summary>How often the directory is asked again about somebody who is signed in; 15 minutes.</summary>
-    public TimeSpan DirectoryRecheckInterval { get; set; } = TimeSpan.FromMinutes(15);
-
-    /// <summary>How long sessions go on while the directory does not answer; 8 hours.</summary>
-    public TimeSpan DirectoryOfflineLimit { get; set; } = TimeSpan.FromHours(8);
-
     /// <summary>The certificate that encrypts the keys in the database; none by default.</summary>
     public KeyCertificateSettings KeyCertificate { get; set; } = new();
 

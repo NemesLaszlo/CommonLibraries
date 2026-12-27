@@ -6,6 +6,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="System.DirectoryServices.Protocols" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../CommonLibraries.AspNetCore/CommonLibraries.AspNetCore.csproj" />
     <InternalsVisibleTo Include="CommonLibraries.Administration" />
     <InternalsVisibleTo Include="CommonLibraries.Tests" />
