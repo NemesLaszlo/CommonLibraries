@@ -27,7 +27,7 @@ internal sealed class Populator(long recordsPerTable, int uniqueRecords, ILogger
         IEntityType[] entities;
         await using (var context = contextFactory())
             entities = [.. context.Model.GetModelsInOrderOfSafeCreation()
-                .Where(e => !e.IsOwned() && !e.IsAbstract() && !e.HasSharedClrType && e.FindPrimaryKey() != null)];
+                .Where(e => !e.IsLeftOutOfPopulate() && !e.IsOwned() && !e.IsAbstract() && !e.HasSharedClrType && e.FindPrimaryKey() != null)];
         foreach (var entity in entities)
             await populate(entity, cancelToken);
         log.LogInformation("Data generated");

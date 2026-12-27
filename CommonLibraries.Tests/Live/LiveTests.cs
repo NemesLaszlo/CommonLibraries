@@ -17,9 +17,9 @@ namespace CommonLibraries.Tests.Live;
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public class LiveTests
 {
-    private const string Postgres = "Host=127.0.0.1;Port=25432;Username=postgres;Password=CommonLibs_1;Database=";
-    private const string SqlServer = "Server=127.0.0.1,21433;User Id=sa;Password=CommonLibs_1;TrustServerCertificate=true;Database=";
-    private const string MySql = "Server=127.0.0.1;Port=23306;User ID=root;Password=CommonLibs_1;Database=";
+    internal const string Postgres = "Host=127.0.0.1;Port=25432;Username=postgres;Password=CommonLibs_1;Database=";
+    internal const string SqlServer = "Server=127.0.0.1,21433;User Id=sa;Password=CommonLibs_1;TrustServerCertificate=true;Database=";
+    internal const string MySql = "Server=127.0.0.1;Port=23306;User ID=root;Password=CommonLibs_1;Database=";
 
     public enum Engine
     {

@@ -51,6 +51,20 @@ public class ModelOrderAndPopulateTests
         public DbSet<Folder> Folders => Set<Folder>();
     }
 
+    private sealed class Session
+    {
+        public int Id { get; set; }
+    }
+
+    private sealed class SessionContext(DbContextOptions<SessionContext> options) : DbContext(options)
+    {
+        public DbSet<Folder> Folders => Set<Folder>();
+
+        public DbSet<Session> Sessions => Set<Session>();
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder) => modelBuilder.Entity<Session>().LeaveOutOfPopulate();
+    }
+
     [Test]
     public void Entities_come_after_those_they_refer_to()
     {
@@ -102,6 +116,19 @@ public class ModelOrderAndPopulateTests
         await db.Database.EnsureCreatedAsync();
         await db.PopulateWithRandomData(50, 10, NullLogger.Instance, () => new FolderContext(options));
         Assert.That(await db.Folders.CountAsync(), Is.EqualTo(50));
+    }
+
+    [Test]
+    public async Task Populate_leaves_out_the_entities_that_say_so()
+    {
+        await using var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<SessionContext>().UseSqlite(connection).Options;
+        await using var db = new SessionContext(options);
+        await db.Database.EnsureCreatedAsync();
+        await db.PopulateWithRandomData(20, 10, NullLogger.Instance, () => new SessionContext(options));
+        Assert.That(await db.Folders.CountAsync(), Is.EqualTo(20));
+        Assert.That(await db.Sessions.CountAsync(), Is.Zero);
     }
 
     [Test]

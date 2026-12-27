@@ -1,0 +1,40 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace CommonLibraries.Accounts.Database;
+
+/// <summary>A browser in which a user is signed in.</summary>
+public class AccountSession : DbModel<AccountSession>
+{
+    /// <summary>The id, which the user's list of sessions shows. It opens nothing.</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>The SHA-256 of the secret in the cookie. The secret itself is not in the database.</summary>
+    [MaxLength(ComparisonForm.Length)]
+    public string SecretHash { get; set; } = "";
+
+    /// <summary>The account.</summary>
+    public Guid AccountId { get; set; }
+
+    /// <summary>When the user signed in (UTC).</summary>
+    public DateTime Created { get; set; }
+
+    /// <summary>When the session was last used (UTC), not to the second.</summary>
+    public DateTime LastSeen { get; set; }
+
+    /// <summary>When the session ends by itself (UTC).</summary>
+    public DateTime Ends { get; set; }
+
+    /// <summary>When somebody ended the session (UTC), or null.</summary>
+    public DateTime? Revoked { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnModelCreating(EntityTypeBuilder<AccountSession> builder)
+    {
+        builder.HasIndex(s => s.SecretHash).IsUnique();
+        builder.HasIndex(s => s.Ends);
+        builder.BelongsToAccount();
+        builder.ReadTimesAsUtc();
+        builder.LeaveOutOfPopulate();
+    }
+}
