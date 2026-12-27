@@ -21,12 +21,6 @@ public class LiveTests
     internal const string SqlServer = "Server=127.0.0.1,21433;User Id=sa;Password=CommonLibs_1;TrustServerCertificate=true;Database=";
     internal const string MySql = "Server=127.0.0.1;Port=23306;User ID=root;Password=CommonLibs_1;Database=";
 
-    public enum Engine
-    {
-        Postgres,
-        SqlServer
-    }
-
     private readonly string _database = $"test_{Guid.NewGuid():N}";
 
     [OneTimeSetUp]
@@ -39,7 +33,7 @@ public class LiveTests
     [TearDown]
     public async Task DropDatabases()
     {
-        foreach (var engine in Enum.GetValues<Engine>())
+        foreach (var engine in new[] { DatabaseEngine.Postgres, DatabaseEngine.SqlServer })
         {
             await using var db = new LibraryDbContext(options(engine));
             await db.Database.EnsureDeletedAsync();
@@ -47,7 +41,7 @@ public class LiveTests
     }
 
     [Test]
-    public async Task Servers_that_start_together_migrate_once([Values] Engine engine)
+    public async Task Servers_that_start_together_migrate_once([Values(DatabaseEngine.Postgres, DatabaseEngine.SqlServer)] DatabaseEngine engine)
     {
         using var log = new TestLog();
         await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => Task.Run(async () =>
@@ -61,7 +55,7 @@ public class LiveTests
     }
 
     [Test]
-    public async Task One_set_of_migrations_serves_several_schemas([Values] Engine engine)
+    public async Task One_set_of_migrations_serves_several_schemas([Values(DatabaseEngine.Postgres, DatabaseEngine.SqlServer)] DatabaseEngine engine)
     {
         foreach (var schema in new[] { "first", "second" })
         {
@@ -92,14 +86,14 @@ public class LiveTests
     [Test]
     public async Task Data_can_move_to_another_engine([Values] bool toSqlServer)
     {
-        var (from, to) = toSqlServer ? (Engine.Postgres, Engine.SqlServer) : (Engine.SqlServer, Engine.Postgres);
+        var (from, to) = toSqlServer ? (DatabaseEngine.Postgres, DatabaseEngine.SqlServer) : (DatabaseEngine.SqlServer, DatabaseEngine.Postgres);
         await using var source = new LibraryDbContext(options(from));
         await source.Database.MigrateAsync();
         await source.Populate(1200, 50, NullLogger.Instance);
         using var log = new TestLog();
         await using var services = new ServiceCollection().AddLogging(b => b.AddProvider(log)).BuildServiceProvider();
         var command = CliHelper.Parse(["database", "copy", "--to-db-type", $"{to}", "--accept-data-loss"],
-            o => o.AddDatabaseCliOptions<Engine>((info, _) => new LibraryDbContext(options(info.Type ?? from))));
+            o => o.AddDatabaseCliOptions<DatabaseEngine>((info, _) => new LibraryDbContext(options(info.Type ?? from))));
         Assert.That(await command.CliAction!(services), Is.Zero, log.Text);
         await using var target = new LibraryDbContext(options(to));
         Assert.That(await booksOf(target), Is.EqualTo(await booksOf(source)));
@@ -145,7 +139,7 @@ public class LiveTests
     }
 
     [Test]
-    public async Task One_database_is_recognised_under_two_names([Values] Engine engine)
+    public async Task One_database_is_recognised_under_two_names([Values(DatabaseEngine.Postgres, DatabaseEngine.SqlServer)] DatabaseEngine engine)
     {
         await using var db = new LibraryDbContext(options(engine, "app"));
         await db.Database.MigrateAsync();
@@ -156,7 +150,7 @@ public class LiveTests
             if (!other)
                 return new LibraryDbContext(options(engine, "app"));
             var builder = new DbContextOptionsBuilder<LibraryDbContext>();
-            if (engine == Engine.Postgres)
+            if (engine == DatabaseEngine.Postgres)
                 builder.UseNpgsql(Postgres.Replace("127.0.0.1", "localhost") + _database).UseSchema("app");
             else
                 builder.UseSqlServer(SqlServer.Replace("127.0.0.1", "tcp:127.0.0.1") + _database.ToUpperInvariant()).UseSchema("APP");
@@ -191,7 +185,7 @@ public class LiveTests
     {
         await using var services = new ServiceCollection().AddLogging(b => b.AddProvider(log)).BuildServiceProvider();
         var command = CliHelper.Parse(["database", "copy", "--to-db-connection-string", "target", "--accept-data-loss"],
-            o => o.AddDatabaseCliOptions<Engine>((info, _) => open(info.ConnectionString != null)));
+            o => o.AddDatabaseCliOptions<DatabaseEngine>((info, _) => open(info.ConnectionString != null)));
         return await command.CliAction!(services);
     }
 
@@ -247,7 +241,7 @@ public class LiveTests
         await holder.OpenAsync(CancellationToken.None);
         await holder.TryAcquireAsync(CancellationToken.None);
         using var log = new TestLog();
-        await using var db = new LibraryDbContext(options(Engine.Postgres));
+        await using var db = new LibraryDbContext(options(DatabaseEngine.Postgres));
         await db.Database.MigrateWithLockAsync(log, TimeSpan.FromSeconds(1));
         Assert.That(log.Text, Does.Contain("is still held by another node"));
         Assert.That((await db.Database.GetAppliedMigrationsAsync()).Count(), Is.EqualTo(2));
@@ -272,10 +266,10 @@ public class LiveTests
         await CacheChecks.CheckAsync(provider.GetRequiredService<ICache>());
     }
 
-    private DbContextOptions<LibraryDbContext> options(Engine engine, string? schema = null)
+    private DbContextOptions<LibraryDbContext> options(DatabaseEngine engine, string? schema = null)
     {
         var builder = new DbContextOptionsBuilder<LibraryDbContext>();
-        if (engine == Engine.Postgres)
+        if (engine == DatabaseEngine.Postgres)
             builder.UseNpgsql(Postgres + _database);
         else
             builder.UseSqlServer(SqlServer + _database);

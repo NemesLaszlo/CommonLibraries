@@ -7,7 +7,10 @@ namespace CommonLibraries;
 /// <summary>Extension methods for any <see cref="DbContext"/>.</summary>
 public static class DbContextExtensions
 {
-    /// <summary>Fills every table with random data, parents before children. Meant for development and load tests.</summary>
+    /// <summary>
+    /// Fills the tables with random data, parents before children, except those marked with <c>LeaveOutOfPopulate</c>. Meant for
+    /// development and load tests.
+    /// </summary>
     /// <param name="db">Only selects the extension; the contexts used come from <paramref name="dbContextFactory"/>.</param>
     /// <param name="recordsPerTable">Rows to create in each table. Fewer are created when unique values run out.</param>
     /// <param name="uniqueRecords">How many different rows to generate; their values are used again for the rest.</param>

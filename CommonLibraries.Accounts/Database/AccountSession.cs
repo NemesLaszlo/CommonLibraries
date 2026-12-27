@@ -10,7 +10,7 @@ public class AccountSession : DbModel<AccountSession>
     public Guid Id { get; set; }
 
     /// <summary>The SHA-256 of the secret in the cookie. The secret itself is not in the database.</summary>
-    [MaxLength(ComparisonForm.Length)]
+    [MaxLength(Sha256Hex.Length)]
     public string SecretHash { get; set; } = "";
 
     /// <summary>The account.</summary>
@@ -24,6 +24,9 @@ public class AccountSession : DbModel<AccountSession>
 
     /// <summary>When the session ends by itself (UTC).</summary>
     public DateTime Ends { get; set; }
+
+    /// <summary>True when each use moves the end. False when the session ends then in any case.</summary>
+    public bool Slides { get; set; }
 
     /// <summary>When somebody ended the session (UTC), or null.</summary>
     public DateTime? Revoked { get; set; }

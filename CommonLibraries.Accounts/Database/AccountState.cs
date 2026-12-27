@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace CommonLibraries.Accounts.Database;
 
-/// <summary>A fact about all accounts together. The keys are fixed, so of two servers only one can add a row.</summary>
+/// <summary>A fact about all accounts together. The names are fixed, so of two servers only one can add a row.</summary>
 public class AccountState : DbModel<AccountState>
 {
     /// <summary>This row exists once the first administrator was created.</summary>
@@ -15,7 +15,7 @@ public class AccountState : DbModel<AccountState>
     /// <summary>Which fact it is.</summary>
     [Key]
     [MaxLength(50)]
-    public string Key { get; set; } = "";
+    public string Name { get; set; } = "";
 
     /// <summary>When the row was last written (UTC).</summary>
     public DateTime Changed { get; set; }

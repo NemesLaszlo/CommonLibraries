@@ -1,12 +1,11 @@
 using System.Net;
-using System.Net.Http.Json;
-using System.Text.Json.Nodes;
 using CommonLibraries.Accounts;
 using CommonLibraries.Accounts.Database;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CommonLibraries.Tests.Accounts;
@@ -17,7 +16,7 @@ namespace CommonLibraries.Tests.Accounts;
 public class AccountErrorsController(IServiceProvider services) : ControllerBase
 {
     [HttpGet("library")]
-    public string GetLibrary() => throw services.GetRequiredService<IAccountErrors>().Create(AccountError.NotAllowed, "No", 403, new { Id = 5 });
+    public string GetLibrary() => throw services.GetRequiredService<IAccountErrors>().Create(AccountError.NotAllowed, "No", new { Id = 5 });
 
     [HttpGet("application")]
     public string GetApplication() => throw new AppException<TestError>(TestError.InvalidInput, new { Id = 5 }, "No", 403);
@@ -36,7 +35,7 @@ public class AccountEndpointsTests
     [Test]
     public async Task Without_settings_there_are_local_accounts_and_an_open_setup()
     {
-        await using var app = await AccountsTestApp.StartAsync(await _database.MigrateAsync());
+        await using var app = await AccountsTestApp.StartAsync(_database);
         Assert.That(await methodsOf(app), Is.EqualTo(
             """{"local":true,"directory":false,"windows":false,"providers":[],"registrationOpen":false,"passwordResetByMail":false,"setupOpen":true}"""));
     }
@@ -60,12 +59,12 @@ public class AccountEndpointsTests
     [Test]
     public async Task Without_local_accounts_there_is_no_setup()
     {
-        await using var app = await AccountsTestApp.StartAsync(await _database.MigrateAsync(), new()
+        await using var app = await AccountsTestApp.StartAsync(_database, new()
         {
             ["Local:Enabled"] = "false",
-            ["OAuth:Google:Enabled"] = "true",
-            ["OAuth:Google:ClientId"] = "id",
-            ["OAuth:Google:ClientSecret"] = "hidden",
+            ["OAuthSettings:Google:Enabled"] = "true",
+            ["OAuthSettings:Google:AppId"] = "id",
+            ["OAuthSettings:Google:AppSecret"] = "hidden",
             ["PublicUrl"] = "https://app.example.com"
         }, mail: new TestMailServer { IsSet = true });
         Assert.That(await methodsOf(app), Is.EqualTo(
@@ -76,7 +75,7 @@ public class AccountEndpointsTests
     public async Task A_password_can_be_reset_while_emails_can_be_sent()
     {
         var mail = new TestMailServer { IsSet = true };
-        await using var app = await AccountsTestApp.StartAsync(await _database.MigrateAsync(),
+        await using var app = await AccountsTestApp.StartAsync(_database,
             new() { ["PublicUrl"] = "https://app.example.com" }, mail: mail);
         Assert.That(await methodsOf(app), Does.Contain("\"passwordResetByMail\":true"));
         mail.IsSet = false;
@@ -87,7 +86,7 @@ public class AccountEndpointsTests
     public async Task A_mail_server_that_comes_later_needs_an_address_for_the_links_too()
     {
         var mail = new TestMailServer();
-        await using var app = await AccountsTestApp.StartAsync(await _database.MigrateAsync(), mail: mail);
+        await using var app = await AccountsTestApp.StartAsync(_database, mail: mail);
         mail.IsSet = true;
         Assert.That(await methodsOf(app), Does.Contain("\"passwordResetByMail\":false"));
     }
@@ -95,7 +94,7 @@ public class AccountEndpointsTests
     [Test]
     public async Task The_answer_is_not_stored_by_browsers_and_proxies()
     {
-        await using var app = await AccountsTestApp.StartAsync(await _database.MigrateAsync());
+        await using var app = await AccountsTestApp.StartAsync(_database);
         using var client = app.GetTestClient();
         Assert.That((await client.GetAsync("api/account/methods")).Headers.CacheControl?.NoStore, Is.True);
     }
@@ -103,24 +102,25 @@ public class AccountEndpointsTests
     [Test]
     public async Task An_error_looks_like_one_of_the_application()
     {
-        await using var app = await AccountsTestApp.StartAsync(await _database.MigrateAsync());
+        await using var app = await AccountsTestApp.StartAsync(_database);
         using var client = app.GetTestClient();
         var (library, application) = (await client.GetAsync("account-errors/library"), await client.GetAsync("account-errors/application"));
         Assert.That(library.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         Assert.That(library.Content.Headers.ContentType, Is.EqualTo(application.Content.Headers.ContentType));
-        var body = await bodyOf(library);
-        Assert.That(body, Is.EqualTo(await bodyOf(application)).And.Contain("InvalidInput"), "with the code that the application chose");
+        var body = await AccountsTestApp.ErrorOfAsync(library);
+        Assert.That(body, Is.EqualTo(await AccountsTestApp.ErrorOfAsync(application)).And.Contain("InvalidInput"), "with the code that the application chose");
     }
 
     [Test]
     public async Task The_endpoints_use_the_filters_of_the_application()
     {
-        // Without tables, the endpoint fails.
         await using var app = await AccountsTestApp.StartAsync(_database);
+        await using (var db = _database.Open())
+            await db.Database.ExecuteSqlAsync($"DROP TABLE AccountStates");
         using var client = app.GetTestClient();
         var (library, application) = (await client.GetAsync("api/account/methods"), await client.GetAsync("filters/broken"));
         Assert.That(library.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError));
-        Assert.That(await bodyOf(library), Is.EqualTo(await bodyOf(application)).And.Contain("Something went wrong"));
+        Assert.That(await AccountsTestApp.ErrorOfAsync(library), Is.EqualTo(await AccountsTestApp.ErrorOfAsync(application)).And.Contain("Something went wrong"));
     }
 
     [Test]
@@ -142,20 +142,11 @@ public class AccountEndpointsTests
         return await client.GetStringAsync("api/account/methods");
     }
 
-    // The request id differs from request to request.
-    private static async Task<string> bodyOf(HttpResponseMessage response)
-    {
-        var body = (await response.Content.ReadFromJsonAsync<JsonObject>())!;
-        Assert.That(body["requestId"]!.GetValue<string>(), Is.Not.Empty);
-        body.Remove("requestId");
-        return body.ToJsonString();
-    }
-
     private async Task finishSetup()
     {
         await _database.MigrateAsync();
         await using var db = _database.Open();
-        db.AccountStates.Add(new AccountState { Key = AccountState.SetupDone, Changed = DateTime.UtcNow });
+        db.AccountStates.Add(new AccountState { Name = AccountState.SetupDone, Changed = DateTime.UtcNow });
         await db.SaveChangesAsync();
     }
 }

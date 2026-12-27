@@ -7,6 +7,7 @@ internal sealed class HostedJobInitService(ILogger<HostedJobInitService> log)
 {
     private readonly Lock _gate = new();
     private readonly List<IHostedJobWrapperService> _waiting = [];
+    private readonly HashSet<Type> _ready = [];
     private bool _initialized;
 
     public void Initialize()
@@ -22,10 +23,24 @@ internal sealed class HostedJobInitService(ILogger<HostedJobInitService> log)
             initialize(job);
     }
 
+    /// <summary>Starts one job of a library that knows itself when it is ready. The others go on waiting for the application.</summary>
+    public void Initialize<TJob>()
+    {
+        IHostedJobWrapperService[] jobs;
+        lock (_gate)
+        {
+            _ready.Add(typeof(TJob));
+            jobs = [.. _waiting.Where(job => job.JobType == typeof(TJob))];
+            _waiting.RemoveAll(jobs.Contains);
+        }
+        foreach (var job in jobs)
+            initialize(job);
+    }
+
     public void AddService(IHostedJobWrapperService job)
     {
         lock (_gate)
-            if (!_initialized)
+            if (!_initialized && !_ready.Contains(job.JobType))
             {
                 _waiting.Add(job);
                 return;

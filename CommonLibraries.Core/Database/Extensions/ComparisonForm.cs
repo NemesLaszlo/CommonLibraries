@@ -17,6 +17,11 @@ public static class ComparisonForm
     /// The result can be stored, because the rule never changes. It needs ICU: in the globalization-invariant mode of .NET, an
     /// accent that is a character of its own gives another result.
     /// </summary>
-    public static string Of(string text) =>
-        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.Trim().Normalize(NormalizationForm.FormC).ToLowerInvariant())));
+    /// <exception cref="ArgumentException">The text is not valid Unicode: it has half of a surrogate pair.</exception>
+    public static string Of(string text)
+    {
+        // Twice, because some capital letters with an accent are two characters and the small letter is one, such as J with a caron.
+        var lower = text.Trim().Normalize(NormalizationForm.FormC).ToLowerInvariant().Normalize(NormalizationForm.FormC);
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(lower)));
+    }
 }

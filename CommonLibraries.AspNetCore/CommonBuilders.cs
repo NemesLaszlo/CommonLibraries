@@ -39,8 +39,8 @@ public partial class CommonServicesBuilder
 
     internal CommonServicesBuilder(IServiceCollection services) => this.services = services;
 
-    /// <summary>Registers accounts and login. The methods are in <c>CommonLibraries.Accounts</c>.</summary>
-    public AccountsServicesBuilder Accounts => new(services);
+    /// <summary>The services of the application, for extension methods in other projects.</summary>
+    public IServiceCollection Services => services;
 
     /// <summary>
     /// Registers the services the other features build on: <see cref="IRequestIdService"/>, <see cref="IViewRenderService"/>
@@ -94,19 +94,13 @@ public partial class CommonServicesBuilder
     }
 }
 
-/// <summary>Registers accounts and login, with the extension methods of <c>CommonLibraries.Accounts</c>.</summary>
-public class AccountsServicesBuilder
-{
-    internal AccountsServicesBuilder(IServiceCollection services) => Services = services;
-
-    /// <summary>The services of the application, for the extension methods.</summary>
-    public IServiceCollection Services { get; }
-}
-
 /// <summary>Last step of the start: adds middleware and starts services. The methods are next to the features they belong to.</summary>
 public partial class CommonInitBuilder
 {
     private readonly IApplicationBuilder builder;
 
     internal CommonInitBuilder(IApplicationBuilder builder) => this.builder = builder;
+
+    /// <summary>The application, for extension methods in other projects.</summary>
+    public IApplicationBuilder Application => builder;
 }

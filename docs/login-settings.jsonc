@@ -1,0 +1,216 @@
+{
+  // The settings of accounts and login, with their defaults. Copy the section LoginSettings into the appsettings.json of the
+  // application. Leave out what the application does not support.
+  //
+  // Environment variables replace values of this file. Two underscores stand between the parts of a name, and the entries of a
+  // list are numbered from 0:
+  //   LoginSettings__Local__AllowRegistration=false
+  //   LoginSettings__TrustedProxies__0=10.20.30.4
+  // Times are written as days.hours:minutes:seconds: 60.12:00:00 is 60 days and 12 hours, 00:00:30 is 30 seconds.
+  // Changes need a restart, except those in CleanUp.
+
+  // Who can sign in, and how long they stay signed in
+  "LoginSettings": {
+    // (Optional) How long somebody stays signed in without using the application. Each use starts the time again. Longer than zero.
+    // NOTE: sessions from a provider have OAuthSettings:SessionDuration instead.
+    "SessionDuration": "14.00:00:00",
+
+    // (Optional) How long a server may take to notice that a session was ended on another server. Longer than zero, at most a day.
+    // A shorter time asks the database more often.
+    "SessionCheckInterval": "00:00:30",
+
+    // (Optional) The address under which browsers reach the application, starting with http:// or https://.
+    // Example: https://app.example.com
+    // Empty: the address of each request is used.
+    // NOTE: (Required) when the application sends emails, because their links are made from it.
+    "PublicUrl": "",
+
+    // (Optional) The reverse proxies in front of the application, as addresses or ranges. Only they may say who the visitor is, with
+    // the headers X-Forwarded-For, X-Forwarded-Proto and X-Forwarded-Host.
+    // Example: [ "10.20.30.4", "10.20.40.0/28" ]
+    // Empty: these headers are ignored. Behind a proxy, all visitors then count as one address.
+    // WARNING: a range may hold proxies only. Every other computer in it could claim any address.
+    "TrustedProxies": [],
+
+    // (Optional) The paths of SignalR hubs and event streams, each with a slash at the start. Pages of other sites cannot connect
+    // to anything below them.
+    "HubPaths": [ "/hubs" ],
+
+    // Accounts of the application itself, with a user name and password
+    "Local": {
+      // (Optional) Whether people can sign in with such an account. Possible values:
+      // - true (default)
+      // - false: another login method has to be on
+      "Enabled": true,
+
+      // (Optional) Who makes accounts. Possible values:
+      // - true (default): visitors register themselves
+      // - false: administrators only
+      "AllowRegistration": true,
+
+      // (Optional) Whether an account works before its email address was confirmed. Possible values:
+      // - false (default): it works at once
+      // - true: the person has to open the link in an email first
+      // NOTE: true needs an application that can send emails.
+      "RequireConfirmedEmail": false
+    },
+
+    // The login with the Windows account of the computer. The users come from the Active Directory in LoginSettings:Directory
+    // NOTE: only for applications that support the logins of a company. In others, the start stops when it is on.
+    "Windows": {
+      // (Optional) Whether people can sign in this way. Possible values: true, false (default)
+      "Enabled": false,
+
+      // (Required) when Enabled is true: the DNS name of the domain. Users of other domains are refused.
+      // Example: corp.example.com
+      "Domain": "",
+
+      // (Optional) Whether the reverse proxy gives each user a connection of their own to the application. Possible values:
+      // - false (default): this login is refused behind a proxy
+      // - true: this login works behind a proxy
+      // WARNING: when this is true and the proxy shares connections, one user can get the login of another.
+      "ProxyKeepsConnections": false
+    },
+
+    // The login at Microsoft, Google or Okta
+    "OAuthSettings": {
+      // (Optional) How long somebody stays signed in, also when they use the application all the time. Longer than zero. A provider does
+      // not tell when a user is gone, so they have to sign in there again.
+      "SessionDuration": "12:00:00",
+
+      // Accounts of Microsoft Entra ID
+      "Microsoft": {
+        // (Optional) Whether people can sign in this way. Possible values: true, false (default)
+        "Enabled": false,
+
+        // (Required) when Enabled is true. In the Microsoft Entra admin center: App registrations, the application, Overview,
+        // "Application (client) ID"
+        "AppId": "",
+
+        // (Required) when Enabled is true. In the same place: Certificates & secrets, Client secrets, the column "Value". It is shown
+        // only once, right after it was made.
+        // WARNING: a secret. Better set it with the environment variable LoginSettings__OAuthSettings__Microsoft__AppSecret.
+        "AppSecret": "",
+
+        // (Required) when Enabled is true: whose users may sign in. Possible values:
+        // - the id of a tenant (recommended): only the users of this tenant. On the page Overview: "Directory (tenant) ID"
+        // - organizations: the users of all tenants
+        // - common: the users of all tenants, and private accounts
+        "TenantId": "",
+
+        // (Optional) Who gets an account. Possible values:
+        // - false (default): nobody. People sign in with accounts to which they have linked this login
+        // - true: everybody whom the provider lets in
+        "AllowNewUsers": false
+      },
+
+      // Accounts of Google
+      "Google": {
+        // (Optional) Whether people can sign in this way. Possible values: true, false (default)
+        "Enabled": false,
+
+        // (Required) when Enabled is true. In the Google Cloud console: Google Auth Platform, Clients, the client, "Client ID"
+        "AppId": "",
+
+        // (Required) when Enabled is true. On the same page: "Client secret". It is shown only once, right after it was made.
+        // WARNING: a secret. Better set it with the environment variable LoginSettings__OAuthSettings__Google__AppSecret.
+        "AppSecret": "",
+
+        // (Optional) Who gets an account. Possible values:
+        // - false (default): nobody. People sign in with accounts to which they have linked this login
+        // - true: everybody with an account of Google
+        "AllowNewUsers": false
+      },
+
+      // Accounts of Okta
+      // NOTE: only for applications that support the logins of a company. In others, the start stops when it is on.
+      "Okta": {
+        // (Optional) Whether people can sign in this way. Possible values: true, false (default)
+        "Enabled": false,
+
+        // (Required) when Enabled is true. In the Okta Admin Console: Applications, the application, General, "Client ID"
+        "AppId": "",
+
+        // (Required) when Enabled is true. On the same page: "Client secret"
+        // WARNING: a secret. Better set it with the environment variable LoginSettings__OAuthSettings__Okta__AppSecret.
+        "AppSecret": "",
+
+        // (Required) when Enabled is true: the address of the organization at Okta, starting with https://.
+        // Example: https://example.okta.com
+        "OktaDomain": "",
+
+        // (Optional) An authorization server of its own. In the Okta Admin Console: Security, API, Authorization Servers, "Issuer URI"
+        // Example: https://example.okta.com/oauth2/default
+        // Empty: that of the organization, OktaDomain.
+        "IssuerUrl": "",
+
+        // (Optional) Who gets an account. Possible values:
+        // - false (default): nobody. People sign in with accounts to which they have linked this login
+        // - true: everybody whom the provider lets in
+        "AllowNewUsers": false
+      }
+    },
+
+    // How many attempts are accepted within a time. Whoever reaches a limit has to wait. A client is an address; for IPv6 its /48
+    // network. Every number is at least 1
+    "Limits": {
+      // (Optional) The time in which attempts are counted, and so the longest wait. Longer than zero.
+      "Window": "00:15:00",
+
+      // (Optional) Wrong passwords for one name of the application from one client
+      "LocalMaxFailures": 5,
+
+      // (Optional) Wrong passwords for one name of the company directory from one client
+      "DirectoryMaxFailures": 3,
+
+      // (Optional) Wrong passwords for one name of the company directory from all clients together
+      // WARNING: keep it below the limit of the directory, which would lock the user everywhere in the company.
+      "DirectoryMaxFailuresPerName": 4,
+
+      // (Optional) Wrong passwords from one client, for all names together
+      "MaxFailuresPerClient": 100,
+
+      // (Optional) Registrations, password resets and confirmations from one client
+      "MaxRequestsPerClient": 20
+    },
+
+    // The certificate that encrypts the keys in the database. The keys protect the session cookies
+    "KeyCertificate": {
+      // (Optional) A PKCS #12 file (.pfx) with an RSA certificate and its private key. All servers need the same one.
+      // Example: /etc/app/keys.pfx, or C:\\App\\keys.pfx
+      // Empty: the keys are stored as they are.
+      "Path": "",
+
+      // (Optional) The password of the file
+      // WARNING: a secret. Better set it with the environment variable LoginSettings__KeyCertificate__Password.
+      "Password": ""
+    },
+
+    // The job that deletes ended sessions, used links and old attempts
+    "CleanUp": {
+      // (Optional) Whether the job runs. Possible values:
+      // - true (default)
+      // - false: the tables grow without end
+      "Enabled": true,
+
+      // When the job runs
+      "IntervalSettings": {
+        // (Optional) The time from one run to the next, at least a second
+        "Interval": "01:00:00",
+
+        // (Optional) The time of day of the first run, in the time zone of the server. Example: 03:30:00
+        // null: at the start of the application
+        "FirstRunAt": null,
+
+        // (Optional) Only on these days of the week. Example: [ "Saturday", "Sunday" ]. Empty: every day
+        "DayFilter": [],
+
+        // (Optional) Only on these days of the month, 1 to 31. Example: [ 1, 15 ]. Empty: every day
+        "DateFilter": [],
+
+        // (Optional) Only in these months, 1 to 12. Example: [ 1, 7 ]. Empty: every month
+        "MonthFilter": []
+      }
+    }
+  }
+}

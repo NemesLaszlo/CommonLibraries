@@ -1,11 +1,11 @@
 namespace CommonLibraries.Accounts.Settings;
 
-/// <summary>The login at a provider, through OpenID Connect.</summary>
+/// <summary>The section <c>LoginSettings:OAuthSettings</c>: the login at a provider, through OpenID Connect.</summary>
 public class OAuthLoginSettings
 {
     /// <summary>
-    /// How long somebody stays signed in; 12 hours. It is shorter than for other accounts, because a provider does not tell when
-    /// a user is gone.
+    /// How long somebody stays signed in, also when they use the application all the time; 12 hours by default, longer than zero. A
+    /// provider does not tell when a user is gone, so they have to sign in there again.
     /// </summary>
     public TimeSpan SessionDuration { get; set; } = TimeSpan.FromHours(12);
 
@@ -15,7 +15,7 @@ public class OAuthLoginSettings
     /// <summary>Accounts of Google.</summary>
     public ProviderLoginSettings Google { get; set; } = new();
 
-    /// <summary>Accounts of Okta.</summary>
+    /// <summary>Accounts of Okta. Only an application that calls <c>AllowCompanyLogins</c> has them.</summary>
     public OktaLoginSettings Okta { get; set; } = new();
 
     /// <summary>The providers that are switched on: their name in addresses, and that of their settings.</summary>
@@ -31,29 +31,39 @@ public class OAuthLoginSettings
 /// <summary>One provider.</summary>
 public class ProviderLoginSettings
 {
-    /// <summary>True to accept this login.</summary>
+    /// <summary>True to accept this login; false by default. Then the id and the secret are needed.</summary>
     public bool Enabled { get; set; }
 
-    /// <summary>The id of the application at the provider.</summary>
-    public string? ClientId { get; set; }
+    /// <summary>The id of the application at the provider, which calls it the client id.</summary>
+    public string? AppId { get; set; }
 
-    /// <summary>The secret of the application at the provider.</summary>
-    public string? ClientSecret { get; set; }
+    /// <summary>The secret of the application at the provider, which calls it the client secret.</summary>
+    public string? AppSecret { get; set; }
 
-    /// <summary>True to give everybody whom the provider knows an account. Otherwise only linked accounts can sign in.</summary>
+    /// <summary>True to give everybody whom the provider knows an account. False (default) lets only linked accounts sign in.</summary>
     public bool AllowNewUsers { get; set; }
 }
 
 /// <summary>Microsoft Entra ID.</summary>
 public class MicrosoftLoginSettings : ProviderLoginSettings
 {
-    /// <summary>The tenant whose users may sign in; <c>organizations</c> for all tenants, <c>common</c> for private accounts too.</summary>
+    /// <summary>
+    /// Whose users may sign in; needed when this login is on. The id of a tenant, such as
+    /// <c>00000000-0000-0000-0000-000000000000</c>, takes the users of this tenant only (recommended); <c>organizations</c> those of
+    /// all tenants; <c>common</c> those of all tenants and private accounts.
+    /// </summary>
     public string? TenantId { get; set; }
 }
 
 /// <summary>Okta.</summary>
 public class OktaLoginSettings : ProviderLoginSettings
 {
-    /// <summary>The address of the authorization server, such as <c>https://example.okta.com</c>.</summary>
-    public string? Issuer { get; set; }
+    /// <summary>The address of the organization at Okta, such as <c>https://example.okta.com</c>; needed when this login is on.</summary>
+    public string? OktaDomain { get; set; }
+
+    /// <summary>
+    /// The address of an authorization server of its own, such as <c>https://example.okta.com/oauth2/default</c>. Empty by default:
+    /// that of the organization, <see cref="OktaDomain"/>.
+    /// </summary>
+    public string? IssuerUrl { get; set; }
 }

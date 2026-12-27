@@ -12,11 +12,6 @@ namespace CommonLibraries.Tests.AspNetCore;
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class DatabaseCopyTests : IDisposable
 {
-    public enum Engine
-    {
-        Sqlite
-    }
-
     public class Category
     {
         public Guid Id { get; set; }
@@ -273,7 +268,7 @@ public sealed class DatabaseCopyTests : IDisposable
     private async Task<int> run(Func<string?, AppDbContext> getContext, params string[] args)
     {
         await using var services = new ServiceCollection().AddLogging(b => b.AddProvider(_log)).BuildServiceProvider();
-        var command = CliHelper.Parse(["database", .. args], o => o.AddDatabaseCliOptions<Engine>((info, _) => getContext(info.ConnectionString)));
+        var command = CliHelper.Parse(["database", .. args], o => o.AddDatabaseCliOptions<DatabaseEngine>((info, _) => getContext(info.ConnectionString)));
         return await command.CliAction!(services);
     }
 }

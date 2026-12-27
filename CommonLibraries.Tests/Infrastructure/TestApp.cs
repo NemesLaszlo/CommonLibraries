@@ -18,7 +18,7 @@ public enum TestError
 internal static class TestApp
 {
     public static async Task<WebApplication> StartAsync(Action<WebApplicationBuilder> configure, Action<WebApplication> use,
-        WebApplicationOptions? options = null, TestLog? log = null)
+        WebApplicationOptions? options = null, TestLog? log = null, Func<WebApplication, Task>? prepare = null)
     {
         var builder = WebApplication.CreateBuilder(options ?? new WebApplicationOptions());
         builder.WebHost.UseTestServer();
@@ -28,6 +28,8 @@ internal static class TestApp
         configure(builder);
         var app = builder.Build();
         use(app);
+        if (prepare != null)
+            await prepare(app);
         await app.StartAsync();
         return app;
     }

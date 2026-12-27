@@ -20,7 +20,7 @@ public class AccountAttempt : DbModel<AccountAttempt>
     public string? NameKey { get; set; }
 
     /// <summary>The hash of the client: its address, or for IPv6 the /48 network. Null when it has none.</summary>
-    [MaxLength(ComparisonForm.Length)]
+    [MaxLength(Sha256Hex.Length)]
     public string? ClientHash { get; set; }
 
     /// <summary>When it was (UTC).</summary>

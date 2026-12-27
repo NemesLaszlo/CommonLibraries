@@ -24,7 +24,7 @@ public interface IAccountsDbContext : IDbContext
     DbSet<AccountState> AccountStates { get; }
 
     /// <summary>The keys that protect cookies.</summary>
-    DbSet<AccountKey> AccountKeys { get; }
+    DbSet<AccountProtectionKey> AccountProtectionKeys { get; }
 
     /// <summary>What counts for the limits.</summary>
     DbSet<AccountAttempt> AccountAttempts { get; }

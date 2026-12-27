@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace CommonLibraries.Accounts;
+namespace CommonLibraries.Accounts.Requests;
 
 /// <summary>Believes the forwarded headers of trusted proxies, and tells when somebody else sends them.</summary>
 internal sealed class ForwardedRequests(IOptions<LoginSettings> settings, ILogger<ForwardedRequests> log)
@@ -37,8 +37,9 @@ internal sealed class ForwardedRequests(IOptions<LoginSettings> settings, ILogge
     {
         var name = sender?.ToString() ?? "a connection without an address";
         if (_warned.Count < MostWarnings && _warned.TryAdd(name, true))
-            log.LogWarning("Forwarded headers from {Sender} are ignored, so its visitors all count as one address. If it is a proxy " +
-                "of this application, add it to LoginSettings:TrustedProxies", name);
+            log.LogWarning("Forwarded headers from {Sender} are ignored, because it is not a known proxy. All its visitors count as one " +
+                "address, so wrong passwords of one can make the others wait. If it is a proxy of this application, add it to " +
+                "LoginSettings:TrustedProxies; if not, somebody tried to hide their address, and nothing has to be done", name);
     }
 
     private static bool isForwarding(string header) => header.Equals("Forwarded", StringComparison.OrdinalIgnoreCase)

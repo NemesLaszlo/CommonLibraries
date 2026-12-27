@@ -32,7 +32,7 @@ public class AppDbContext(DbContextOptions options) : DbContext(options), IDbCon
         bool isNew(Type type) => typeof(IDbModel).IsAssignableFrom(type) && !type.IsAbstract && !configured.Contains(type);
     }
 
-    /// <summary>Fills every table with random data. Needs a constructor that takes only the options.</summary>
+    /// <summary>Fills the tables with random data, except those marked with <c>LeaveOutOfPopulate</c>. Needs a constructor that takes only the options.</summary>
     /// <param name="recordsPerTable">Rows to create in each table. Fewer are created when unique values run out.</param>
     /// <param name="uniqueRecords">How many different rows to generate; their values are used again for the rest.</param>
     /// <param name="log">Receives the progress.</param>

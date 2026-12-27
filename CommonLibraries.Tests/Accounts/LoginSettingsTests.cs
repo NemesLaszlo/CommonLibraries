@@ -1,6 +1,5 @@
 using CommonLibraries.Accounts;
 using CommonLibraries.Tests.Infrastructure;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -9,7 +8,8 @@ namespace CommonLibraries.Tests.Accounts;
 
 public class LoginSettingsTests
 {
-    private const string Google = "OAuth:Google:Enabled=true;OAuth:Google:ClientId=id;OAuth:Google:ClientSecret=hidden";
+    private const string Google = "OAuthSettings:Google:Enabled=true;OAuthSettings:Google:AppId=id;OAuthSettings:Google:AppSecret=hidden";
+    private const string Okta = "OAuthSettings:Okta:Enabled=true;OAuthSettings:Okta:AppId=id;OAuthSettings:Okta:AppSecret=hidden;OAuthSettings:Okta:OktaDomain=https://example.okta.com";
     private const string Directory = "Directory:Server=dc.example.com;Directory:SearchBase=DC=example;Directory:UserName=reader;Directory:Password=hidden";
     private const string Windows = "Windows:Enabled=true;Windows:Domain=example.com;" + Directory;
     private const string NoAdministrator = "Local:Enabled=false;Directory:Enabled=true;" + Directory;
@@ -32,7 +32,7 @@ public class LoginSettingsTests
     [TestCase("Directory:RoleGroups:Admin:0=CN=Admins,DC=example;" + NoAdministrator)]
     [TestCase(NoAdministrator + ";" + Google)]
     [TestCase("TrustedProxies:0=10.1.2.3;Windows:ProxyKeepsConnections=true;" + Windows)]
-    [TestCase("OAuth:Okta:Enabled=true;OAuth:Okta:ClientId=id;OAuth:Okta:ClientSecret=hidden;OAuth:Okta:Issuer=https://example.okta.com")]
+    [TestCase(Okta)]
     public void Complete_settings_start_in_production(string settings) => Assert.That(() => start(settings), Throws.Nothing);
 
     [TestCase("Local:Enabled=false", "LoginSettings:Local:Enabled")]
@@ -46,17 +46,18 @@ public class LoginSettingsTests
     [TestCase("Directory:Enabled=true;Directory:StartTls=true;Directory:AllowUnencrypted=true;" + Directory, "LoginSettings:Directory:AllowUnencrypted")]
     [TestCase("Directory:Enabled=true;Directory:CaCertificatesPath=missing.pem;" + Directory, "LoginSettings:Directory:CaCertificatesPath")]
     [TestCase("Directory:Enabled=true;Directory:Timeout=00:00:00;" + Directory, "LoginSettings:Directory:Timeout")]
-    [TestCase("Directory:Enabled=true;Directory:RoleGroups:Boss:0=CN=Bosses;" + Directory, "LoginSettings:Directory:RoleGroups", "'Boss'", "Member, Admin")]
+    [TestCase("Directory:Enabled=true;Directory:RoleGroups:Boss:0=CN=Bosses;" + Directory, "LoginSettings:Directory:RoleGroups", "'Boss'", "Admin, Member")]
     [TestCase("Directory:Enabled=true;DirectoryRecheckInterval=00:00:00;" + Directory, "LoginSettings:DirectoryRecheckInterval")]
     [TestCase("Directory:Enabled=true;DirectoryOfflineLimit=00:01:00;" + Directory, "LoginSettings:DirectoryOfflineLimit")]
     [TestCase("Windows:Enabled=true", "LoginSettings:Windows:Domain is missing", "LoginSettings:Directory:Server is missing")]
     [TestCase("Directory:Type=OpenLdap;" + Windows, "LoginSettings:Directory:Type")]
     [TestCase("TrustedProxies:0=10.1.2.3;" + Windows, "LoginSettings:TrustedProxies", "LoginSettings:Windows:ProxyKeepsConnections")]
-    [TestCase("OAuth:Microsoft:Enabled=true", "LoginSettings:OAuth:Microsoft:ClientId is missing", "LoginSettings:OAuth:Microsoft:ClientSecret is missing",
-        "LoginSettings:OAuth:Microsoft:TenantId is missing")]
-    [TestCase("OAuth:Okta:Enabled=true;OAuth:Okta:ClientId=id;OAuth:Okta:ClientSecret=hidden;OAuth:Okta:Issuer=http://example.okta.com",
-        "LoginSettings:OAuth:Okta:Issuer")]
-    [TestCase("OAuth:SessionDuration=00:00:00", "LoginSettings:OAuth:SessionDuration")]
+    [TestCase("OAuthSettings:Microsoft:Enabled=true", "LoginSettings:OAuthSettings:Microsoft:AppId is missing", "LoginSettings:OAuthSettings:Microsoft:AppSecret is missing",
+        "LoginSettings:OAuthSettings:Microsoft:TenantId is missing")]
+    [TestCase("OAuthSettings:Okta:Enabled=true;OAuthSettings:Okta:AppId=id;OAuthSettings:Okta:AppSecret=hidden;OAuthSettings:Okta:OktaDomain=http://example.okta.com",
+        "LoginSettings:OAuthSettings:Okta:OktaDomain")]
+    [TestCase(Okta + ";OAuthSettings:Okta:IssuerUrl=example.okta.com", "LoginSettings:OAuthSettings:Okta:IssuerUrl")]
+    [TestCase("OAuthSettings:SessionDuration=00:00:00", "LoginSettings:OAuthSettings:SessionDuration")]
     [TestCase("PublicUrl=app.example.com", "LoginSettings:PublicUrl")]
     [TestCase("PublicUrl=ftp://app.example.com", "LoginSettings:PublicUrl")]
     [TestCase("PublicUrl=https://app.example.com?a=1", "LoginSettings:PublicUrl")]
@@ -67,16 +68,15 @@ public class LoginSettingsTests
     [TestCase("HubPaths:0=hubs", "LoginSettings:HubPaths", "'hubs'")]
     [TestCase("SessionDuration=00:00:00", "LoginSettings:SessionDuration")]
     [TestCase("SessionCheckInterval=-00:00:01", "LoginSettings:SessionCheckInterval")]
-    [TestCase("Cookie:Name=my cookie", "LoginSettings:Cookie:Name")]
-    [TestCase("Cookie:Name=__Host-session", "LoginSettings:Cookie:Name")]
+    [TestCase("SessionCheckInterval=2.00:00:00", "LoginSettings:SessionCheckInterval")]
     [TestCase("KeyCertificate:Path=missing.pfx", "LoginSettings:KeyCertificate:Path")]
     [TestCase("Limits:Window=00:00:00", "LoginSettings:Limits:Window")]
-    [TestCase("Limits:MaxFailures=0", "LoginSettings:Limits:MaxFailures")]
+    [TestCase("Limits:LocalMaxFailures=0", "LoginSettings:Limits:LocalMaxFailures")]
     [TestCase("Limits:DirectoryMaxFailures=0", "LoginSettings:Limits:DirectoryMaxFailures")]
     [TestCase("Limits:DirectoryMaxFailuresPerName=0", "LoginSettings:Limits:DirectoryMaxFailuresPerName")]
     [TestCase("Limits:MaxFailuresPerClient=0", "LoginSettings:Limits:MaxFailuresPerClient")]
     [TestCase("Limits:MaxRequestsPerClient=-1", "LoginSettings:Limits:MaxRequestsPerClient")]
-    [TestCase("Limits:MaxFailures=many", "LoginSettings:Limits:MaxFailures")]
+    [TestCase("Limits:LocalMaxFailures=many", "LoginSettings:Limits:LocalMaxFailures")]
     public async Task Wrong_settings_stop_the_start_and_are_named(string settings, params string[] expected)
     {
         var message = (await Assert.CatchAsync(() => start(settings)))!.Message;
@@ -115,33 +115,87 @@ public class LoginSettingsTests
         Assert.That(() => TestApp.StartAsync(b =>
         {
             b.Configuration[setting] = value;
-            add(b.Services, b.Configuration, accounts => accounts.UseTestDefaults());
+            add(b.Services, b.Configuration);
         }, _ => { }), Throws.InstanceOf<OptionsValidationException>().With.Message.Contains(expected));
 
-    [Test]
-    public void An_error_without_a_code_is_refused() =>
-        refuse(a => a.UseTestDefaults().MapErrors(e => e == AccountError.NotSignedIn ? TestError.General : throw new ArgumentException("?")),
-            "MapErrors has no code for AccountError.NotAllowed");
-
-    [Test]
-    public void Error_codes_are_needed() => refuse(a => a.Roles("Admin"), "MapErrors is missing");
-
-    [TestCase("Roles is missing")]
-    [TestCase("needs another name", "Member", " ")]
-    [TestCase("needs another name", "Member,Admin")]
-    [TestCase("Two roles have the same name", "admin", "Admin")]
-    public void Roles_need_names_that_differ(string expected, params string[] roles) => refuse(a => a.UseTestDefaults().Roles(roles), expected);
-
-    private static void refuse(Action<AccountsBuilder<TestError, NewMember>> configure, string expected) =>
-        Assert.That(() => add(new ServiceCollection(), new ConfigurationBuilder().Build(), configure),
-            Throws.InvalidOperationException.With.Message.Contains(expected));
-
-    private static void add(IServiceCollection services, IConfiguration configuration, Action<AccountsBuilder<TestError, NewMember>> configure) =>
-        services.Common().Accounts.Add<TestError, AccountsTestDbContext, NewMember>(configuration, configure);
-
-    private async Task start(string settings)
+    [TestCase("Directory:Enabled=true;" + Directory, "LoginSettings:Directory")]
+    [TestCase(Windows, "LoginSettings:Windows")]
+    [TestCase(Okta, "LoginSettings:OAuthSettings:Okta")]
+    public async Task Logins_of_a_company_need_an_application_that_supports_them(string settings, string login)
     {
-        await using WebApplication app = await AccountsTestApp.StartAsync(_database, settings.Split(';', StringSplitOptions.RemoveEmptyEntries)
-            .Select(s => s.Split('=', 2)).ToDictionary(s => s[0], s => (string?)s[1]));
+        var refused = await Assert.CatchAsync<OptionsValidationException>(() => start(settings, companyLogins: false));
+        Assert.That(refused!.Message, Is.EqualTo($"This application does not support {login}. Set {login}:Enabled to false."));
+        Assert.That(() => start(settings), Throws.Nothing);
+    }
+
+    [Test]
+    public void Other_logins_work_in_every_application() => Assert.That(() => start(Google, companyLogins: false), Throws.Nothing);
+
+    [Test]
+    public async Task The_log_names_the_login_methods()
+    {
+        using var log = new TestLog();
+        // The second setting is misspelt.
+        await using var app = await AccountsTestApp.StartAsync(_database, new()
+        {
+            ["OAuthSettings:Google:Enabled"] = "true",
+            ["OAuthSettings:Google:AppId"] = "id",
+            ["OAuthSettings:Google:AppSecret"] = "hidden",
+            ["Local:AllowRegistrations"] = "false"
+        }, log: log);
+        Assert.That(log.Text, Does.Contain("Information: Login methods: local, google. Registration is open"));
+        Assert.That(log.Text, Does.Not.Contain("hidden"));
+    }
+
+    [Test]
+    public async Task A_forgotten_step_stops_the_start([Values] bool initialize)
+    {
+        await _database.MigrateAsync();
+        var problem = await Assert.CatchAsync(() => TestApp.StartAsync(b =>
+        {
+            b.AddTestControllers();
+            b.Services.AddDbContext<AccountsTestDbContext>(_database.Configure);
+            add(b.Services, b.Configuration);
+        }, _ => { }, prepare: app => initialize ? app.Services.InitializeAccountsAsync() : Task.CompletedTask));
+        Assert.That(problem!.Message, Does.Contain(initialize ? "app.Common().UseAccounts()" : "app.Services.InitializeAccountsAsync()"));
+    }
+
+    [Test]
+    public void Every_error_needs_a_code() => Assert.That(() => add(new ServiceCollection(), new ConfigurationBuilder().Build(),
+            mapError: e => e == AccountError.NotSignedIn ? TestError.General : throw new ArgumentException("?")),
+        Throws.InvalidOperationException.With.Message.Contains("no code for AccountError.NotAllowed"));
+
+    [Test]
+    public void Every_error_has_a_status_code()
+    {
+        var errors = new AccountErrors<TestError>(AccountsTestApp.MapError);
+        Assert.That(Enum.GetValues<AccountError>().Select(e => errors.Create(e, "").StatusCode), Is.EqualTo([401, 403, 403, 404]));
+    }
+
+    [TestCase("")]
+    [TestCase("My Shop")]
+    [TestCase("__Host-shop")]
+    [TestCase("b\u00fccher")]
+    public void The_name_of_the_application_has_to_fit_into_a_cookie(string name) =>
+        Assert.That(() => add(new ServiceCollection(), new ConfigurationBuilder().Build(), name), Throws.ArgumentException.With.Message.Contains($"'{name}'"));
+
+    [TestCase("needs another name", " ")]
+    [TestCase("needs another name", "Admin", "Member,Guest")]
+    [TestCase("needs another name", "Admin", " Member")]
+    [TestCase("Two roles have the same name", "admin", "Admin")]
+    public void Roles_need_names_that_differ(string expected, string administrator, params string[] others) =>
+        Assert.That(() => new AccountRoles(administrator, others), Throws.ArgumentException.With.Message.Contains(expected));
+
+    private static void add(IServiceCollection services, IConfiguration configuration, string name = AccountsTestApp.Name, Func<AccountError, TestError>? mapError = null) =>
+        services.Common().AddAccounts<TestError, AccountsTestDbContext>(configuration, name, mapError ?? AccountsTestApp.MapError, AccountsTestApp.Roles);
+
+    private async Task start(string settings, bool companyLogins = true)
+    {
+        await using var app = await AccountsTestApp.StartAsync(_database, settings.Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Select(s => s.Split('=', 2)).ToDictionary(s => s[0], s => (string?)s[1]), accounts: a =>
+        {
+            if (companyLogins)
+                a.AllowCompanyLogins();
+        });
     }
 }

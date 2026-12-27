@@ -8,7 +8,7 @@ public class AccountToken : DbModel<AccountToken>
 {
     /// <summary>The SHA-256 of the token. The token itself is not in the database.</summary>
     [Key]
-    [MaxLength(ComparisonForm.Length)]
+    [MaxLength(Sha256Hex.Length)]
     public string Hash { get; set; } = "";
 
     /// <summary>What the token is for.</summary>

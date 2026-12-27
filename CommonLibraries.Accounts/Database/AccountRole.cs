@@ -22,6 +22,7 @@ public class AccountRole : DbModel<AccountRole>
     protected override void OnModelCreating(EntityTypeBuilder<AccountRole> builder)
     {
         builder.HasKey(r => new { r.AccountId, r.Role, r.Source });
+        builder.HasIndex(r => r.Role);
         builder.BelongsToAccount();
     }
 }

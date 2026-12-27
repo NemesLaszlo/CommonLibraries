@@ -1,0 +1,72 @@
+using CommonLibraries.Tests.Live;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+namespace CommonLibraries.Tests.Infrastructure;
+
+public enum DatabaseEngine
+{
+    Sqlite,
+    Postgres,
+    SqlServer,
+    MySql
+}
+
+/// <summary>
+/// A database of its own for one test. SQLite is in memory; the others are on the servers of the live tests, and are deleted.
+/// </summary>
+internal sealed class EngineDatabase : IAsyncDisposable
+{
+    private readonly SqliteConnection? _keepAlive;
+
+    public EngineDatabase(DatabaseEngine engine)
+    {
+        Engine = engine;
+        var name = $"test_{Guid.NewGuid():N}";
+        ConnectionString = engine switch
+        {
+            DatabaseEngine.Sqlite => $"Data Source={name};Mode=Memory;Cache=Shared",
+            DatabaseEngine.Postgres => LiveTests.Postgres + name,
+            DatabaseEngine.SqlServer => LiveTests.SqlServer + name,
+            _ => LiveTests.MySql + name
+        };
+        if (engine != DatabaseEngine.Sqlite)
+            return;
+        _keepAlive = new SqliteConnection(ConnectionString);
+        _keepAlive.Open();
+    }
+
+    public DatabaseEngine Engine { get; }
+
+    public string ConnectionString { get; }
+
+    /// <summary>For the start of a fixture with several engines.</summary>
+    public static void NeedServer(DatabaseEngine engine)
+    {
+        if (engine != DatabaseEngine.Sqlite)
+            LiveTests.NeedServers();
+    }
+
+    public void Configure(DbContextOptionsBuilder builder) => Configure(builder, Engine, ConnectionString);
+
+    public static void Configure(DbContextOptionsBuilder builder, DatabaseEngine engine, string connectionString) => _ = engine switch
+    {
+        DatabaseEngine.Sqlite => builder.UseSqlite(connectionString),
+        DatabaseEngine.Postgres => builder.UseNpgsql(connectionString),
+        DatabaseEngine.SqlServer => builder.UseSqlServer(connectionString),
+        _ => builder.UseMySql(connectionString, new MySqlServerVersion(new Version(9, 7)))
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_keepAlive != null)
+        {
+            await _keepAlive.DisposeAsync();
+            return;
+        }
+        var builder = new DbContextOptionsBuilder();
+        Configure(builder);
+        await using var db = new DbContext(builder.Options);
+        await db.Database.EnsureDeletedAsync();
+    }
+}

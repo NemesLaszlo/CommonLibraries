@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../CommonLibraries.Core/CommonLibraries.Core.csproj" />
+    <InternalsVisibleTo Include="CommonLibraries.Accounts" />
     <InternalsVisibleTo Include="CommonLibraries.Tests" />
   </ItemGroup>
 

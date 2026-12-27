@@ -1,7 +1,7 @@
 namespace CommonLibraries.Accounts;
 
 /// <summary>Sends the emails about accounts. The library makes the links, the application writes and sends the text.</summary>
-public interface IAccountMessages
+public interface IAccountMail
 {
     /// <summary>
     /// True when emails can be sent now, for example because a mail server is set. It is read often, so it has to answer at once.
@@ -9,10 +9,10 @@ public interface IAccountMessages
     bool CanSend { get; }
 
     /// <summary>Sends the link that proves that the address belongs to the user.</summary>
-    Task SendConfirmEmailAsync(AccountMessage message, CancellationToken cancelToken);
+    Task SendConfirmEmailAsync(AccountMail mail, CancellationToken cancelToken);
 
     /// <summary>Sends the link to a new password.</summary>
-    Task SendResetPasswordAsync(AccountMessage message, CancellationToken cancelToken);
+    Task SendResetPasswordAsync(AccountMail mail, CancellationToken cancelToken);
 }
 
 /// <summary>What an email about an account needs.</summary>
@@ -20,4 +20,4 @@ public interface IAccountMessages
 /// <param name="UserName">The name to sign in with. One address can belong to several accounts.</param>
 /// <param name="DisplayName">The name to greet with.</param>
 /// <param name="Link">The full address of the page. It holds a secret, so it belongs in no log.</param>
-public record AccountMessage(string Email, string UserName, string DisplayName, string Link);
+public record AccountMail(string Email, string UserName, string DisplayName, string Link);

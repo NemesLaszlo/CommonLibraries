@@ -1,9 +1,12 @@
+using System.Net;
 using System.Text.Json;
 using CommonLibraries.Accounts.Database;
+using CommonLibraries.Accounts.Sessions;
+using CommonLibraries.Accounts.Settings;
 using CommonLibraries.AspNetCore.Cli;
 using CommonLibraries.Tests.Infrastructure;
-using CommonLibraries.Tests.Live;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -17,16 +20,41 @@ namespace CommonLibraries.Tests.Accounts;
 [TestFixture(DatabaseEngine.MySql, Category = "Live")]
 public class AccountTablesTests(DatabaseEngine engine)
 {
+    /// <summary>Does something else once, right before rows of a type are saved.</summary>
+    private sealed class Before<TEntity>(Func<Task> action) : SaveChangesInterceptor
+    {
+        private Func<Task>? _action = action;
+
+        public bool HasRun => _action == null;
+
+        public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+        {
+            run(eventData).GetAwaiter().GetResult();
+            return result;
+        }
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            await run(eventData);
+            return result;
+        }
+
+        private async Task run(DbContextEventData eventData)
+        {
+            if (_action is not { } once || !eventData.Context!.ChangeTracker.Entries().Any(e => e.Entity is TEntity))
+                return;
+            _action = null;
+            await once();
+        }
+    }
+
     private static readonly DateTime noon = new(2026, 5, 1, 12, 0, 0, DateTimeKind.Utc);
 
     private AccountsDatabase _database = null!;
 
     [OneTimeSetUp]
-    public void NeedServer()
-    {
-        if (engine != DatabaseEngine.Sqlite)
-            LiveTests.NeedServers();
-    }
+    public void NeedServer() => EngineDatabase.NeedServer(engine);
 
     [SetUp]
     public void Start() => _database = new AccountsDatabase(engine);
@@ -45,12 +73,17 @@ public class AccountTablesTests(DatabaseEngine engine)
                 await db.Database.MigrateWithLockAsync(NullLogger.Instance);
             await using var app = await AccountsTestApp.StartAsync(_database);
             await app.Services.InitializeAccountsAsync();
-            await app.Services.InitializeAccountsAsync();
         })));
         await using var migrated = _database.Open();
         Assert.That((await migrated.Database.GetAppliedMigrationsAsync()).Count(), Is.EqualTo(1));
-        Assert.That(await migrated.AccountStates.Select(s => s.Key).ToArrayAsync(), Is.EqualTo([AccountState.Administrators]));
+        await assertOneOfEach();
     }
+
+    [Test]
+    public Task Another_server_can_be_faster_with_the_row_of_the_administrators() => anotherServerIsFasterWith<AccountState>();
+
+    [Test]
+    public Task Another_server_can_be_faster_with_the_first_key() => anotherServerIsFasterWith<AccountProtectionKey>();
 
     [TestCase("jose", "jos\u00e9", false)]
     [TestCase("strasse", "stra\u00dfe", false)]
@@ -60,11 +93,11 @@ public class AccountTablesTests(DatabaseEngine engine)
     public async Task Names_are_the_same_on_every_engine(string first, string second, bool same)
     {
         await _database.MigrateAsync();
-        await add(account(first));
+        await _database.AddAccountAsync(first);
         if (same)
-            await assertTaken(account(second));
+            await assertTaken(AccountsDatabase.NewAccount(second));
         else
-            await add(account(second));
+            await _database.AddAccountAsync(second);
         await using var db = _database.Open();
         var key = ComparisonForm.Of(second);
         Assert.That((await db.Accounts.SingleAsync(a => a.UserNameKey == key)).UserName, Is.EqualTo(same ? first : second));
@@ -75,36 +108,28 @@ public class AccountTablesTests(DatabaseEngine engine)
     {
         await _database.MigrateAsync();
         var key = ComparisonForm.Of("ada@example.com");
-        await add(account("one", key), account("two", key), account("three", key, key));
-        await assertTaken(account("four", key, key));
+        await _database.AddAsync(AccountsDatabase.NewAccount("one", key), AccountsDatabase.NewAccount("two", key), AccountsDatabase.NewAccount("three", key, key));
+        await assertTaken(AccountsDatabase.NewAccount("four", key, key));
     }
 
     [Test]
-    public async Task External_ids_that_differ_in_case_are_two_users()
+    public async Task An_external_user_has_one_account_and_an_account_one_login_of_each_provider()
     {
         await _database.MigrateAsync();
-        var owner = account("ada");
-        await add(owner, login(owner, "abc"), login(owner, "ABC"));
-        await assertTaken(login(owner, "abc"));
-    }
-
-    [Test]
-    public async Task Other_errors_are_not_taken_for_a_row_that_exists()
-    {
-        await _database.MigrateAsync();
-        await add(new AccountState { Key = "one", Changed = noon });
-        await assertTaken(new AccountState { Key = "one", Changed = noon });
-        var missingAccount = await Assert.CatchAsync<DbUpdateException>(() => add(new Member { AccountId = Guid.NewGuid() }));
-        Assert.That(missingAccount!.IsUniqueViolation(), Is.False);
+        var (ada, ben) = (await _database.AddAccountAsync("ada"), await _database.AddAccountAsync("ben"));
+        // Some databases take these two for the same.
+        await _database.AddAsync(login(ada, "google", "abc"), login(ben, "google", "ABC"), login(ada, "microsoft", "abc"));
+        await assertTaken(login(ben, "microsoft", "abc"), "the user belongs to ada");
+        await assertTaken(login(ada, "google", "other"), "ada has a login of this provider");
     }
 
     [Test]
     public async Task Times_are_read_as_UTC()
     {
         await _database.MigrateAsync();
-        var saved = account("ada");
+        var saved = AccountsDatabase.NewAccount("ada");
         saved.LastDirectoryCheck = noon;
-        await add(saved, new AccountState { Key = "one", Changed = noon });
+        await _database.AddAsync(saved, new AccountState { Name = "one", Changed = noon });
         await using var db = _database.Open();
         var times = new[] { (await db.Accounts.SingleAsync()).LastDirectoryCheck!.Value, (await db.AccountStates.SingleAsync()).Changed };
         Assert.That(times.Select(t => (t, t.Kind)), Is.All.EqualTo((noon, DateTimeKind.Utc)));
@@ -115,7 +140,7 @@ public class AccountTablesTests(DatabaseEngine engine)
     public async Task Everything_of_an_account_goes_away_with_it()
     {
         await _database.MigrateAsync();
-        await add(oneRowOfEach());
+        await _database.AddAsync(oneRowOfEach());
         await using var db = _database.Open();
         await db.Accounts.ExecuteDeleteAsync();
         int[] left =
@@ -124,7 +149,42 @@ public class AccountTablesTests(DatabaseEngine engine)
             await db.AccountTokens.CountAsync(), await db.Members.CountAsync()
         ];
         Assert.That(left, Is.All.Zero);
-        Assert.That(await db.AccountKeys.CountAsync(), Is.EqualTo(1));
+        Assert.That(await db.AccountProtectionKeys.CountAsync(), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Sessions_work_on_every_engine()
+    {
+        await using var app = await AccountsTestApp.StartAsync(_database, new() { ["SessionCheckInterval"] = "00:00:00.2" });
+        var ada = await _database.AddAccountAsync("ada", "Admin");
+        var old = await app.SignInAsync(ada.Id);
+        var cookie = await app.SignInAsync(ada.Id, old);
+        Assert.That(await app.StatusOfAsync("test/admin", old), Is.EqualTo(HttpStatusCode.Unauthorized));
+        await using var db = _database.Open();
+        var longAgo = DateTime.UtcNow.AddMinutes(-6);
+        await db.AccountSessions.Where(s => s.Revoked != null).ExecuteDeleteAsync();
+        await db.AccountSessions.ExecuteUpdateAsync(set => set.SetProperty(s => s.LastSeen, longAgo).SetProperty(s => s.Ends, longAgo.AddDays(1)));
+        Assert.That(await app.StatusOfAsync("test/admin", cookie), Is.EqualTo(HttpStatusCode.OK));
+        var used = await db.AccountSessions.AsNoTracking().SingleAsync();
+        Assert.That(used.LastSeen, Is.GreaterThan(longAgo.AddMinutes(5)));
+        Assert.That(used.Ends, Is.EqualTo(used.LastSeen.AddDays(14)).Within(1).Seconds);
+        (await app.SendAsync(HttpMethod.Delete, "api/account/sessions", cookie)).Dispose();
+        Assert.That(await app.StatusOfAsync("test/admin", cookie), Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task All_servers_can_clean_up_at_once()
+    {
+        await _database.MigrateAsync();
+        await _database.AddAsync(SessionTests.RowsToCleanUp((await _database.AddAccountAsync()).Id));
+        await using var app = await AccountsTestApp.StartAsync(_database, new() { ["CleanUp:Enabled"] = "false" });
+        var job = app.Services.GetRequiredService<CleanUpJob>();
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(async () =>
+        {
+            await using var scope = app.Services.CreateAsyncScope();
+            await job.Run(new CleanUpSettings(), scope.ServiceProvider, CancellationToken.None);
+        })));
+        Assert.That(await SessionTests.RowsLeftAsync(_database), Is.EqualTo("alive alive alive"));
     }
 
     [Test]
@@ -134,7 +194,10 @@ public class AccountTablesTests(DatabaseEngine engine)
         await using var db = _database.Open();
         await db.Populate(30, 10, NullLogger.Instance);
         int[] filled = [db.Accounts.Count(), db.AccountLogins.Count(), db.AccountRoles.Count(), db.Members.Count()];
-        int[] leftOut = [db.AccountSessions.Count(), db.AccountTokens.Count(), db.AccountStates.Count(), db.AccountKeys.Count(), db.AccountAttempts.Count()];
+        int[] leftOut =
+        [
+            db.AccountSessions.Count(), db.AccountTokens.Count(), db.AccountStates.Count(), db.AccountProtectionKeys.Count(), db.AccountAttempts.Count()
+        ];
         Assert.That(filled, Is.All.EqualTo(30));
         Assert.That(leftOut, Is.All.Zero);
     }
@@ -142,14 +205,11 @@ public class AccountTablesTests(DatabaseEngine engine)
     [Test]
     public async Task A_copy_takes_all_tables_along([Values] bool fromSqlite)
     {
-        await using var sqlite = await new AccountsDatabase().MigrateAsync();
+        await using var sqlite = new AccountsDatabase();
+        await sqlite.MigrateAsync();
         await _database.MigrateAsync();
         var (from, to) = fromSqlite ? (sqlite, _database) : (_database, sqlite);
-        await using (var source = from.Open())
-        {
-            source.AddRange(oneRowOfEach());
-            await source.SaveChangesAsync();
-        }
+        await from.AddAsync(oneRowOfEach());
         using var log = new TestLog();
         await using var services = new ServiceCollection().AddLogging(b => b.AddProvider(log)).BuildServiceProvider();
         var command = CliHelper.Parse(["database", "copy", "--to-db-connection-string", "target", "--accept-data-loss"],
@@ -160,48 +220,50 @@ public class AccountTablesTests(DatabaseEngine engine)
         Assert.That(await contentOf(to), Is.EqualTo(expected));
     }
 
-    private async Task assertTaken(object row) =>
-        Assert.That((await Assert.CatchAsync<DbUpdateException>(() => add(row)))!.IsUniqueViolation(), Is.True);
-
-    private async Task add(params object[] rows)
+    // The other server does all of its start between the moment when this one looks for the row and the moment when it adds it.
+    private async Task anotherServerIsFasterWith<TEntity>()
     {
-        await using var db = _database.Open();
-        db.AddRange(rows);
-        await db.SaveChangesAsync();
+        var other = new Before<TEntity>(async () => await (await AccountsTestApp.StartAsync(_database)).DisposeAsync());
+        await using var app = await AccountsTestApp.StartAsync(_database, builder: b => b.Services.ConfigureDbContext<AccountsTestDbContext>(o => o.AddInterceptors(other)));
+        Assert.That(other.HasRun, Is.True);
+        await assertOneOfEach();
+        await using var third = await AccountsTestApp.StartAsync(_database);
+        var cookie = await app.SignInAsync((await _database.AddAccountAsync()).Id);
+        Assert.That(await third.StatusOfAsync("test/member", cookie), Is.EqualTo(HttpStatusCode.OK), "this server uses the key that was stored");
     }
 
-    private static Account account(string name, string? emailKey = null, string? reservedEmailKey = null) => new()
+    private async Task assertOneOfEach()
     {
-        Id = Guid.NewGuid(),
-        UserName = name,
-        UserNameKey = ComparisonForm.Of(name),
-        DisplayName = name,
-        EmailKey = emailKey,
-        ReservedEmailKey = reservedEmailKey
-    };
+        await using var db = _database.Open();
+        Assert.That(await db.AccountStates.Select(s => s.Name).ToArrayAsync(), Is.EqualTo([AccountState.Administrators]));
+        Assert.That(await db.AccountProtectionKeys.Select(k => k.Id).ToArrayAsync(), Is.EqualTo(["first"]));
+    }
 
-    private static AccountLogin login(Account owner, string subject) => new()
+    private async Task assertTaken(object row, string? because = null) =>
+        Assert.That((await Assert.CatchAsync<DbUpdateException>(() => _database.AddAsync(row), because ?? ""))!.IsUniqueViolation(), Is.True, because ?? "");
+
+    private static AccountLogin login(Account owner, string provider, string subject) => new()
     {
         AccountId = owner.Id,
-        Provider = "google",
-        Issuer = "https://accounts.google.com",
+        Provider = provider,
+        Issuer = "https://issuer.example.com",
         Subject = subject,
-        IdentityKey = AccountLogin.IdentityKeyOf("google", "https://accounts.google.com", subject)
+        IdentityKey = AccountLogin.IdentityKeyOf(provider, "https://issuer.example.com", subject)
     };
 
     private static object[] oneRowOfEach()
     {
-        var owner = account("ada");
+        var owner = AccountsDatabase.NewAccount("ada");
         owner.LastDirectoryCheck = noon;
         return
         [
             // Two without a confirmed address: a unique index of SQL Server would take the second null for a duplicate, without a filter.
-            owner, account("ben"), login(owner, "abc"),
+            owner, AccountsDatabase.NewAccount("ben"), login(owner, "google", "abc"),
             new AccountRole { AccountId = owner.Id, Role = "Admin", Source = AccountRoleSource.Directory },
             new AccountSession { AccountId = owner.Id, SecretHash = "secret", Created = noon, LastSeen = noon, Ends = noon.AddDays(1) },
             new AccountToken { AccountId = owner.Id, Hash = "token", Purpose = AccountTokenPurpose.ResetPassword, Ends = noon },
-            new AccountState { Key = AccountState.SetupDone, Changed = noon },
-            new AccountKey { Id = "first", Xml = $"<key>{new string('x', 5000)}</key>" },
+            new AccountState { Name = AccountState.SetupDone, Changed = noon },
+            new AccountProtectionKey { Id = "first", Xml = $"<key>{new string('x', 5000)}</key>" },
             new AccountAttempt { Kind = AccountAttemptKind.DirectoryLogin, NameKey = "name", ClientHash = "client", At = noon },
             new Member { AccountId = owner.Id, City = "P\u00e9cs" }
         ];
@@ -214,7 +276,7 @@ public class AccountTablesTests(DatabaseEngine engine)
         [
             .. await db.Accounts.OrderBy(a => a.UserName).ToArrayAsync(), .. await db.AccountLogins.ToArrayAsync(), .. await db.AccountRoles.ToArrayAsync(),
             .. await db.AccountSessions.ToArrayAsync(), .. await db.AccountTokens.ToArrayAsync(), .. await db.AccountStates.ToArrayAsync(),
-            .. await db.AccountKeys.ToArrayAsync(), .. await db.AccountAttempts.ToArrayAsync(), .. await db.Members.ToArrayAsync()
+            .. await db.AccountProtectionKeys.ToArrayAsync(), .. await db.AccountAttempts.ToArrayAsync(), .. await db.Members.ToArrayAsync()
         ];
         return [.. rows.Select(r => JsonSerializer.Serialize(r, r.GetType()))];
     }

@@ -37,6 +37,8 @@ internal sealed class HostedJobWrapperService<TJob, TSettings>(
 
     public string Name => job.Name;
 
+    public Type JobType => typeof(TJob);
+
     public void Initialize()
     {
         var monitor = job.GetSettings();

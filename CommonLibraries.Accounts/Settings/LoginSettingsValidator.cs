@@ -1,7 +1,6 @@
 using System.Text;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace CommonLibraries.Accounts.Settings;
@@ -10,31 +9,25 @@ namespace CommonLibraries.Accounts.Settings;
 /// Stops the start when settings are missing or contradict each other. Each problem is a sentence that names the setting; the
 /// value of a secret is never in it.
 /// </summary>
-internal sealed class LoginSettingsValidator(AccountsSetup setup, IConfiguration configuration, IHostEnvironment environment,
-    IServiceScopeFactory scopes) : IValidateOptions<LoginSettings>
+internal sealed class LoginSettingsValidator(AccountRoles roles, IConfiguration configuration, IServiceScopeFactory scopes,
+    CompanyLogins? companyLogins = null) : IValidateOptions<LoginSettings>
 {
     public ValidateOptionsResult Validate(string? name, LoginSettings options)
     {
-        var canSend = canSendMessages();
+        using var scope = scopes.CreateScope();
+        var links = scope.ServiceProvider.GetRequiredService<MailLinks>();
         string[] problems =
         [
             .. problemsOfPlatform(),
-            .. problemsOfMethods(options, canSend),
-            .. problemsOfDirectory(options),
-            .. problemsOfWindows(options),
-            .. problemsOfProviders(options.OAuth),
-            .. problemsOfPublicUrl(options, canSend),
+            .. problemsOfMethods(options, links.CanSend),
+            .. companyLogins == null ? problemsOfSupport(options) : [.. problemsOfDirectory(options), .. problemsOfWindows(options)],
+            .. problemsOfProviders(options.OAuthSettings),
+            .. problemsOfPublicUrl(options, links),
             .. problemsOfProxies(options),
             .. problemsOfSessions(options),
             .. problemsOfLimits(options.Limits)
         ];
         return problems.Length == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(problems);
-    }
-
-    private bool canSendMessages()
-    {
-        using var scope = scopes.CreateScope();
-        return scope.ServiceProvider.GetService<IAccountMessages>()?.CanSend == true;
     }
 
     private static IEnumerable<string> problemsOfPlatform()
@@ -47,10 +40,17 @@ internal sealed class LoginSettingsValidator(AccountsSetup setup, IConfiguration
 
     private static IEnumerable<string> problemsOfMethods(LoginSettings settings, bool canSend)
     {
-        if (!settings.Local.Enabled && !settings.Directory.Enabled && !settings.Windows.Enabled && !settings.OAuth.EnabledProviders.Any())
+        if (!settings.EnabledMethods.Any())
             yield return "Nobody could sign in: switch a login method on, for example with LoginSettings:Local:Enabled.";
         if (settings.Local is { Enabled: true, RequireConfirmedEmail: true } && !canSend)
             yield return "LoginSettings:Local:RequireConfirmedEmail needs emails, and the application cannot send any now.";
+    }
+
+    private static IEnumerable<string> problemsOfSupport(LoginSettings settings)
+    {
+        var logins = new[] { ("Directory", settings.Directory.Enabled), ("Windows", settings.Windows.Enabled), ("OAuthSettings:Okta", settings.OAuthSettings.Okta.Enabled) };
+        foreach (var (login, _) in logins.Where(l => l.Item2))
+            yield return $"This application does not support LoginSettings:{login}. Set LoginSettings:{login}:Enabled to false.";
     }
 
     private IEnumerable<string> problemsOfDirectory(LoginSettings settings)
@@ -63,8 +63,8 @@ internal sealed class LoginSettingsValidator(AccountsSetup setup, IConfiguration
             (nameof(directory.SearchBase), directory.SearchBase), (nameof(directory.UserName), directory.UserName),
             (nameof(directory.Password), directory.Password)))
             yield return missing;
-        var administrators = setup.Roles[^1];
-        if (!settings.Local.Enabled && !settings.OAuth.EnabledProviders.Any() && !hasEntry(directory.AdminUsers)
+        var administrators = roles.Administrator;
+        if (!settings.Local.Enabled && !settings.OAuthSettings.EnabledProviders.Any() && !hasEntry(directory.AdminUsers)
             && !hasEntry(directory.RoleGroups.GetValueOrDefault(administrators)))
             yield return "Nobody could become an administrator, because all users come from the directory: name some in " +
                 $"LoginSettings:Directory:AdminUsers, or a group in LoginSettings:Directory:RoleGroups:{administrators}.";
@@ -76,9 +76,9 @@ internal sealed class LoginSettingsValidator(AccountsSetup setup, IConfiguration
             yield return $"LoginSettings:Directory:CaCertificatesPath names a file or folder that does not exist: {directory.CaCertificatesPath}.";
         if (directory.Timeout <= TimeSpan.Zero)
             yield return "LoginSettings:Directory:Timeout has to be longer than zero.";
-        foreach (var role in directory.RoleGroups.Keys.Except(setup.Roles))
+        foreach (var role in directory.RoleGroups.Keys.Except(roles.All))
             yield return $"LoginSettings:Directory:RoleGroups names the role '{role}', which the application does not have. " +
-                $"Its roles are {string.Join(", ", setup.Roles)}.";
+                $"Its roles are {string.Join(", ", roles.All)}.";
         if (settings.DirectoryRecheckInterval <= TimeSpan.Zero)
             yield return "LoginSettings:DirectoryRecheckInterval has to be longer than zero.";
         if (settings.DirectoryOfflineLimit < settings.DirectoryRecheckInterval)
@@ -101,28 +101,30 @@ internal sealed class LoginSettingsValidator(AccountsSetup setup, IConfiguration
     private static IEnumerable<string> problemsOfProviders(OAuthLoginSettings settings)
     {
         foreach (var (_, setting, provider) in settings.EnabledProviders)
-            foreach (var missing in missingOf($"LoginSettings:OAuth:{setting}", (nameof(provider.ClientId), provider.ClientId),
-                (nameof(provider.ClientSecret), provider.ClientSecret)))
+            foreach (var missing in missingOf($"LoginSettings:OAuthSettings:{setting}", (nameof(provider.AppId), provider.AppId),
+                (nameof(provider.AppSecret), provider.AppSecret)))
                 yield return missing;
         if (settings.Microsoft.Enabled && string.IsNullOrWhiteSpace(settings.Microsoft.TenantId))
-            yield return "LoginSettings:OAuth:Microsoft:TenantId is missing.";
-        if (settings.Okta.Enabled && !(Uri.TryCreate(settings.Okta.Issuer, UriKind.Absolute, out var issuer) && issuer.Scheme == Uri.UriSchemeHttps))
-            yield return "LoginSettings:OAuth:Okta:Issuer has to be an address that starts with https://.";
+            yield return "LoginSettings:OAuthSettings:Microsoft:TenantId is missing.";
+        if (settings.Okta.Enabled && !isHttps(settings.Okta.OktaDomain))
+            yield return "LoginSettings:OAuthSettings:Okta:OktaDomain has to be an address like https://example.okta.com.";
+        if (settings.Okta.Enabled && !string.IsNullOrWhiteSpace(settings.Okta.IssuerUrl) && !isHttps(settings.Okta.IssuerUrl))
+            yield return "LoginSettings:OAuthSettings:Okta:IssuerUrl has to be an address like https://example.okta.com/oauth2/default, or empty.";
         if (settings.SessionDuration <= TimeSpan.Zero)
-            yield return "LoginSettings:OAuth:SessionDuration has to be longer than zero.";
+            yield return "LoginSettings:OAuthSettings:SessionDuration has to be longer than zero.";
     }
 
-    private IEnumerable<string> problemsOfPublicUrl(LoginSettings settings, bool canSend)
+    private static IEnumerable<string> problemsOfPublicUrl(LoginSettings settings, MailLinks links)
     {
-        if (canSend && !AccountMail.HasAddress(settings, environment))
+        if (links.CanSend && !links.HasAddress(settings))
             yield return "LoginSettings:PublicUrl is missing. The links in emails need it.";
         if (string.IsNullOrWhiteSpace(settings.PublicUrl))
             yield break;
         if (!Uri.TryCreate(settings.PublicUrl, UriKind.Absolute, out var url) || (url.Scheme != Uri.UriSchemeHttp && url.Scheme != Uri.UriSchemeHttps)
             || url.Query.Length > 0 || url.Fragment.Length > 0 || url.UserInfo.Length > 0)
             yield return "LoginSettings:PublicUrl has to be an address like https://app.example.com.";
-        else if (url.Scheme != Uri.UriSchemeHttps && !url.IsLoopback && settings.OAuth.EnabledProviders.Any())
-            yield return "LoginSettings:PublicUrl has to start with https://, because a login method of LoginSettings:OAuth is on.";
+        else if (url.Scheme != Uri.UriSchemeHttps && !url.IsLoopback && settings.OAuthSettings.EnabledProviders.Any())
+            yield return "LoginSettings:PublicUrl has to start with https://, because a login method of LoginSettings:OAuthSettings is on.";
     }
 
     private IEnumerable<string> problemsOfProxies(LoginSettings settings)
@@ -141,11 +143,8 @@ internal sealed class LoginSettingsValidator(AccountsSetup setup, IConfiguration
     {
         if (settings.SessionDuration <= TimeSpan.Zero)
             yield return "LoginSettings:SessionDuration has to be longer than zero.";
-        if (settings.SessionCheckInterval <= TimeSpan.Zero)
-            yield return "LoginSettings:SessionCheckInterval has to be longer than zero.";
-        if (settings.Cookie.Name is not { Length: > 0 } name || !name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.')
-            || name.StartsWith("__", StringComparison.Ordinal))
-            yield return "LoginSettings:Cookie:Name can have letters, digits, '-', '_' and '.', and does not start with '__'.";
+        if (settings.SessionCheckInterval <= TimeSpan.Zero || settings.SessionCheckInterval > TimeSpan.FromDays(1))
+            yield return "LoginSettings:SessionCheckInterval has to be longer than zero and at most a day.";
         if (!string.IsNullOrEmpty(settings.KeyCertificate.Path) && !File.Exists(settings.KeyCertificate.Path))
             yield return $"LoginSettings:KeyCertificate:Path names a file that does not exist: {settings.KeyCertificate.Path}.";
     }
@@ -156,7 +155,7 @@ internal sealed class LoginSettingsValidator(AccountsSetup setup, IConfiguration
             yield return "LoginSettings:Limits:Window has to be longer than zero.";
         var counts = new (string Name, int Value)[]
         {
-            (nameof(limits.MaxFailures), limits.MaxFailures),
+            (nameof(limits.LocalMaxFailures), limits.LocalMaxFailures),
             (nameof(limits.DirectoryMaxFailures), limits.DirectoryMaxFailures),
             (nameof(limits.DirectoryMaxFailuresPerName), limits.DirectoryMaxFailuresPerName),
             (nameof(limits.MaxFailuresPerClient), limits.MaxFailuresPerClient),
@@ -165,6 +164,8 @@ internal sealed class LoginSettingsValidator(AccountsSetup setup, IConfiguration
         foreach (var (name, _) in counts.Where(c => c.Value < 1))
             yield return $"LoginSettings:Limits:{name} has to be at least 1.";
     }
+
+    private static bool isHttps(string? address) => Uri.TryCreate(address, UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps;
 
     private static bool hasEntry(string[]? names) => names?.Any(n => !string.IsNullOrWhiteSpace(n)) == true;
 

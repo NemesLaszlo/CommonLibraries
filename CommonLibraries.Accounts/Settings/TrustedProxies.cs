@@ -30,7 +30,7 @@ internal sealed class TrustedProxies
         return address != null && (Addresses.Contains(address) || Networks.Any(n => n.Contains(address)));
     }
 
-    /// <summary>Reads an address, or else a range such as <c>10.0.0.0/8</c>.</summary>
+    /// <summary>Reads an address, or else a range such as <c>10.20.30.0/28</c>.</summary>
     public static bool TryParse(string text, out IPAddress? address, out IPNetwork network)
     {
         network = default;
