@@ -18,39 +18,46 @@ public static class CacheServicesBuilderExtensions
     /// <exception cref="InvalidOperationException">A setting of the chosen type is missing.</exception>
     public static CacheType AddCache(this CacheServicesBuilder builder, IConfiguration configuration)
     {
-        var root = configuration.GetSection("CacheSettings");
-        var type = root.GetValue<CacheType?>("Type") ?? CacheType.InMemory;
-        var settings = root.GetSection($"{type}CacheSettings");
+        var root = configuration.GetSection(CacheSettings.Section);
+        var type = root.GetValue<CacheType?>(nameof(CacheSettings.Type)) ?? CacheType.InMemory;
         switch (type)
         {
             case CacheType.None:
                 builder.AddNoCache();
                 break;
             case CacheType.InMemory:
-                var maxSize = settings["MaxCacheSize"];
+                var maxSize = read<InMemoryCacheSettings>(nameof(CacheSettings.InMemoryCacheSettings)).MaxCacheSize;
                 builder.AddMemoryCache(string.IsNullOrWhiteSpace(maxSize) ? null : SizeHelper.GetSize(maxSize));
                 break;
             case CacheType.Redis:
-                builder.AddRedis(required("Configuration"), settings["InstanceName"]);
+                var redis = read<RedisCacheSettings>(nameof(CacheSettings.RedisCacheSettings));
+                builder.AddRedis(required(redis.Configuration, nameof(redis.Configuration)), redis.InstanceName);
                 break;
             case CacheType.SqlServer:
-                builder.AddSqlServer(required("ConnectionString"), settings["Schema"] ?? "dbo", required("TableName"),
-                    settings.GetValue<TimeSpan?>("ExpiredItemsDeletionInterval"));
+                var sqlServer = read<SqlServerCacheSettings>(nameof(CacheSettings.SqlServerCacheSettings));
+                builder.AddSqlServer(required(sqlServer.ConnectionString, nameof(sqlServer.ConnectionString)), sqlServer.Schema,
+                    required(sqlServer.TableName, nameof(sqlServer.TableName)), sqlServer.ExpiredItemsDeletionInterval);
                 break;
             case CacheType.Postgres:
-                builder.AddPostgres(required("ConnectionString"), settings["Schema"] ?? "public", required("TableName"));
+                var postgres = read<PostgresCacheSettings>(nameof(CacheSettings.PostgresCacheSettings));
+                builder.AddPostgres(required(postgres.ConnectionString, nameof(postgres.ConnectionString)), postgres.Schema,
+                    required(postgres.TableName, nameof(postgres.TableName)));
                 break;
             case CacheType.MySql:
-                builder.AddMySql(required("ConnectionString"), required("TableName"));
+                var mySql = read<MySqlCacheSettings>(nameof(CacheSettings.MySqlCacheSettings));
+                builder.AddMySql(required(mySql.ConnectionString, nameof(mySql.ConnectionString)), required(mySql.TableName, nameof(mySql.TableName)));
                 break;
             default:
                 throw new InvalidOperationException($"CacheSettings:Type has an unknown value: {type}.");
         }
         return type;
 
-        string required(string name) => settings[name] is { Length: > 0 } value
+        // Only the chosen cache, so a mistake in the settings of another one does not stop the start.
+        T read<T>(string section) where T : new() => root.GetSection(section).Get<T>() ?? new T();
+
+        string required(string? value, string name) => value is { Length: > 0 }
             ? value
-            : throw new InvalidOperationException($"The setting {settings.Path}:{name} is missing.");
+            : throw new InvalidOperationException($"The setting {root.Path}:{type}CacheSettings:{name} is missing.");
     }
 
     /// <summary>Keeps values in Redis.</summary>

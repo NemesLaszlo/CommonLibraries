@@ -5,8 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `appsettings.sample.json` in **CommonLibraries.AspNetCore** and **CommonLibraries.Caching**: every setting with its possible
+  values, its default and an example, to copy into an application.
+
 ### Fixed
 
+- An empty list in `Serilog:WriteTo` logs to the console, as a missing one does. Before, nothing was logged.
+- An empty `Schema` of the SQL Server or PostgreSQL cache means the default.
 - `RequestCancelAsync` answers `NotRunning` for a long-running job that has just ended. Around the end it could answer
   `CanceledOnThisNode`, although the job kept its result.
 

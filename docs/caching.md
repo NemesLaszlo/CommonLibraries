@@ -40,7 +40,8 @@ await app.Services.GetRequiredService<ICache>().InitializeAsync();
 ```
 
 `Type` is `InMemory` (the default), `None`, `Redis`, `SqlServer`, `Postgres` or `MySql`. Only the settings of that type are
-read.
+read. The [sample](../CommonLibraries.Caching/appsettings.sample.json) explains each one and has examples of the connection
+strings.
 
 On SQL Server, the schema must exist already; the table is created.
 

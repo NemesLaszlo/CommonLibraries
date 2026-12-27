@@ -26,6 +26,7 @@ In PowerShell, set the variable first: `$env:COMMONLIBRARIES_LIVE_TESTS = '1'`.
 
 - Add a test that fails without your change.
 - Update the docs, and add a line under *Unreleased* in `CHANGELOG.md` when users will notice the change.
+- A new setting needs a line with a comment in the `appsettings.sample.json` of its library. A test compares the two.
 - Never commit a key, a password or a real connection string.
 - `AGENTS.md` lists the things that must not change, such as names of settings. It also describes the Claude Code
   setup the maintainer works with; you do not need it.

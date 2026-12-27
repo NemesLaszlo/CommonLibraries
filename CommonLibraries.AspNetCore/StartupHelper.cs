@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommonLibraries.AspNetCore.Services.AppSettingsPatch;
 using CommonLibraries.AspNetCore.Services.LogHelperService;
+using CommonLibraries.AspNetCore.Settings;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Json;
@@ -12,7 +13,7 @@ namespace CommonLibraries;
 
 public partial class CommonAppBuilder
 {
-    private const string LogTemplate = "[{Timestamp:HH:mm:ss} {Level:u3} {RequestId}] {Message:lj} {NewLine}{Exception}";
+    internal const string LogTemplate = "[{Timestamp:HH:mm:ss} {Level:u3} {RequestId}] {Message:lj} {NewLine}{Exception}";
 
     /// <summary>Listens on these URLs.</summary>
     public void ConfigureListenUrls(params string[] urls) => builder.WebHost.UseUrls(urls);
@@ -20,7 +21,8 @@ public partial class CommonAppBuilder
     /// <summary>Listens on the URLs of the setting <c>HttpSettings:Urls</c>. Without it, ASP.NET Core's own settings apply.</summary>
     public void ConfigureListenUrls()
     {
-        var urls = builder.Configuration.GetSection("HttpSettings:Urls").Get<string[]>()?.Where(u => !string.IsNullOrWhiteSpace(u)).ToArray();
+        var settings = builder.Configuration.GetSection(HostSettings.Section).Get<HostSettings>();
+        var urls = settings?.Urls?.Where(u => !string.IsNullOrWhiteSpace(u)).ToArray();
         if (urls is { Length: > 0 })
             ConfigureListenUrls(urls);
     }
@@ -42,7 +44,8 @@ public partial class CommonAppBuilder
                 .MinimumLevel.Override(nameof(LogChannel.System), levels.SwitchOf(LogChannel.System))
                 .Enrich.FromLogContext()
                 .Enrich.With<RequestUrlRedactingEnricher>();
-            if (!context.Configuration.GetSection("Serilog:WriteTo").Exists())
+            // Not Exists(): that is true for an empty list too, and the application would then log nothing at all.
+            if (!context.Configuration.GetSection("Serilog:WriteTo").GetChildren().Any())
                 logger.WriteTo.Console(outputTemplate: LogTemplate, formatProvider: CultureInfo.InvariantCulture);
         }, preserveStaticLogger: true);
     }

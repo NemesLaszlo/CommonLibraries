@@ -2,11 +2,13 @@
 
 ## Samples to copy
 
-A library has a file with every setting it reads: what it does, the possible values, the default, an example, and a
+Each library has a file with every setting it reads: what it does, the possible values, the default, an example, and a
 warning where a wrong value hurts.
 
 | Sample | Sections |
 |---|---|
+| [CommonLibraries.AspNetCore](../CommonLibraries.AspNetCore/appsettings.sample.json) | `HttpSettings` with the listen addresses and CORS, `Serilog`, `SecurityHeaders`, and the form of a job |
+| [CommonLibraries.Caching](../CommonLibraries.Caching/appsettings.sample.json) | `CacheSettings` |
 | [CommonLibraries.Accounts](../CommonLibraries.Accounts/appsettings.sample.json) | `LoginSettings`, and `HttpSettings` with the public address and the proxies |
 
 To use one:
@@ -17,7 +19,7 @@ To use one:
 2. A section can stand in the file only once. If you have `HttpSettings` already, add the new settings inside it.
 3. Change the values. You can leave out every setting whose default fits; `(Required)` marks those that have none.
 4. Keep passwords and connection strings out of the file: set them as environment variables, with two underscores between the
-   parts of the name, such as `LoginSettings__Directory__Password`.
+   parts of the name, such as `CacheSettings__RedisCacheSettings__Configuration`.
 
 The samples are documentation. No application reads them, and a build does not copy them.
 
@@ -77,12 +79,13 @@ apply.
 
 | Section | Read by |
 |---|---|
-| `HttpSettings:Urls` | `ConfigureListenUrls()` |
+| `HttpSettings:Urls` | `ConfigureListenUrls()`, see [the sample](../CommonLibraries.AspNetCore/appsettings.sample.json) |
 | `HttpSettings:Cors` | `AddCors(cors => cors.SetDefault(configuration))`, see [Browser](browser.md) |
 | `HttpSettings:PublicUrl`, `HttpSettings:TrustedProxies` | `AddAccounts(...)`, see [its sample](../CommonLibraries.Accounts/appsettings.sample.json) |
 | `LoginSettings` | `AddAccounts(...)`, see [its sample](../CommonLibraries.Accounts/appsettings.sample.json) |
 | `SecurityHeaders` | `AddSecurityHeaders(configuration)`, see [Browser](browser.md) |
 | `CacheSettings` | `Cache.AddCache(configuration)`, see [Caching](caching.md) |
 | `Serilog` | `ConfigureStandardLogging()`, see [Errors and logging](errors-and-logging.md) |
+| A section of your choice for each job | `AddHostedJob<TJob, TSettings>()`, see [Jobs](jobs.md) |
 
 The sample application has all but those of `AddAccounts` in one [template](../samples/BookStore/appsettings.template.json).
