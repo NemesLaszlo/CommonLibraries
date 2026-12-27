@@ -43,8 +43,8 @@ public partial class CommonInitBuilder
 {
     /// <summary>
     /// Adds the security headers to every response. Goes first, so the responses of the other middleware get them too; only
-    /// <c>UseAccounts</c> goes before it, which adds them to its own responses. A request that fails without any exception handler is
-    /// answered by the server itself, without these headers.
+    /// <c>UseAccounts</c> goes before it, and what that refuses is answered without them. A request that fails without any exception
+    /// handler is answered by the server itself, also without these headers.
     /// </summary>
     public void UseSecurityHeaders()
     {

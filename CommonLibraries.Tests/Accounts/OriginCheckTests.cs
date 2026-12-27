@@ -1,4 +1,5 @@
 using System.Net;
+using CommonLibraries.Accounts;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc;
@@ -31,7 +32,7 @@ public class OriginCheckTests
     // With the session cookie
     [TestCase("POST", "test/webhook", true, Own, null, true)]
     [TestCase("POST", "test/webhook", true, null, "same-origin", true)]
-    [TestCase("POST", "test/webhook", true, "https://partner.example.com", "cross-site", true, Description = "named in HttpSettings:Cors")]
+    [TestCase("POST", "test/webhook", true, "https://partner.example.com", "cross-site", true, Description = "named in HttpSettings:Cors, with AllowCredentials")]
     [TestCase("POST", "test/webhook", true, Evil, "cross-site", false)]
     [TestCase("POST", "test/webhook", true, "http://localhost:5000", "same-site", false)]
     [TestCase("POST", "test/webhook", true, "null", "cross-site", false)]
@@ -40,6 +41,9 @@ public class OriginCheckTests
     [TestCase("GET", "test/member", true, Evil, "cross-site", true, Description = "a link")]
     [TestCase("GET", "hubs/test", true, Evil, null, false)]
     [TestCase("GET", "hubs/test", true, null, "cross-site", false)]
+    [TestCase("GET", "chat", true, Evil, null, false)]
+    [TestCase("POST", "chat/negotiate", true, Evil, null, false)]
+    [TestCase("POST", "chat/negotiate", true, Own, null, true)]
     [TestCase("POST", "hubs/test/negotiate", true, Evil, null, false)]
     [TestCase("POST", "hubs/test/negotiate", true, null, null, false)]
     // Without it
@@ -99,23 +103,56 @@ public class OriginCheckTests
     }
 
     [Test]
-    public async Task A_refusal_has_the_security_headers_of_the_application([Values] bool registered)
+    public async Task Another_site_of_the_settings_needs_AllowCredentials_to_use_the_cookie()
     {
-        await using var app = await start(builder: b =>
-        {
-            if (registered)
-                b.Services.Common().AddSecurityHeaders(_ => { });
-        });
-        using var response = await app.SendAsync(HttpMethod.Post, "api/account/login", null, Evil);
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
-        Assert.That(response.Headers.Contains("X-Content-Type-Options"), Is.EqualTo(registered));
+        await using var app = await start(credentials: false);
+        var cookie = await app.SignInAsync((await _database.AddAccountAsync()).Id);
+        using var signedIn = await app.SendAsync(HttpMethod.Post, "test/webhook", cookie, "https://partner.example.com");
+        Assert.That(signedIn.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        using var guest = await app.SendAsync(HttpMethod.Post, "test/basket", null, "https://partner.example.com");
+        Assert.That(guest.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
-    private Task<WebApplication> start(string? publicUrl = null, string cors = "https://partner.example.com", Action<WebApplicationBuilder>? builder = null) =>
-        AccountsTestApp.StartAsync(_database, new() { ["PublicUrl"] = publicUrl }, builder: b =>
+    [Test]
+    public async Task Without_the_cookie_every_site_may_connect_to_a_hub()
+    {
+        await using var app = await start();
+        using var response = await app.SendAsync(HttpMethod.Post, "chat/negotiate", null, Evil);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "the hub itself needs a user");
+    }
+
+    [Test]
+    public async Task A_refused_origin_is_reported_once_with_the_address_that_was_expected()
+    {
+        using var log = new TestLog();
+        await using var app = await start("https://shop.example.com", log: log);
+        for (var i = 0; i < 3; i++)
+            (await app.SendAsync(HttpMethod.Post, "test/basket", null, Evil)).Dispose();
+        (await app.SendAsync(HttpMethod.Post, "test/basket", null, null)).Dispose();
+        (await app.SendAsync(HttpMethod.Post, "test/basket", null, "https://" + new string('x', 5000))).Dispose();
+        var warnings = log.Text.Split('\n').Where(l => l.StartsWith("Warning: A request was refused", StringComparison.Ordinal)).ToArray();
+        Assert.That(warnings, Has.Length.EqualTo(3));
+        Assert.That(warnings[0], Does.Contain($"at {Evil} and the pages of this application are at https://shop.example.com."));
+        Assert.That(warnings[1], Does.Contain("an address that the browser did not name"));
+        Assert.That(warnings[2], Has.Length.LessThan(1000));
+    }
+
+    [Test]
+    public async Task Not_more_than_a_hundred_origins_are_reported()
+    {
+        using var log = new TestLog();
+        await using var app = await start(log: log);
+        for (var i = 0; i < 110; i++)
+            (await app.SendAsync(HttpMethod.Post, "test/basket", null, $"https://{i}.example.com")).Dispose();
+        Assert.That(log.Text.Split('\n').Count(l => l.StartsWith("Warning: A request was refused", StringComparison.Ordinal)), Is.EqualTo(100));
+    }
+
+    private Task<WebApplication> start(string? publicUrl = null, string cors = "https://partner.example.com", TestLog? log = null,
+        bool credentials = true) =>
+        AccountsTestApp.StartAsync(_database, new() { ["HttpSettings:PublicUrl"] = publicUrl }, builder: b =>
         {
             b.Configuration["HttpSettings:Cors:AllowOrigins:0"] = cors;
+            b.Configuration["HttpSettings:Cors:AllowCredentials"] = credentials.ToString();
             b.Services.Common().AddCors(rules => rules.SetDefault(b.Configuration));
-            builder?.Invoke(b);
-        });
+        }, log: log);
 }

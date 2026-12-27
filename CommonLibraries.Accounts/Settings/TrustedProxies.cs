@@ -4,7 +4,7 @@ using IPNetwork = System.Net.IPNetwork;
 
 namespace CommonLibraries.Accounts.Settings;
 
-/// <summary>The proxies of <see cref="LoginSettings.TrustedProxies"/>.</summary>
+/// <summary>The proxies of <see cref="HttpSettings.TrustedProxies"/>.</summary>
 internal sealed class TrustedProxies
 {
     public TrustedProxies(IEnumerable<string> proxies)

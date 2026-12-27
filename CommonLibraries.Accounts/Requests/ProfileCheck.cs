@@ -1,12 +1,15 @@
 using CommonLibraries.Accounts.Sessions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.SignalR;
 
 namespace CommonLibraries.Accounts.Requests;
 
 /// <summary>
-/// Refuses users whose profile is not complete, on every endpoint that needs a signed-in user and has no
-/// <see cref="AllowIncompleteProfileAttribute"/>. Without a requirement of its own, it takes part in every decision.
+/// Refuses users whose profile is not complete, wherever a signed-in user is needed: on endpoints, in MVC filters, on the methods
+/// of hubs, and when the application asks <c>IAuthorizationService</c> itself. Only <see cref="AllowIncompleteProfileAttribute"/>
+/// lets them in. Without a requirement of its own, this handler takes part in every decision.
 /// </summary>
 internal sealed class ProfileCheck(SessionStore store, IOwnFields? fields = null) : IAuthorizationHandler
 {
@@ -14,30 +17,33 @@ internal sealed class ProfileCheck(SessionStore store, IOwnFields? fields = null
 
     public async Task HandleAsync(AuthorizationHandlerContext context)
     {
-        if (fields == null || context.Resource is not HttpContext http || SignedInUser.SessionOf(context.User) is not { } session
-            || http.GetEndpoint()?.Metadata.GetMetadata<AllowIncompleteProfileAttribute>() != null)
+        if (fields == null || SignedInUser.SessionOf(context.User) is not { } session)
             return;
-        var user = await store.FindAsync(session, isUse: false, http.RequestAborted);
+        var request = requestOf(context.Resource);
+        if (request?.GetEndpoint()?.Metadata.GetMetadata<AllowIncompleteProfileAttribute>() != null
+            || (context.Resource is HubInvocationContext call && call.HubMethod.IsDefined(typeof(AllowIncompleteProfileAttribute), true)))
+            return;
+        var cancelToken = request?.RequestAborted ?? CancellationToken.None;
+        var user = await store.FindAsync(session, isUse: false, cancelToken);
         if (user == null || user.ProfileComplete)
             return;
-        user.ProfileComplete = await fields.AreCompleteAsync(user.AccountId, http.RequestAborted);
+        user.ProfileComplete = await fields.AreCompleteAsync(user.AccountId, cancelToken);
         if (user.ProfileComplete)
             return;
-        http.Items[refused] = true;
+        if (request != null)
+            request.Items[refused] = true;
         context.Fail(new AuthorizationFailureReason(this, "The profile is not complete"));
     }
 
     /// <summary>True when this is why the request was refused.</summary>
     public static bool Refused(HttpContext context) => context.Items.ContainsKey(refused);
-}
 
-/// <summary>The application's own fields, for code that does not know their type. Not registered when there are none.</summary>
-internal interface IOwnFields
-{
-    Task<bool> AreCompleteAsync(Guid accountId, CancellationToken cancelToken);
-}
-
-internal sealed class OwnFields<TFields>(IAccountProfile<TFields> profile) : IOwnFields where TFields : class
-{
-    public Task<bool> AreCompleteAsync(Guid accountId, CancellationToken cancelToken) => profile.IsCompleteAsync(accountId, cancelToken);
+    /// <summary>The request, or null for something else, which the application may ask about. The check runs then too.</summary>
+    private static HttpContext? requestOf(object? resource) => resource switch
+    {
+        HttpContext http => http,
+        AuthorizationFilterContext filter => filter.HttpContext,
+        HubInvocationContext call => call.Context.GetHttpContext(),
+        _ => null
+    };
 }

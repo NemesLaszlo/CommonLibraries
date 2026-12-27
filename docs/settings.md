@@ -56,8 +56,10 @@ apply.
 |---|---|
 | `HttpSettings:Urls` | `ConfigureListenUrls()` |
 | `HttpSettings:Cors` | `AddCors(cors => cors.SetDefault(configuration))`, see [Browser](browser.md) |
+| `HttpSettings:PublicUrl`, `HttpSettings:TrustedProxies` | `AddAccounts(...)`, see [the settings file](login-settings.jsonc) |
+| `LoginSettings` | `AddAccounts(...)`, see [the settings file](login-settings.jsonc) |
 | `SecurityHeaders` | `AddSecurityHeaders(configuration)`, see [Browser](browser.md) |
 | `CacheSettings` | `Cache.AddCache(configuration)`, see [Caching](caching.md) |
 | `Serilog` | `ConfigureStandardLogging()`, see [Errors and logging](errors-and-logging.md) |
 
-The sample has them all in one [template](../samples/BookStore/appsettings.template.json).
+The sample has all but those of `AddAccounts` in one [template](../samples/BookStore/appsettings.template.json).

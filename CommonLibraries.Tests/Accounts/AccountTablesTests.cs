@@ -155,7 +155,7 @@ public class AccountTablesTests(DatabaseEngine engine)
     [Test]
     public async Task Sessions_work_on_every_engine()
     {
-        await using var app = await AccountsTestApp.StartAsync(_database, new() { ["SessionCheckInterval"] = "00:00:00.2" });
+        await using var app = await AccountsTestApp.StartAsync(_database, new() { ["SessionCheckInterval"] = "00:00:01" });
         var ada = await _database.AddAccountAsync("ada", "Admin");
         var old = await app.SignInAsync(ada.Id);
         var cookie = await app.SignInAsync(ada.Id, old);

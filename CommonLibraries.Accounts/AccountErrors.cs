@@ -6,6 +6,9 @@ namespace CommonLibraries.Accounts;
 internal interface IAccountErrors
 {
     AppException Create(AccountError error, string message, object? details = null);
+
+    /// <summary>For every reason why a link does not work, so that nobody learns which one it is.</summary>
+    AppException InvalidToken() => Create(AccountError.InvalidToken, "This link does not work any more. Ask for a new one");
 }
 
 internal sealed class AccountErrors<TError> : IAccountErrors where TError : struct, Enum
@@ -33,8 +36,12 @@ internal sealed class AccountErrors<TError> : IAccountErrors where TError : stru
     private static int statusOf(AccountError error) => error switch
     {
         AccountError.NotSignedIn => StatusCodes.Status401Unauthorized,
-        AccountError.NotAllowed or AccountError.ProfileIncomplete => StatusCodes.Status403Forbidden,
+        AccountError.NotAllowed or AccountError.ProfileIncomplete or AccountError.EmailNotConfirmed => StatusCodes.Status403Forbidden,
         AccountError.NotFound => StatusCodes.Status404NotFound,
+        // A wrong password is not 401, because that tells a page that its session has ended.
+        AccountError.InvalidInput or AccountError.WrongPassword or AccountError.InvalidToken => StatusCodes.Status400BadRequest,
+        AccountError.UserNameTaken or AccountError.EmailTaken => StatusCodes.Status409Conflict,
+        AccountError.TooManyRequests => StatusCodes.Status429TooManyRequests,
         _ => throw new ArgumentOutOfRangeException(nameof(error), error, "This error has no status code.")
     };
 }

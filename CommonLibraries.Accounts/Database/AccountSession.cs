@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using CommonLibraries.Accounts.Sessions;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace CommonLibraries.Accounts.Database;
@@ -15,6 +16,10 @@ public class AccountSession : DbModel<AccountSession>
 
     /// <summary>The account.</summary>
     public Guid AccountId { get; set; }
+
+    /// <summary>The browser and the system, such as "Chrome on Windows", or null when they are not known.</summary>
+    [MaxLength(DeviceName.MaxLength)]
+    public string? Device { get; set; }
 
     /// <summary>When the user signed in (UTC).</summary>
     public DateTime Created { get; set; }

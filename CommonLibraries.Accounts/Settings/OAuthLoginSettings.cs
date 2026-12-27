@@ -1,7 +1,7 @@
 namespace CommonLibraries.Accounts.Settings;
 
 /// <summary>The section <c>LoginSettings:OAuthSettings</c>: the login at a provider, through OpenID Connect.</summary>
-public class OAuthLoginSettings
+internal class OAuthLoginSettings
 {
     /// <summary>
     /// How long somebody stays signed in, also when they use the application all the time; 12 hours by default, longer than zero. A
@@ -29,7 +29,7 @@ public class OAuthLoginSettings
 }
 
 /// <summary>One provider.</summary>
-public class ProviderLoginSettings
+internal class ProviderLoginSettings
 {
     /// <summary>True to accept this login; false by default. Then the id and the secret are needed.</summary>
     public bool Enabled { get; set; }
@@ -45,7 +45,7 @@ public class ProviderLoginSettings
 }
 
 /// <summary>Microsoft Entra ID.</summary>
-public class MicrosoftLoginSettings : ProviderLoginSettings
+internal class MicrosoftLoginSettings : ProviderLoginSettings
 {
     /// <summary>
     /// Whose users may sign in; needed when this login is on. The id of a tenant, such as
@@ -56,7 +56,7 @@ public class MicrosoftLoginSettings : ProviderLoginSettings
 }
 
 /// <summary>Okta.</summary>
-public class OktaLoginSettings : ProviderLoginSettings
+internal class OktaLoginSettings : ProviderLoginSettings
 {
     /// <summary>The address of the organization at Okta, such as <c>https://example.okta.com</c>; needed when this login is on.</summary>
     public string? OktaDomain { get; set; }

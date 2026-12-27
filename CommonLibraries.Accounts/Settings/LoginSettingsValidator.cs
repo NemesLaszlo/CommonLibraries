@@ -1,4 +1,5 @@
 using System.Text;
+using CommonLibraries.Accounts.Mail;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -6,11 +7,11 @@ using Microsoft.Extensions.Options;
 namespace CommonLibraries.Accounts.Settings;
 
 /// <summary>
-/// Stops the start when settings are missing or contradict each other. Each problem is a sentence that names the setting; the
-/// value of a secret is never in it.
+/// Stops the start when settings are missing or contradict each other, those of <see cref="HttpSettings"/> included. Each problem
+/// is a sentence that names the setting; the value of a secret is never in it.
 /// </summary>
-internal sealed class LoginSettingsValidator(AccountRoles roles, IConfiguration configuration, IServiceScopeFactory scopes,
-    CompanyLogins? companyLogins = null) : IValidateOptions<LoginSettings>
+internal sealed class LoginSettingsValidator(ApplicationRoles roles, IOptions<HttpSettings> http, IConfiguration configuration,
+    IServiceScopeFactory scopes, CompanyLogins? companyLogins = null) : IValidateOptions<LoginSettings>
 {
     public ValidateOptionsResult Validate(string? name, LoginSettings options)
     {
@@ -23,7 +24,7 @@ internal sealed class LoginSettingsValidator(AccountRoles roles, IConfiguration 
             .. companyLogins == null ? problemsOfSupport(options) : [.. problemsOfDirectory(options), .. problemsOfWindows(options)],
             .. problemsOfProviders(options.OAuthSettings),
             .. problemsOfPublicUrl(options, links),
-            .. problemsOfProxies(options),
+            .. problemsOfProxies(),
             .. problemsOfSessions(options),
             .. problemsOfLimits(options.Limits)
         ];
@@ -43,7 +44,8 @@ internal sealed class LoginSettingsValidator(AccountRoles roles, IConfiguration 
         if (!settings.EnabledMethods.Any())
             yield return "Nobody could sign in: switch a login method on, for example with LoginSettings:Local:Enabled.";
         if (settings.Local is { Enabled: true, RequireConfirmedEmail: true } && !canSend)
-            yield return "LoginSettings:Local:RequireConfirmedEmail needs emails, and the application cannot send any now.";
+            yield return "LoginSettings:Local:RequireConfirmedEmail needs emails, and the application cannot send any now. Set its " +
+                "mail server, or set LoginSettings:Local:RequireConfirmedEmail to false.";
     }
 
     private static IEnumerable<string> problemsOfSupport(LoginSettings settings)
@@ -85,7 +87,7 @@ internal sealed class LoginSettingsValidator(AccountRoles roles, IConfiguration 
             yield return "LoginSettings:DirectoryOfflineLimit cannot be shorter than LoginSettings:DirectoryRecheckInterval.";
     }
 
-    private static IEnumerable<string> problemsOfWindows(LoginSettings settings)
+    private IEnumerable<string> problemsOfWindows(LoginSettings settings)
     {
         if (!settings.Windows.Enabled)
             yield break;
@@ -93,8 +95,8 @@ internal sealed class LoginSettingsValidator(AccountRoles roles, IConfiguration 
             yield return "LoginSettings:Windows:Domain is missing.";
         if (settings.Directory.Type != DirectoryType.ActiveDirectory)
             yield return "LoginSettings:Windows needs LoginSettings:Directory:Type to be ActiveDirectory.";
-        if (settings.TrustedProxies is { Length: > 0 } && !settings.Windows.ProxyKeepsConnections)
-            yield return "LoginSettings:Windows does not work behind the proxies of LoginSettings:TrustedProxies, because one user could get the " +
+        if (http.Value.TrustedProxies is { Length: > 0 } && !settings.Windows.ProxyKeepsConnections)
+            yield return "LoginSettings:Windows does not work behind the proxies of HttpSettings:TrustedProxies, because one user could get the " +
                 "login of another. When each user has a connection of their own to the application, set LoginSettings:Windows:ProxyKeepsConnections.";
     }
 
@@ -114,37 +116,36 @@ internal sealed class LoginSettingsValidator(AccountRoles roles, IConfiguration 
             yield return "LoginSettings:OAuthSettings:SessionDuration has to be longer than zero.";
     }
 
-    private static IEnumerable<string> problemsOfPublicUrl(LoginSettings settings, MailLinks links)
+    private IEnumerable<string> problemsOfPublicUrl(LoginSettings settings, MailLinks links)
     {
-        if (links.CanSend && !links.HasAddress(settings))
-            yield return "LoginSettings:PublicUrl is missing. The links in emails need it.";
-        if (string.IsNullOrWhiteSpace(settings.PublicUrl))
+        if (links.CanSend && !links.HasAddress)
+            yield return "HttpSettings:PublicUrl is missing. The links in emails need it.";
+        var address = http.Value.PublicUrl;
+        if (string.IsNullOrWhiteSpace(address))
             yield break;
-        if (!Uri.TryCreate(settings.PublicUrl, UriKind.Absolute, out var url) || (url.Scheme != Uri.UriSchemeHttp && url.Scheme != Uri.UriSchemeHttps)
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var url) || (url.Scheme != Uri.UriSchemeHttp && url.Scheme != Uri.UriSchemeHttps)
             || url.Query.Length > 0 || url.Fragment.Length > 0 || url.UserInfo.Length > 0)
-            yield return "LoginSettings:PublicUrl has to be an address like https://app.example.com.";
+            yield return "HttpSettings:PublicUrl has to be an address like https://app.example.com.";
         else if (url.Scheme != Uri.UriSchemeHttps && !url.IsLoopback && settings.OAuthSettings.EnabledProviders.Any())
-            yield return "LoginSettings:PublicUrl has to start with https://, because a login method of LoginSettings:OAuthSettings is on.";
+            yield return "HttpSettings:PublicUrl has to start with https://, because a login method of LoginSettings:OAuthSettings is on.";
     }
 
-    private IEnumerable<string> problemsOfProxies(LoginSettings settings)
+    private IEnumerable<string> problemsOfProxies()
     {
-        foreach (var proxy in (settings.TrustedProxies ?? []).Where(p => !TrustedProxies.TryParse(p, out _, out _)))
-            yield return $"LoginSettings:TrustedProxies has an entry that is neither an address nor a range: '{proxy}'.";
+        foreach (var proxy in (http.Value.TrustedProxies ?? []).Where(p => !TrustedProxies.TryParse(p, out _, out _)))
+            yield return $"HttpSettings:TrustedProxies has an entry that is neither an address nor a range: '{proxy}'.";
         // This switch of ASP.NET Core believes the headers of everybody, before the library sees the request.
         if (string.Equals(configuration["ForwardedHeaders_Enabled"], "true", StringComparison.OrdinalIgnoreCase))
             yield return "ASPNETCORE_FORWARDEDHEADERS_ENABLED accepts forwarded headers from everybody. Remove it, and name the proxies in " +
-                "LoginSettings:TrustedProxies.";
-        foreach (var path in (settings.HubPaths ?? []).Where(p => p is not ['/', _, ..]))
-            yield return $"LoginSettings:HubPaths has an entry that is not a path like /hubs: '{path}'.";
+                "HttpSettings:TrustedProxies.";
     }
 
     private static IEnumerable<string> problemsOfSessions(LoginSettings settings)
     {
         if (settings.SessionDuration <= TimeSpan.Zero)
             yield return "LoginSettings:SessionDuration has to be longer than zero.";
-        if (settings.SessionCheckInterval <= TimeSpan.Zero || settings.SessionCheckInterval > TimeSpan.FromDays(1))
-            yield return "LoginSettings:SessionCheckInterval has to be longer than zero and at most a day.";
+        if (settings.SessionCheckInterval < TimeSpan.FromSeconds(1) || settings.SessionCheckInterval > TimeSpan.FromDays(1))
+            yield return "LoginSettings:SessionCheckInterval has to be at least a second and at most a day.";
         if (!string.IsNullOrEmpty(settings.KeyCertificate.Path) && !File.Exists(settings.KeyCertificate.Path))
             yield return $"LoginSettings:KeyCertificate:Path names a file that does not exist: {settings.KeyCertificate.Path}.";
     }
@@ -157,7 +158,7 @@ internal sealed class LoginSettingsValidator(AccountRoles roles, IConfiguration 
         {
             (nameof(limits.LocalMaxFailures), limits.LocalMaxFailures),
             (nameof(limits.DirectoryMaxFailures), limits.DirectoryMaxFailures),
-            (nameof(limits.DirectoryMaxFailuresPerName), limits.DirectoryMaxFailuresPerName),
+            (nameof(limits.DirectoryMaxFailuresFromAllClients), limits.DirectoryMaxFailuresFromAllClients),
             (nameof(limits.MaxFailuresPerClient), limits.MaxFailuresPerClient),
             (nameof(limits.MaxRequestsPerClient), limits.MaxRequestsPerClient)
         };

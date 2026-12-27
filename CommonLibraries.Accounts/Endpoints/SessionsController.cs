@@ -1,5 +1,4 @@
 using CommonLibraries.Accounts.Database;
-using CommonLibraries.Accounts.Requests;
 using CommonLibraries.Accounts.Sessions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -14,27 +13,14 @@ namespace CommonLibraries.Accounts.Endpoints;
 [Authorize(AuthenticationSchemes = SignedInUser.Scheme)]
 [AllowIncompleteProfile]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-internal sealed class SessionsController(IAccountsDbContext db, AccountSessions sessions, IAccountErrors errors, IOwnFields? fields = null) : ControllerBase
+internal sealed class SessionsController(IAccountsDbContext db, AccountSessions sessions, SignedInUserReader users, IAccountErrors errors,
+    TimeProvider clock) : ControllerBase
 {
     private Guid accountId => SignedInUser.AccountOf(User)!.Value;
 
     /// <summary>Who is signed in.</summary>
     [HttpGet("me")]
-    public async Task<SignedInUserDTO> GetMe(CancellationToken cancelToken)
-    {
-        var id = accountId;
-        var account = await db.Accounts.AsNoTracking().SingleAsync(a => a.Id == id, cancelToken);
-        return new SignedInUserDTO
-        {
-            Id = account.Id,
-            UserName = account.UserName,
-            DisplayName = account.DisplayName,
-            Email = account.Email,
-            EmailConfirmed = account.EmailKey != null && account.ReservedEmailKey == account.EmailKey,
-            Roles = SignedInUser.RolesOf(User),
-            ProfileComplete = fields == null || await fields.AreCompleteAsync(account.Id, cancelToken)
-        };
-    }
+    public Task<SignedInUserDTO> GetMe(CancellationToken cancelToken) => users.ReadAsync(accountId, cancelToken);
 
     /// <summary>Signs out here.</summary>
     [HttpPost("logout")]
@@ -48,12 +34,20 @@ internal sealed class SessionsController(IAccountsDbContext db, AccountSessions 
     [HttpGet("sessions")]
     public async Task<SessionDTO[]> GetSessions(CancellationToken cancelToken)
     {
-        var now = DateTime.UtcNow;
+        var now = clock.GetUtcNow().UtcDateTime;
         var account = accountId;
         var current = SignedInUser.SessionOf(User);
         return await db.AccountSessions.Where(s => s.AccountId == account && s.Revoked == null && s.Ends > now)
             .OrderByDescending(s => s.LastSeen).ThenByDescending(s => s.Created)
-            .Select(s => new SessionDTO { Id = s.Id, Created = s.Created, LastSeen = s.LastSeen, Ends = s.Ends, Current = s.Id == current })
+            .Select(s => new SessionDTO
+            {
+                Id = s.Id,
+                Device = s.Device,
+                Created = s.Created,
+                LastSeen = s.LastSeen,
+                Ends = s.Ends,
+                Current = s.Id == current
+            })
             .ToArrayAsync(cancelToken);
     }
 

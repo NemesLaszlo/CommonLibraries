@@ -18,7 +18,7 @@ namespace CommonLibraries.Accounts.Sessions;
 /// Keeps the sessions in the database, for the cookie handler of ASP.NET Core. The cookie has a random secret, the database only
 /// its hash. What was read counts for <see cref="LoginSettings.SessionCheckInterval"/>.
 /// </summary>
-internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSettings> settings) : ITicketStore, IDisposable
+internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSettings> settings, TimeProvider clock) : ITicketStore, IDisposable
 {
     private static readonly object newSession = new();
 
@@ -38,7 +38,7 @@ internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSe
     public async Task<string> StoreAsync(AuthenticationTicket ticket, HttpContext httpContext, CancellationToken cancellationToken)
     {
         var secret = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
-        var now = DateTime.UtcNow;
+        var now = clock.GetUtcNow().UtcDateTime;
         var db = httpContext.RequestServices.GetRequiredService<IAccountsDbContext>();
         var slides = ticket.Properties.AllowRefresh == true;
         db.AccountSessions.Add(new AccountSession
@@ -46,6 +46,7 @@ internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSe
             Id = Guid.NewGuid(),
             SecretHash = Sha256Hex.Of(secret),
             AccountId = SignedInUser.AccountOf(ticket.Principal) ?? throw new InvalidOperationException("Only accounts of the library can have a session."),
+            Device = DeviceName.Of(httpContext.Request.Headers.UserAgent),
             Created = now,
             LastSeen = now,
             Ends = slides ? now + settings.Value.SessionDuration : ticket.Properties.ExpiresUtc!.Value.UtcDateTime,
@@ -97,7 +98,7 @@ internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSe
     {
         var hash = Sha256Hex.Of(key);
         await using var scope = scopes.CreateAsyncScope();
-        var now = DateTime.UtcNow;
+        var now = clock.GetUtcNow().UtcDateTime;
         await scope.ServiceProvider.GetRequiredService<IAccountsDbContext>().AccountSessions
             .Where(s => s.SecretHash == hash && s.Revoked == null).ExecuteUpdateAsync(set => set.SetProperty(s => s.Revoked, now));
         if (_cache.TryGetValue(hash, out SignedInUser? user))
@@ -118,12 +119,17 @@ internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSe
 
     private async Task<SignedInUser?> findAsync(object key, Expression<Func<AccountSession, bool>> which, bool isUse, CancellationToken cancelToken)
     {
-        var now = DateTime.UtcNow;
+        var now = clock.GetUtcNow().UtcDateTime;
         if (_cache.TryGetValue(key, out SignedInUser? cached) && cached!.Ends > now && !(isUse && cached.LastSeen < now - _lastSeenStep))
             return cached;
         var user = (await readAsync(which, isUse, cancelToken)).SingleOrDefault();
         if (user == null)
+        {
+            // What was read before counts no more, also not for a request that is no use of the session.
+            if (cached != null)
+                Forget(u => u.SessionId == cached.SessionId);
             return null;
+        }
         _cache.Set(key, user, settings.Value.SessionCheckInterval);
         _cache.Set(user.SessionId, user, settings.Value.SessionCheckInterval);
         return user;
@@ -134,7 +140,7 @@ internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSe
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<IAccountsDbContext>();
-        var now = DateTime.UtcNow;
+        var now = clock.GetUtcNow().UtcDateTime;
         var sessions = await db.AccountSessions.Where(which).Where(s => s.Revoked == null && s.Ends > now)
             .Join(db.Accounts.Where(a => !a.Disabled), s => s.AccountId, a => a.Id,
                 (s, a) => new { s.Id, s.AccountId, a.UserName, s.Created, s.LastSeen, s.Ends, s.Slides })
@@ -148,15 +154,18 @@ internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSe
         var users = new List<SignedInUser>();
         foreach (var s in sessions)
         {
-            var (lastSeen, ends) = (s.LastSeen, s.Ends);
-            if (isUse && lastSeen < now - _lastSeenStep)
-            {
-                (lastSeen, ends) = (now, s.Slides ? now + settings.Value.SessionDuration : ends);
-                await db.AccountSessions.Where(row => row.Id == s.Id)
-                    .ExecuteUpdateAsync(set => set.SetProperty(row => row.LastSeen, lastSeen).SetProperty(row => row.Ends, ends), cancelToken);
-            }
-            users.Add(new SignedInUser(s.Id, s.AccountId, s.UserName, [.. roles[s.AccountId]], s.Created, lastSeen, ends));
+            var user = new SignedInUser(s.Id, s.AccountId, s.UserName, [.. roles[s.AccountId]], s.Created, s.LastSeen, s.Ends);
+            users.Add(isUse && user.LastSeen < now - _lastSeenStep ? await extendAsync(db, user, s.Slides, now, cancelToken) : user);
         }
         return users;
+    }
+
+    /// <summary>Writes that the session is in use, which moves the end of one that slides.</summary>
+    private async Task<SignedInUser> extendAsync(IAccountsDbContext db, SignedInUser user, bool slides, DateTime now, CancellationToken cancelToken)
+    {
+        var used = user with { LastSeen = now, Ends = slides ? now + settings.Value.SessionDuration : user.Ends };
+        await db.AccountSessions.Where(s => s.Id == user.SessionId)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.LastSeen, used.LastSeen).SetProperty(s => s.Ends, used.Ends), cancelToken);
+        return used;
     }
 }

@@ -1,9 +1,13 @@
 using CommonLibraries.Accounts;
 using CommonLibraries.Accounts.Database;
 using CommonLibraries.Accounts.Endpoints;
+using CommonLibraries.Accounts.Login;
+using CommonLibraries.Accounts.Login.Local;
+using CommonLibraries.Accounts.Mail;
 using CommonLibraries.Accounts.Requests;
 using CommonLibraries.Accounts.Sessions;
 using CommonLibraries.Accounts.Settings;
+using CommonLibraries.Accounts.Users;
 using CommonLibraries.AspNetCore.HostedJobs.Infra;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -15,6 +19,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace CommonLibraries;
@@ -23,8 +28,8 @@ namespace CommonLibraries;
 public static class AccountsStartup
 {
     /// <summary>
-    /// Registers accounts and login, with the settings of the section <c>LoginSettings</c> and endpoints below
-    /// <c>/api/account</c>. Needs <c>AddBaseServices</c>, the filters of <c>AddMvcFilters</c>, which turn errors into responses,
+    /// Registers accounts and login, with the settings of the sections <c>LoginSettings</c> and <c>HttpSettings</c>, and
+    /// endpoints below <c>/api/account</c>. Needs <c>AddBaseServices</c>, the filters of <c>AddMvcFilters</c>, which turn errors into responses,
     /// and the tables of <see cref="IAccountsDbContext"/> in the database.
     /// </summary>
     /// <typeparam name="TError">The application's error codes.</typeparam>
@@ -41,7 +46,7 @@ public static class AccountsStartup
     /// <exception cref="ArgumentException">The name cannot be used.</exception>
     /// <exception cref="InvalidOperationException">An error has no code, or the certificate for the keys cannot be used.</exception>
     public static void AddAccounts<TError, TDbContext>(this CommonServicesBuilder builder, IConfiguration configuration, string applicationName,
-        Func<AccountError, TError> mapError, AccountRoles roles, Action<AccountsBuilder>? configure = null)
+        Func<AccountError, TError> mapError, ApplicationRoles roles, Action<AccountsBuilder>? configure = null)
         where TError : struct, Enum where TDbContext : class, IAccountsDbContext
     {
         var services = builder.Services;
@@ -50,20 +55,22 @@ public static class AccountsStartup
         services.AddSingleton(roles);
         services.AddScoped<IAccountsDbContext>(provider => provider.GetRequiredService<TDbContext>());
         services.AddScoped<IAccountService, AccountService>();
-        services.AddScoped<MailLinks>();
         services.AddSingleton<AccountsStart>();
         services.AddHostedService(provider => provider.GetRequiredService<AccountsStart>());
+        services.TryAddSingleton(TimeProvider.System);
+        services.Configure<HttpSettings>(configuration.GetSection(HttpSettings.Section));
         services.AddSingleton<IValidateOptions<LoginSettings>, LoginSettingsValidator>();
         services.AddOptions<LoginSettings>().Bind(configuration.GetSection(LoginSettings.Section)).ValidateOnStart();
-        services.AddControllers()
-            .AddApplicationPart(typeof(AccountControllers).Assembly)
-            .ConfigureApplicationPartManager(parts => parts.FeatureProviders.Add(new AccountControllers()));
+        services.Configure<LocalLoginSettings>(configuration.GetSection(LocalLoginSettings.Section));
+        var accounts = new AccountsBuilder(services);
+        services.AddControllers().ConfigureApplicationPartManager(parts => parts.FeatureProviders.Add(new AccountControllers(accounts)));
+        addAccounts(services);
         addRequestChecks(services);
         addSessions(services);
         addProtectionKeys(services, configuration, applicationName);
         services.Configure<CleanUpSettings>(configuration.GetSection(CleanUpSettings.Section));
         builder.AddHostedJob<CleanUpJob, CleanUpSettings>();
-        configure?.Invoke(new AccountsBuilder(services));
+        configure?.Invoke(accounts);
     }
 
     /// <summary>
@@ -71,13 +78,15 @@ public static class AccountsStartup
     /// first request. Several servers may do it at the same time.
     /// </summary>
     /// <exception cref="OptionsValidationException">Settings are missing or contradict each other.</exception>
+    /// <exception cref="InvalidOperationException">A key in the database cannot be read with the certificate of the settings.</exception>
     public static async Task InitializeAccountsAsync(this IServiceProvider services, CancellationToken cancelToken = default)
     {
-        // Reading the settings checks them.
-        _ = services.GetRequiredService<IOptions<LoginSettings>>().Value;
+        checkSettings(services);
         await using (var scope = services.CreateAsyncScope())
-            await addAdministratorsRowAsync(scope.ServiceProvider.GetRequiredService<IAccountsDbContext>(), cancelToken);
-        // Reads the keys, or makes the first one. Without them, the start stops here and not at the first sign-in.
+            await addAdministratorsRowAsync(scope.ServiceProvider.GetRequiredService<IAccountsDbContext>(),
+                services.GetRequiredService<TimeProvider>(), cancelToken);
+        checkProtectionKeys(services.GetRequiredService<IKeyManager>(), services.GetRequiredService<TimeProvider>());
+        // Makes the first key when there is none. If that fails, the start stops here and not at the first sign-in.
         services.GetRequiredService<IDataProtectionProvider>().CreateProtector(nameof(InitializeAccountsAsync)).Protect([]);
         // The tables are there, so this job does not have to wait for InitializeHostedJobs.
         services.GetRequiredService<HostedJobInitService>().Initialize<CleanUpJob>();
@@ -85,18 +94,38 @@ public static class AccountsStartup
     }
 
     /// <summary>
-    /// Takes the addresses of the caller and of the site from the proxies in <c>LoginSettings:TrustedProxies</c>, and refuses what
+    /// Takes the addresses of the caller and of the site from the proxies in <c>HttpSettings:TrustedProxies</c>, and refuses what
     /// pages of other sites send with the user's cookie. Goes first in the pipeline, before <c>UseSecurityHeaders</c> and
-    /// <c>UseRouting</c>, so everything after it sees the real addresses; only <c>UsePathBase</c> goes before it. A refused request
-    /// gets the security headers too, those that were registered with <c>AddSecurityHeaders</c>.
+    /// <c>UseRouting</c>, so everything after it sees the real addresses; only <c>UsePathBase</c> goes before it.
     /// </summary>
     /// <exception cref="OptionsValidationException">Settings are missing or contradict each other.</exception>
     public static void UseAccounts(this CommonInitBuilder builder)
     {
         var services = builder.Application.ApplicationServices;
+        checkSettings(services);
         services.GetRequiredService<ForwardedRequests>().Use(builder.Application);
         services.GetRequiredService<OriginCheck>().Use(builder.Application);
         services.GetRequiredService<AccountsStart>().IsUsed = true;
+    }
+
+    /// <summary>Reading the settings checks them. What uses <see cref="HttpSettings"/> relies on this.</summary>
+    private static void checkSettings(IServiceProvider services) => _ = services.GetRequiredService<IOptions<LoginSettings>>().Value;
+
+    private static void addAccounts(IServiceCollection services)
+    {
+        services.AddSingleton<AttemptLimits>();
+        services.AddScoped<AccountEventSender>();
+        services.AddScoped<AccountCreation>();
+        services.AddScoped<AccountTokens>();
+        services.AddScoped<AccountEmails>();
+        services.AddScoped<PasswordCheck>();
+        services.AddScoped<LocalAccounts>();
+        services.AddScoped<LocalPasswords>();
+        services.AddScoped<SignedInUserReader>();
+        services.AddScoped<MailLinks>();
+        services.AddScoped<AccountMails>();
+        services.AddSingleton<MailQueue>();
+        services.AddHostedService(provider => provider.GetRequiredService<MailQueue>());
     }
 
     private static void addRequestChecks(IServiceCollection services)
@@ -150,11 +179,30 @@ public static class AccountsStartup
             protection.ProtectKeysWithCertificate(certificate);
     }
 
-    private static async Task addAdministratorsRowAsync(IAccountsDbContext db, CancellationToken cancelToken)
+    /// <summary>
+    /// ASP.NET Core would only log a key that it cannot read and take another one. Then servers with and without the right
+    /// certificate would use different keys, and users would be signed in on some of them only.
+    /// </summary>
+    private static void checkProtectionKeys(IKeyManager keys, TimeProvider clock)
+    {
+        foreach (var key in keys.GetAllKeys().Where(k => !k.IsRevoked && k.ExpirationDate > clock.GetUtcNow()))
+            try
+            {
+                key.CreateEncryptor();
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException($"The key {key.KeyId}, which protects the session cookies, cannot be read. It was " +
+                    "encrypted with another certificate than that of LoginSettings:KeyCertificate. Put the old certificate back. Or delete " +
+                    "the rows of the table AccountProtectionKeys: then the application makes a new key, and everybody has to sign in again.", ex);
+            }
+    }
+
+    private static async Task addAdministratorsRowAsync(IAccountsDbContext db, TimeProvider clock, CancellationToken cancelToken)
     {
         if (await db.AccountStates.AnyAsync(s => s.Name == AccountState.Administrators, cancelToken))
             return;
-        db.AccountStates.Add(new AccountState { Name = AccountState.Administrators, Changed = DateTime.UtcNow });
+        db.AccountStates.Add(new AccountState { Name = AccountState.Administrators, Changed = clock.GetUtcNow().UtcDateTime });
         try
         {
             await db.SaveChangesAsync(cancelToken);

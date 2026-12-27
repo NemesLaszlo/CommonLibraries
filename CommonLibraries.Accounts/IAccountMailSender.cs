@@ -1,8 +1,20 @@
 namespace CommonLibraries.Accounts;
 
-/// <summary>Sends the emails about accounts. The library makes the links, the application writes and sends the text.</summary>
-public interface IAccountMail
+/// <summary>
+/// Sends the emails about accounts. The library makes the links, the application writes and sends the text. Emails are sent after the
+/// request was answered. When a method throws, that is logged, and the user can ask for the email again.
+/// </summary>
+public interface IAccountMailSender
 {
+    /// <summary>The page of the application that sends the <c>token</c> of its address to <c>/api/account/email/confirm</c>.</summary>
+    const string ConfirmEmailPage = "/confirm-email";
+
+    /// <summary>
+    /// The page of the application that asks for a new password and sends it, with the <c>token</c> of its address, to
+    /// <c>/api/account/password/reset</c>.
+    /// </summary>
+    const string ResetPasswordPage = "/reset-password";
+
     /// <summary>
     /// True when emails can be sent now, for example because a mail server is set. It is read often, so it has to answer at once.
     /// </summary>

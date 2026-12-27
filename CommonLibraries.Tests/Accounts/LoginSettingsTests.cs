@@ -23,15 +23,15 @@ public class LoginSettingsTests
     public async Task Stop() => await _database.DisposeAsync();
 
     [TestCase("")]
-    [TestCase("PublicUrl=http://app.example.com")]
-    [TestCase("PublicUrl=http://localhost:5080;" + Google)]
-    [TestCase("PublicUrl=https://app.example.com;" + Google)]
-    [TestCase("TrustedProxies:0=10.1.2.3;TrustedProxies:1=10.0.0.0/8;TrustedProxies:2=fd00::/8;TrustedProxies:3=::1")]
+    [TestCase("HttpSettings:PublicUrl=http://app.example.com")]
+    [TestCase("HttpSettings:PublicUrl=http://localhost:5080;" + Google)]
+    [TestCase("HttpSettings:PublicUrl=https://app.example.com;" + Google)]
+    [TestCase("HttpSettings:TrustedProxies:0=10.1.2.3;HttpSettings:TrustedProxies:1=10.0.0.0/8;HttpSettings:TrustedProxies:2=fd00::/8;HttpSettings:TrustedProxies:3=::1")]
     [TestCase("Directory:Enabled=true;" + Directory)]
     [TestCase("Directory:AdminUsers:0=ada;" + NoAdministrator)]
     [TestCase("Directory:RoleGroups:Admin:0=CN=Admins,DC=example;" + NoAdministrator)]
     [TestCase(NoAdministrator + ";" + Google)]
-    [TestCase("TrustedProxies:0=10.1.2.3;Windows:ProxyKeepsConnections=true;" + Windows)]
+    [TestCase("HttpSettings:TrustedProxies:0=10.1.2.3;Windows:ProxyKeepsConnections=true;" + Windows)]
     [TestCase(Okta)]
     public void Complete_settings_start_in_production(string settings) => Assert.That(() => start(settings), Throws.Nothing);
 
@@ -51,29 +51,28 @@ public class LoginSettingsTests
     [TestCase("Directory:Enabled=true;DirectoryOfflineLimit=00:01:00;" + Directory, "LoginSettings:DirectoryOfflineLimit")]
     [TestCase("Windows:Enabled=true", "LoginSettings:Windows:Domain is missing", "LoginSettings:Directory:Server is missing")]
     [TestCase("Directory:Type=OpenLdap;" + Windows, "LoginSettings:Directory:Type")]
-    [TestCase("TrustedProxies:0=10.1.2.3;" + Windows, "LoginSettings:TrustedProxies", "LoginSettings:Windows:ProxyKeepsConnections")]
+    [TestCase("HttpSettings:TrustedProxies:0=10.1.2.3;" + Windows, "HttpSettings:TrustedProxies", "LoginSettings:Windows:ProxyKeepsConnections")]
     [TestCase("OAuthSettings:Microsoft:Enabled=true", "LoginSettings:OAuthSettings:Microsoft:AppId is missing", "LoginSettings:OAuthSettings:Microsoft:AppSecret is missing",
         "LoginSettings:OAuthSettings:Microsoft:TenantId is missing")]
     [TestCase("OAuthSettings:Okta:Enabled=true;OAuthSettings:Okta:AppId=id;OAuthSettings:Okta:AppSecret=hidden;OAuthSettings:Okta:OktaDomain=http://example.okta.com",
         "LoginSettings:OAuthSettings:Okta:OktaDomain")]
     [TestCase(Okta + ";OAuthSettings:Okta:IssuerUrl=example.okta.com", "LoginSettings:OAuthSettings:Okta:IssuerUrl")]
     [TestCase("OAuthSettings:SessionDuration=00:00:00", "LoginSettings:OAuthSettings:SessionDuration")]
-    [TestCase("PublicUrl=app.example.com", "LoginSettings:PublicUrl")]
-    [TestCase("PublicUrl=ftp://app.example.com", "LoginSettings:PublicUrl")]
-    [TestCase("PublicUrl=https://app.example.com?a=1", "LoginSettings:PublicUrl")]
-    [TestCase("PublicUrl=http://app.example.com;" + Google, "LoginSettings:PublicUrl", "https://")]
-    [TestCase("TrustedProxies:0=proxy.example.com", "LoginSettings:TrustedProxies", "'proxy.example.com'")]
-    [TestCase("TrustedProxies:0=10", "LoginSettings:TrustedProxies", "'10'")]
-    [TestCase("TrustedProxies:0=10.0.0.0/40", "LoginSettings:TrustedProxies", "'10.0.0.0/40'")]
-    [TestCase("HubPaths:0=hubs", "LoginSettings:HubPaths", "'hubs'")]
+    [TestCase("HttpSettings:PublicUrl=app.example.com", "HttpSettings:PublicUrl")]
+    [TestCase("HttpSettings:PublicUrl=ftp://app.example.com", "HttpSettings:PublicUrl")]
+    [TestCase("HttpSettings:PublicUrl=https://app.example.com?a=1", "HttpSettings:PublicUrl")]
+    [TestCase("HttpSettings:PublicUrl=http://app.example.com;" + Google, "HttpSettings:PublicUrl", "https://")]
+    [TestCase("HttpSettings:TrustedProxies:0=proxy.example.com", "HttpSettings:TrustedProxies", "'proxy.example.com'")]
+    [TestCase("HttpSettings:TrustedProxies:0=10", "HttpSettings:TrustedProxies", "'10'")]
+    [TestCase("HttpSettings:TrustedProxies:0=10.0.0.0/40", "HttpSettings:TrustedProxies", "'10.0.0.0/40'")]
     [TestCase("SessionDuration=00:00:00", "LoginSettings:SessionDuration")]
-    [TestCase("SessionCheckInterval=-00:00:01", "LoginSettings:SessionCheckInterval")]
+    [TestCase("SessionCheckInterval=00:00:00.9", "LoginSettings:SessionCheckInterval")]
     [TestCase("SessionCheckInterval=2.00:00:00", "LoginSettings:SessionCheckInterval")]
     [TestCase("KeyCertificate:Path=missing.pfx", "LoginSettings:KeyCertificate:Path")]
     [TestCase("Limits:Window=00:00:00", "LoginSettings:Limits:Window")]
     [TestCase("Limits:LocalMaxFailures=0", "LoginSettings:Limits:LocalMaxFailures")]
     [TestCase("Limits:DirectoryMaxFailures=0", "LoginSettings:Limits:DirectoryMaxFailures")]
-    [TestCase("Limits:DirectoryMaxFailuresPerName=0", "LoginSettings:Limits:DirectoryMaxFailuresPerName")]
+    [TestCase("Limits:DirectoryMaxFailuresFromAllClients=0", "LoginSettings:Limits:DirectoryMaxFailuresFromAllClients")]
     [TestCase("Limits:MaxFailuresPerClient=0", "LoginSettings:Limits:MaxFailuresPerClient")]
     [TestCase("Limits:MaxRequestsPerClient=-1", "LoginSettings:Limits:MaxRequestsPerClient")]
     [TestCase("Limits:LocalMaxFailures=many", "LoginSettings:Limits:LocalMaxFailures")]
@@ -95,13 +94,13 @@ public class LoginSettingsTests
     {
         async Task startIt()
         {
-            await using var app = await AccountsTestApp.StartAsync(_database, new() { ["PublicUrl"] = publicUrl },
+            await using var app = await AccountsTestApp.StartAsync(_database, new() { ["HttpSettings:PublicUrl"] = publicUrl },
                 mail: new TestMailServer { IsSet = true }, environment: environment);
         }
         if (starts)
             Assert.That(startIt, Throws.Nothing);
         else
-            Assert.That(startIt, Throws.InstanceOf<OptionsValidationException>().With.Message.Contains("LoginSettings:PublicUrl is missing"));
+            Assert.That(startIt, Throws.InstanceOf<OptionsValidationException>().With.Message.Contains("HttpSettings:PublicUrl is missing"));
     }
 
     [Test]
@@ -169,7 +168,7 @@ public class LoginSettingsTests
     public void Every_error_has_a_status_code()
     {
         var errors = new AccountErrors<TestError>(AccountsTestApp.MapError);
-        Assert.That(Enum.GetValues<AccountError>().Select(e => errors.Create(e, "").StatusCode), Is.EqualTo([401, 403, 403, 404]));
+        Assert.That(Enum.GetValues<AccountError>().Select(e => errors.Create(e, "").StatusCode), Is.EqualTo([401, 403, 403, 404, 400, 400, 400, 403, 409, 409, 429]));
     }
 
     [TestCase("")]
@@ -184,7 +183,7 @@ public class LoginSettingsTests
     [TestCase("needs another name", "Admin", " Member")]
     [TestCase("Two roles have the same name", "admin", "Admin")]
     public void Roles_need_names_that_differ(string expected, string administrator, params string[] others) =>
-        Assert.That(() => new AccountRoles(administrator, others), Throws.ArgumentException.With.Message.Contains(expected));
+        Assert.That(() => new ApplicationRoles(administrator, others), Throws.ArgumentException.With.Message.Contains(expected));
 
     private static void add(IServiceCollection services, IConfiguration configuration, string name = AccountsTestApp.Name, Func<AccountError, TestError>? mapError = null) =>
         services.Common().AddAccounts<TestError, AccountsTestDbContext>(configuration, name, mapError ?? AccountsTestApp.MapError, AccountsTestApp.Roles);

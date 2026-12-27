@@ -41,7 +41,7 @@ public class ForwardedRequestsTests
     [Test]
     public async Task The_public_address_from_the_settings_wins()
     {
-        await using var app = await AccountsTestApp.StartAsync(_database, new() { ["PublicUrl"] = "https://App.example.com:443/shop/" });
+        await using var app = await AccountsTestApp.StartAsync(_database, new() { ["HttpSettings:PublicUrl"] = "https://App.example.com:443/shop/" });
         using var client = app.GetTestClient();
         Assert.That(await client.GetStringAsync("seen"), Does.EndWith(" https://app.example.com/shop"));
     }
@@ -62,7 +62,7 @@ public class ForwardedRequestsTests
 
     private async Task<string> seen(string? trusted, string? sender, string forwardedFor)
     {
-        await using var app = await AccountsTestApp.StartAsync(_database, trusted == null ? [] : new() { ["TrustedProxies:0"] = trusted }, sender);
+        await using var app = await AccountsTestApp.StartAsync(_database, trusted == null ? [] : new() { ["HttpSettings:TrustedProxies:0"] = trusted }, sender);
         using var client = app.GetTestClient();
         client.DefaultRequestHeaders.Add("X-Forwarded-For", forwardedFor);
         client.DefaultRequestHeaders.Add("X-Forwarded-Proto", "https");

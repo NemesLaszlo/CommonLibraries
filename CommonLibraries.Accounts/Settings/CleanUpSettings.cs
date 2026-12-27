@@ -6,9 +6,9 @@ namespace CommonLibraries.Accounts.Settings;
 /// The section <c>LoginSettings:CleanUp</c>: when ended sessions, used links and old attempts are deleted. On by default, at the
 /// start and then every hour. Changes take effect while the application runs.
 /// </summary>
-public class CleanUpSettings : HostedJobSettings
+internal class CleanUpSettings : HostedJobSettings
 {
-    internal const string Section = LoginSettings.Section + ":CleanUp";
+    public const string Section = LoginSettings.Section + ":CleanUp";
 
     /// <summary>The defaults.</summary>
     public CleanUpSettings()

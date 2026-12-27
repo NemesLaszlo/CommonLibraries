@@ -10,6 +10,9 @@ public class AccountsBuilder
 
     internal AccountsBuilder(IServiceCollection services) => _services = services;
 
+    /// <summary>The type of the application's own fields.</summary>
+    internal Type FieldsType { get; private set; } = typeof(NoFields);
+
     /// <summary>
     /// Adds the application's own fields to an account, such as a birth date. Without it there are none, and a registration that
     /// sends some is refused.
@@ -20,6 +23,7 @@ public class AccountsBuilder
     {
         _services.AddScoped<IAccountProfile<TFields>, TProfile>();
         _services.AddScoped<IOwnFields, OwnFields<TFields>>();
+        FieldsType = typeof(TFields);
         return this;
     }
 
@@ -34,12 +38,12 @@ public class AccountsBuilder
     }
 
     /// <summary>
-    /// Sends the emails that confirm an address or reset a password. While <see cref="IAccountMail.CanSend"/> is true, the
-    /// setting <c>LoginSettings:PublicUrl</c> is needed, except in Development.
+    /// Sends the emails that confirm an address or reset a password. While <see cref="IAccountMailSender.CanSend"/> is true, the
+    /// setting <c>HttpSettings:PublicUrl</c> is needed, except in Development.
     /// </summary>
-    public AccountsBuilder SendMailWith<TMail>() where TMail : class, IAccountMail
+    public AccountsBuilder SendMailWith<TMail>() where TMail : class, IAccountMailSender
     {
-        _services.AddScoped<IAccountMail, TMail>();
+        _services.AddScoped<IAccountMailSender, TMail>();
         return this;
     }
 }

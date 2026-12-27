@@ -1,24 +1,17 @@
 {
-  // The settings of accounts and login, with their defaults. Copy the section LoginSettings into the appsettings.json of the
-  // application. Leave out what the application does not support.
+  // The settings of accounts and login, with their defaults. Copy both sections into the appsettings.json of the application. When
+  // it has a section HttpSettings already, for example with Urls or Cors, add the two settings there. Leave out what the
+  // application does not support.
   //
   // Environment variables replace values of this file. Two underscores stand between the parts of a name, and the entries of a
   // list are numbered from 0:
   //   LoginSettings__Local__AllowRegistration=false
-  //   LoginSettings__TrustedProxies__0=10.20.30.4
+  //   HttpSettings__TrustedProxies__0=10.20.30.4
   // Times are written as days.hours:minutes:seconds: 60.12:00:00 is 60 days and 12 hours, 00:00:30 is 30 seconds.
-  // Changes need a restart, except those in CleanUp.
+  // Changes need a restart, except those of Local:AllowRegistration and in CleanUp.
 
-  // Who can sign in, and how long they stay signed in
-  "LoginSettings": {
-    // (Optional) How long somebody stays signed in without using the application. Each use starts the time again. Longer than zero.
-    // NOTE: sessions from a provider have OAuthSettings:SessionDuration instead.
-    "SessionDuration": "14.00:00:00",
-
-    // (Optional) How long a server may take to notice that a session was ended on another server. Longer than zero, at most a day.
-    // A shorter time asks the database more often.
-    "SessionCheckInterval": "00:00:30",
-
+  // How requests reach the application
+  "HttpSettings": {
     // (Optional) The address under which browsers reach the application, starting with http:// or https://.
     // Example: https://app.example.com
     // Empty: the address of each request is used.
@@ -30,11 +23,18 @@
     // Example: [ "10.20.30.4", "10.20.40.0/28" ]
     // Empty: these headers are ignored. Behind a proxy, all visitors then count as one address.
     // WARNING: a range may hold proxies only. Every other computer in it could claim any address.
-    "TrustedProxies": [],
+    "TrustedProxies": []
+  },
 
-    // (Optional) The paths of SignalR hubs and event streams, each with a slash at the start. Pages of other sites cannot connect
-    // to anything below them.
-    "HubPaths": [ "/hubs" ],
+  // Who can sign in, and how long they stay signed in
+  "LoginSettings": {
+    // (Optional) How long somebody stays signed in without using the application. Each use starts the time again. Longer than zero.
+    // NOTE: sessions from a provider have OAuthSettings:SessionDuration instead.
+    "SessionDuration": "14.00:00:00",
+
+    // (Optional) How long a server may take to notice that a session was ended on another server. At least a second, at most
+    // a day. A shorter time asks the database more often.
+    "SessionCheckInterval": "00:00:30",
 
     // Accounts of the application itself, with a user name and password
     "Local": {
@@ -58,7 +58,9 @@
     // The login with the Windows account of the computer. The users come from the Active Directory in LoginSettings:Directory
     // NOTE: only for applications that support the logins of a company. In others, the start stops when it is on.
     "Windows": {
-      // (Optional) Whether people can sign in this way. Possible values: true, false (default)
+      // (Optional) Whether people can sign in this way. Possible values:
+      // - true
+      // - false (default)
       "Enabled": false,
 
       // (Required) when Enabled is true: the DNS name of the domain. Users of other domains are refused.
@@ -80,7 +82,9 @@
 
       // Accounts of Microsoft Entra ID
       "Microsoft": {
-        // (Optional) Whether people can sign in this way. Possible values: true, false (default)
+        // (Optional) Whether people can sign in this way. Possible values:
+        // - true
+        // - false (default)
         "Enabled": false,
 
         // (Required) when Enabled is true. In the Microsoft Entra admin center: App registrations, the application, Overview,
@@ -106,7 +110,9 @@
 
       // Accounts of Google
       "Google": {
-        // (Optional) Whether people can sign in this way. Possible values: true, false (default)
+        // (Optional) Whether people can sign in this way. Possible values:
+        // - true
+        // - false (default)
         "Enabled": false,
 
         // (Required) when Enabled is true. In the Google Cloud console: Google Auth Platform, Clients, the client, "Client ID"
@@ -125,7 +131,9 @@
       // Accounts of Okta
       // NOTE: only for applications that support the logins of a company. In others, the start stops when it is on.
       "Okta": {
-        // (Optional) Whether people can sign in this way. Possible values: true, false (default)
+        // (Optional) Whether people can sign in this way. Possible values:
+        // - true
+        // - false (default)
         "Enabled": false,
 
         // (Required) when Enabled is true. In the Okta Admin Console: Applications, the application, General, "Client ID"
@@ -161,11 +169,13 @@
       "LocalMaxFailures": 5,
 
       // (Optional) Wrong passwords for one name of the company directory from one client
+      // NOTE: only for applications that support the logins of a company.
       "DirectoryMaxFailures": 3,
 
       // (Optional) Wrong passwords for one name of the company directory from all clients together
+      // NOTE: only for applications that support the logins of a company.
       // WARNING: keep it below the limit of the directory, which would lock the user everywhere in the company.
-      "DirectoryMaxFailuresPerName": 4,
+      "DirectoryMaxFailuresFromAllClients": 4,
 
       // (Optional) Wrong passwords from one client, for all names together
       "MaxFailuresPerClient": 100,
@@ -178,7 +188,10 @@
     "KeyCertificate": {
       // (Optional) A PKCS #12 file (.pfx) with an RSA certificate and its private key. All servers need the same one.
       // Example: /etc/app/keys.pfx, or C:\\App\\keys.pfx
-      // Empty: the keys are stored as they are.
+      // Empty: the keys are not encrypted. Whoever can read the database or a backup of it can read them.
+      // NOTE: the start stops while a key in the database was encrypted with another certificate. To replace the certificate, delete the
+      // rows of the table AccountProtectionKeys: the application makes a new key, and everybody has to sign in again. Keys from the
+      // time before the first certificate stay as they are.
       "Path": "",
 
       // (Optional) The password of the file

@@ -24,6 +24,9 @@ internal sealed class SessionDTO
 {
     public Guid Id { get; set; }
 
+    /// <summary>The browser and the system, such as "Chrome on Windows"; null when they are not known.</summary>
+    public string? Device { get; set; }
+
     public DateTime Created { get; set; }
 
     /// <summary>To about five minutes.</summary>

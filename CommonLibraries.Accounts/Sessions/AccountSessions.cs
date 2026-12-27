@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CommonLibraries.Accounts.Sessions;
 
 /// <summary>Begins and ends sessions. It uses the context of the request, so it can be part of a transaction.</summary>
-internal sealed class AccountSessions(IAccountsDbContext db, SessionStore store, IAuthenticationSchemeProvider schemes)
+internal sealed class AccountSessions(IAccountsDbContext db, SessionStore store, IAuthenticationSchemeProvider schemes, TimeProvider clock)
 {
     // The database says when a session ends, and use moves that, also use without a response that could renew the cookie, such as a
     // call to a hub. So the cookie lasts as long as browsers keep one.
@@ -37,7 +37,7 @@ internal sealed class AccountSessions(IAccountsDbContext db, SessionStore store,
         {
             IsPersistent = true,
             AllowRefresh = limit == null,
-            ExpiresUtc = DateTimeOffset.UtcNow + (limit ?? cookieDuration)
+            ExpiresUtc = clock.GetUtcNow() + (limit ?? cookieDuration)
         });
     }
 
@@ -51,7 +51,7 @@ internal sealed class AccountSessions(IAccountsDbContext db, SessionStore store,
 
     private async Task<int> endAsync(Expression<Func<AccountSession, bool>> which, Func<SignedInUser, bool> whichHere, CancellationToken cancelToken = default)
     {
-        var now = DateTime.UtcNow;
+        var now = clock.GetUtcNow().UtcDateTime;
         var ended = await db.AccountSessions.Where(which).Where(s => s.Revoked == null && s.Ends > now)
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.Revoked, now), cancelToken);
         store.Forget(whichHere);

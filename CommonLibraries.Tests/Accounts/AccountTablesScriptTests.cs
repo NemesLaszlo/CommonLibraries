@@ -61,6 +61,7 @@ public class AccountTablesScriptTests
             [Id] uniqueidentifier NOT NULL,
             [SecretHash] nvarchar(64) NOT NULL,
             [AccountId] uniqueidentifier NOT NULL,
+            [Device] nvarchar(64) NULL,
             [Created] datetime2 NOT NULL,
             [LastSeen] datetime2 NOT NULL,
             [Ends] datetime2 NOT NULL,

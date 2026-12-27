@@ -2,12 +2,13 @@ namespace CommonLibraries.Accounts.Settings;
 
 /// <summary>
 /// The section <c>LoginSettings</c>. Everything has a default: without the section, users have local accounts. The file
-/// <c>docs/login-settings.jsonc</c> has the section with all defaults, ready to copy. Changes need a restart.
+/// <c>docs/login-settings.jsonc</c> has the section with all defaults, ready to copy. Changes need a restart, except that of
+/// <see cref="LocalLoginSettings.AllowRegistration"/>.
 /// </summary>
-public class LoginSettings
+internal class LoginSettings
 {
     /// <summary>The name of the section.</summary>
-    internal const string Section = "LoginSettings";
+    public const string Section = "LoginSettings";
 
     /// <summary>Accounts of the application itself, with a password.</summary>
     public LocalLoginSettings Local { get; set; } = new();
@@ -29,30 +30,10 @@ public class LoginSettings
     public TimeSpan SessionDuration { get; set; } = TimeSpan.FromDays(14);
 
     /// <summary>
-    /// How long a server may take to notice that a session was ended on another server; 30 seconds by default, longer than zero
-    /// and at most a day. A shorter time asks the database more often.
+    /// How long a server may take to notice that a session was ended on another server; 30 seconds by default, at least a
+    /// second and at most a day. A shorter time asks the database more often.
     /// </summary>
     public TimeSpan SessionCheckInterval { get; set; } = TimeSpan.FromSeconds(30);
-
-    /// <summary>
-    /// The address under which browsers reach the application, with <c>http://</c> or <c>https://</c>, such as
-    /// <c>https://app.example.com</c>. Empty by default: the address of each request is used. Emails need it, because a caller can
-    /// forge the address of a request.
-    /// </summary>
-    public string? PublicUrl { get; set; }
-
-    /// <summary>
-    /// The reverse proxies, as addresses such as <c>10.20.30.4</c> or ranges such as <c>10.20.30.0/28</c>. A range may hold proxies
-    /// only: every other computer in it could claim any address. The headers <c>X-Forwarded-For</c>, <c>X-Forwarded-Proto</c> and
-    /// <c>X-Forwarded-Host</c> count from these only. Empty by default: they count from nobody.
-    /// </summary>
-    public string[]? TrustedProxies { get; set; }
-
-    /// <summary>
-    /// The paths of SignalR hubs and event streams, each with a slash at the start; <c>/hubs</c> by default. Everything below them
-    /// is refused to the pages of other sites.
-    /// </summary>
-    public string[]? HubPaths { get; set; }
 
     /// <summary>How many attempts are accepted.</summary>
     public LimitSettings Limits { get; set; } = new();
@@ -73,12 +54,16 @@ public class LoginSettings
 }
 
 /// <summary>Accounts of the application itself.</summary>
-public class LocalLoginSettings
+internal class LocalLoginSettings
 {
+    /// <summary>The name of the section, which is also bound on its own for what changes while the application runs.</summary>
+    public const string Section = LoginSettings.Section + ":Local";
+
     /// <summary>True (default) to let people sign in with a user name and password of the application.</summary>
     public bool Enabled { get; set; } = true;
 
-    /// <summary>True (default) when visitors can make an account. When false, only administrators make accounts.</summary>
+    /// <summary>True (default) when visitors can make an account. When false, only administrators make accounts. A change takes
+    /// effect while the application runs.</summary>
     public bool AllowRegistration { get; set; } = true;
 
     /// <summary>
@@ -88,7 +73,7 @@ public class LocalLoginSettings
 }
 
 /// <summary>The login with the Windows account of the computer. The users come from the Active Directory in <c>Directory</c>.</summary>
-public class WindowsLoginSettings
+internal class WindowsLoginSettings
 {
     /// <summary>True to accept this login; false by default.</summary>
     public bool Enabled { get; set; }
@@ -107,7 +92,7 @@ public class WindowsLoginSettings
 /// How many attempts are accepted within <see cref="Window"/>. Each number is at least 1. A client is an address, for IPv6 its
 /// /48 network.
 /// </summary>
-public class LimitSettings
+internal class LimitSettings
 {
     /// <summary>The time in which attempts are counted, and so the longest wait; 15 minutes by default, longer than zero.</summary>
     public TimeSpan Window { get; set; } = TimeSpan.FromMinutes(15);
@@ -122,7 +107,7 @@ public class LimitSettings
     /// Wrong passwords for one name of the directory from all clients together; 4. Keep it below the limit of the directory,
     /// which would lock the user everywhere.
     /// </summary>
-    public int DirectoryMaxFailuresPerName { get; set; } = 4;
+    public int DirectoryMaxFailuresFromAllClients { get; set; } = 4;
 
     /// <summary>Wrong passwords from one client for all names together; 100.</summary>
     public int MaxFailuresPerClient { get; set; } = 100;
@@ -132,7 +117,7 @@ public class LimitSettings
 }
 
 /// <summary>The certificate that encrypts the keys in the database.</summary>
-public class KeyCertificateSettings
+internal class KeyCertificateSettings
 {
     /// <summary>
     /// The file, in the format PKCS #12 (<c>.pfx</c>). It needs an RSA key.

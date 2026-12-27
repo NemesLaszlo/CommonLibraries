@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net;
 using CommonLibraries.Accounts.Settings;
 using Microsoft.AspNetCore.Builder;
@@ -10,13 +9,10 @@ using Microsoft.Extensions.Options;
 namespace CommonLibraries.Accounts.Requests;
 
 /// <summary>Believes the forwarded headers of trusted proxies, and tells when somebody else sends them.</summary>
-internal sealed class ForwardedRequests(IOptions<LoginSettings> settings, ILogger<ForwardedRequests> log)
+internal sealed class ForwardedRequests(IOptions<HttpSettings> settings, ILogger<ForwardedRequests> log)
 {
-    // Anybody can send the headers, so what is remembered needs an end.
-    private const int MostWarnings = 100;
-
     private readonly TrustedProxies _proxies = new(settings.Value.TrustedProxies ?? []);
-    private readonly ConcurrentDictionary<string, bool> _warned = new();
+    private readonly FirstTimes _warned = new();
 
     public void Use(IApplicationBuilder app) =>
         // ASP.NET Core believes everybody when its lists are empty, and connections without an address always. So it sees only
@@ -36,10 +32,10 @@ internal sealed class ForwardedRequests(IOptions<LoginSettings> settings, ILogge
     private void warn(IPAddress? sender)
     {
         var name = sender?.ToString() ?? "a connection without an address";
-        if (_warned.Count < MostWarnings && _warned.TryAdd(name, true))
+        if (_warned.IsFirst(name))
             log.LogWarning("Forwarded headers from {Sender} are ignored, because it is not a known proxy. All its visitors count as one " +
                 "address, so wrong passwords of one can make the others wait. If it is a proxy of this application, add it to " +
-                "LoginSettings:TrustedProxies; if not, somebody tried to hide their address, and nothing has to be done", name);
+                "HttpSettings:TrustedProxies; if not, somebody tried to hide their address, and nothing has to be done", name);
     }
 
     private static bool isForwarding(string header) => header.Equals("Forwarded", StringComparison.OrdinalIgnoreCase)

@@ -43,24 +43,29 @@ public class HubSessionTests(HttpTransportType transport)
     }
 
     [Test]
-    public async Task A_call_after_the_end_is_refused_at_once()
+    public async Task After_the_end_the_filter_refuses_calls_over_a_WebSocket_and_the_login_those_that_are_requests()
     {
+        using var log = new TestLog();
         // The timer would come in an hour.
-        await using var app = await start("01:00:00");
+        await using var app = await start("01:00:00", log);
         var cookie = await app.SignInAsync((await _database.AddAccountAsync()).Id);
         await using var connection = connect(app, cookie);
         var closed = closeOf(connection);
         await connection.StartAsync();
         Assert.That(await connection.InvokeAsync<string>("Echo", "in"), Is.EqualTo("in"));
         (await app.SendAsync(HttpMethod.Delete, "api/account/sessions", cookie)).Dispose();
-        Assert.That(() => connection.InvokeAsync<string>("Echo", "out"), Throws.Exception);
+        var refused = await Assert.CatchAsync(() => connection.InvokeAsync<string>("Echo", "out"));
+        if (transport != HttpTransportType.WebSockets)
+            Assert.That(refused!.Message, Does.Contain("401"));
         await closed.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.That(log.Text.Contains("is closed, because the session has ended"), Is.EqualTo(transport == HttpTransportType.WebSockets));
     }
 
     [Test]
     public async Task A_connection_ends_when_the_user_loses_a_role()
     {
-        await using var app = await start("00:00:00.2");
+        using var log = new TestLog();
+        await using var app = await start("00:00:01", log);
         var cookie = await app.SignInAsync((await _database.AddAccountAsync("ada", "Admin", "Member")).Id);
         await using var connection = connect(app, cookie);
         var closed = closeOf(connection);
@@ -68,19 +73,20 @@ public class HubSessionTests(HttpTransportType transport)
         await using var db = _database.Open();
         await db.AccountRoles.Where(r => r.Role == "Admin").ExecuteDeleteAsync();
         await closed.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.That(log.Text, Does.Contain("is closed, because the user has lost a role").And.Not.Contain("the session has ended"));
     }
 
     [Test]
     public async Task A_call_counts_as_use_and_an_open_connection_does_not()
     {
-        await using var app = await start("00:00:00.2");
+        await using var app = await start("00:00:01");
         var cookie = await app.SignInAsync((await _database.AddAccountAsync()).Id);
         await using var db = _database.Open();
         var longAgo = DateTime.UtcNow.AddMinutes(-6);
         await db.AccountSessions.ExecuteUpdateAsync(set => set.SetProperty(s => s.LastSeen, longAgo));
         await using var connection = connect(app, cookie);
         await connection.StartAsync();
-        await Task.Delay(1000);
+        await Task.Delay(2500);
         Assert.That(await db.AccountSessions.Select(s => s.LastSeen).SingleAsync(), Is.EqualTo(longAgo), "after several checks");
         Assert.That(await connection.InvokeAsync<string>("Echo", "still here"), Is.EqualTo("still here"));
         Assert.That(await db.AccountSessions.Select(s => s.LastSeen).SingleAsync(), Is.GreaterThan(longAgo));
@@ -98,8 +104,46 @@ public class HubSessionTests(HttpTransportType transport)
         Assert.That(refused!.ToString(), Does.Contain("403"));
     }
 
-    private Task<WebApplication> start(string checkInterval) =>
-        AccountsTestApp.StartAsync(_database, new() { ["SessionCheckInterval"] = checkInterval });
+    [Test]
+    public async Task Who_connects_again_after_losing_a_role_is_without_it()
+    {
+        await using var app = await start("00:00:03");
+        var cookie = await app.SignInAsync((await _database.AddAccountAsync("ada", "Admin")).Id);
+        await using var connection = connect(app, cookie);
+        var closed = closeOf(connection);
+        await connection.StartAsync();
+        Assert.That(await connection.InvokeAsync<string>("ForAdministrators"), Is.EqualTo("in"));
+        await using var db = _database.Open();
+        await db.AccountRoles.ExecuteDeleteAsync();
+        await closed.WaitAsync(TimeSpan.FromSeconds(10));
+        // At once, when the server could still remember the role.
+        await using var again = connect(app, cookie);
+        await again.StartAsync();
+        Assert.That(await again.InvokeAsync<string>("Echo", "in"), Is.EqualTo("in"));
+        Assert.That(() => again.InvokeAsync<string>("ForAdministrators"), Throws.Exception);
+    }
+
+    [Test]
+    public async Task An_incomplete_profile_is_refused_by_hubs_and_their_methods()
+    {
+        await using var app = await AccountsTestApp.StartAsync(_database, accounts: a => a.UseProfile<NewMember, MemberProfile>());
+        var ada = await _database.AddAccountAsync();
+        var cookie = await app.SignInAsync(ada.Id);
+        await using var closedHub = connect(app, cookie);
+        Assert.That((await Assert.CatchAsync(() => closedHub.StartAsync()))!.Message, Does.Contain("403"));
+        await using var open = connect(app, cookie, path: "open");
+        await open.StartAsync();
+        Assert.That(() => open.InvokeAsync<string>("ForMembers"), Throws.InstanceOf<HubException>().With.Message.Contains("unauthorized"));
+        Assert.That(await open.InvokeAsync<string>("ForNewMembers"), Is.EqualTo("in"));
+        await using var welcome = connect(app, cookie, path: "welcome");
+        await welcome.StartAsync();
+        Assert.That(await welcome.InvokeAsync<string>("ForMembers"), Is.EqualTo("in"), "the whole hub allows it");
+        await _database.AddAsync(new Member { AccountId = ada.Id });
+        Assert.That(await open.InvokeAsync<string>("ForMembers"), Is.EqualTo("in"));
+    }
+
+    private Task<WebApplication> start(string checkInterval, TestLog? log = null) =>
+        AccountsTestApp.StartAsync(_database, new() { ["SessionCheckInterval"] = checkInterval }, log: log);
 
     private static Task closeOf(HubConnection connection)
     {
@@ -112,8 +156,9 @@ public class HubSessionTests(HttpTransportType transport)
         return closed.Task;
     }
 
-    private HubConnection connect(WebApplication app, string cookie, string origin = "http://localhost", bool skipNegotiation = false) =>
-        new HubConnectionBuilder().WithUrl("http://localhost/hubs/test", transport, options =>
+    private HubConnection connect(WebApplication app, string cookie, string origin = "http://localhost", bool skipNegotiation = false,
+        string path = "hubs/test") =>
+        new HubConnectionBuilder().WithUrl($"http://localhost/{path}", transport, options =>
         {
             var server = app.GetTestServer();
             options.SkipNegotiation = skipNegotiation;

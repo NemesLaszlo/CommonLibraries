@@ -1,18 +1,18 @@
 using CommonLibraries.Accounts.Database;
 
-namespace CommonLibraries;
+namespace CommonLibraries.Accounts;
 
 /// <summary>
 /// The roles of the application. A new account has none of them, until an administrator, the settings or the directory gives it
 /// one; the first administrator gets the role of the administrators.
 /// </summary>
-public sealed class AccountRoles
+public sealed class ApplicationRoles
 {
     /// <summary>Names the roles.</summary>
     /// <param name="administrator">The role of those who manage the accounts.</param>
     /// <param name="others">All other roles.</param>
     /// <exception cref="ArgumentException">A name cannot be used, or two are the same.</exception>
-    public AccountRoles(string administrator, params string[] others)
+    public ApplicationRoles(string administrator, params string[] others)
     {
         Administrator = administrator;
         All = [administrator, .. others];

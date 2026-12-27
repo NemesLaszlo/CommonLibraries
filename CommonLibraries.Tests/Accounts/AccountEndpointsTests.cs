@@ -1,6 +1,7 @@
 using System.Net;
 using CommonLibraries.Accounts;
 using CommonLibraries.Accounts.Database;
+using CommonLibraries.AspNetCore.Settings;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc;
@@ -65,7 +66,7 @@ public class AccountEndpointsTests
             ["OAuthSettings:Google:Enabled"] = "true",
             ["OAuthSettings:Google:AppId"] = "id",
             ["OAuthSettings:Google:AppSecret"] = "hidden",
-            ["PublicUrl"] = "https://app.example.com"
+            ["HttpSettings:PublicUrl"] = "https://app.example.com"
         }, mail: new TestMailServer { IsSet = true });
         Assert.That(await methodsOf(app), Is.EqualTo(
             """{"local":false,"directory":false,"windows":false,"providers":["google"],"registrationOpen":false,"passwordResetByMail":false,"setupOpen":false}"""));
@@ -76,7 +77,7 @@ public class AccountEndpointsTests
     {
         var mail = new TestMailServer { IsSet = true };
         await using var app = await AccountsTestApp.StartAsync(_database,
-            new() { ["PublicUrl"] = "https://app.example.com" }, mail: mail);
+            new() { ["HttpSettings:PublicUrl"] = "https://app.example.com" }, mail: mail);
         Assert.That(await methodsOf(app), Does.Contain("\"passwordResetByMail\":true"));
         mail.IsSet = false;
         Assert.That(await methodsOf(app), Does.Contain("\"passwordResetByMail\":false"));
@@ -121,6 +122,25 @@ public class AccountEndpointsTests
         var (library, application) = (await client.GetAsync("api/account/methods"), await client.GetAsync("filters/broken"));
         Assert.That(library.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError));
         Assert.That(await AccountsTestApp.ErrorOfAsync(library), Is.EqualTo(await AccountsTestApp.ErrorOfAsync(application)).And.Contain("Something went wrong"));
+    }
+
+    [TestCase("""{"userName":"ad","password":"correct horse","email":"a@example.com"}""")]
+    [TestCase("""{"userName":"ada lovelace","password":"correct horse","email":"a@example.com"}""")]
+    [TestCase("""{"userName":"ada@example.com","password":"correct horse","email":"a@example.com"}""")]
+    [TestCase("""{"userName":"ada","password":"too short","email":"a@example.com"}""")]
+    [TestCase("""{"userName":"ada","password":"correct horse","email":"Eve <a@example.com>"}""")]
+    [TestCase("""{"userName":"ada","password":"correct horse","email":"a@example.com,b@example.com"}""")]
+    [TestCase("""{"userName":"ada","password":"correct horse"}""")]
+    [TestCase("""{"userName":"ada\ud800","password":"correct horse","email":"a@example.com"}""")]
+    [TestCase("{")]
+    [TestCase("")]
+    public async Task Input_that_does_not_fit_is_refused_also_when_the_application_does_not_check_it(string body)
+    {
+        await using var app = await AccountsTestApp.StartAsync(_database);
+        app.Services.GetRequiredService<RequestFilterSettings>().HandleInvalidInput = null;
+        using var refused = await app.PostAsync("api/account/register", body);
+        Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(await AccountsTestApp.ErrorOfAsync(refused), Does.Contain("The input is not valid"));
     }
 
     [Test]

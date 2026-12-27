@@ -8,6 +8,8 @@ using CommonLibraries.Accounts;
 using CommonLibraries.Accounts.Database;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +27,8 @@ public class MemberProfile(AccountsTestDbContext db) : IAccountProfile<NewMember
     public async Task SaveAsync(Guid accountId, NewMember fields, CancellationToken cancelToken)
     {
         db.Members.Add(new Member { AccountId = accountId, City = fields.City });
+        if (fields.City == "Atlantis")
+            throw new AppException<TestError>(TestError.InvalidInput, "There is no such city", 400);
         await db.SaveChangesAsync(cancelToken);
     }
 
@@ -34,7 +38,7 @@ public class MemberProfile(AccountsTestDbContext db) : IAccountProfile<NewMember
 public class SessionTests
 {
     // Short, so another server notices soon; long, so a server that remembers a session is noticed too.
-    private static readonly Dictionary<string, string?> quick = new() { ["SessionCheckInterval"] = "00:00:00.2" };
+    private static readonly Dictionary<string, string?> quick = new() { ["SessionCheckInterval"] = "00:00:01" };
     private static readonly Dictionary<string, string?> slow = new() { ["SessionCheckInterval"] = "01:00:00" };
 
     private AccountsDatabase _database = null!;
@@ -70,10 +74,11 @@ public class SessionTests
 
     [TestCase("http://localhost", null, AccountsTestApp.Cookie, false)]
     [TestCase("https://localhost", null, "__Host-" + AccountsTestApp.Cookie, true)]
+    [TestCase("https://localhost/base", null, "__Host-" + AccountsTestApp.Cookie, true, Description = "browsers refuse this name with another path")]
     [TestCase("http://localhost", "https://shop.example.com", "__Host-" + AccountsTestApp.Cookie, true)]
     public async Task The_cookie_is_as_safe_as_the_address_allows(string address, string? publicUrl, string name, bool secure)
     {
-        await using var app = await AccountsTestApp.StartAsync(_database, new() { ["PublicUrl"] = publicUrl });
+        await using var app = await AccountsTestApp.StartAsync(_database, new() { ["HttpSettings:PublicUrl"] = publicUrl });
         using var client = app.GetTestClient();
         var response = await client.PostAsync($"{address}/test/sign-in/{(await _database.AddAccountAsync()).Id}", null);
         var cookie = response.Headers.GetValues("Set-Cookie").Single();
@@ -142,18 +147,21 @@ public class SessionTests
     public async Task A_session_in_use_does_not_end()
     {
         // The check is remembered for longer than a session lasts without use.
-        await using var app = await AccountsTestApp.StartAsync(_database, new() { ["SessionCheckInterval"] = "01:00:00", ["SessionDuration"] = "00:00:04" });
+        var clock = new TestClock();
+        await using var app = await AccountsTestApp.StartAsync(_database, new() { ["SessionCheckInterval"] = "01:00:00", ["SessionDuration"] = "00:40:00" },
+            builder: b => b.Services.AddSingleton<TimeProvider>(clock));
         var cookie = await app.SignInAsync((await _database.AddAccountAsync()).Id);
-        for (var started = DateTime.UtcNow; DateTime.UtcNow < started.AddSeconds(6); await Task.Delay(200))
+        for (; clock.Ahead < TimeSpan.FromMinutes(90); clock.Ahead += TimeSpan.FromMinutes(15))
             Assert.That(await app.StatusOfAsync("test/member", cookie), Is.EqualTo(HttpStatusCode.OK));
-        await Task.Delay(4500);
+        clock.Ahead += TimeSpan.FromMinutes(41);
         Assert.That(await app.StatusOfAsync("test/member", cookie), Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 
     [Test]
     public async Task A_session_with_a_limit_ends_also_in_use()
     {
-        await using var app = await AccountsTestApp.StartAsync(_database, quick);
+        var clock = new TestClock();
+        await using var app = await AccountsTestApp.StartAsync(_database, quick, builder: b => b.Services.AddSingleton<TimeProvider>(clock));
         using var signIn = await app.SendAsync(HttpMethod.Post, $"test/sign-in/{(await _database.AddAccountAsync()).Id}?limit=12:00:00");
         var cookie = signIn.Headers.GetValues("Set-Cookie").Single();
         await using var db = _database.Open();
@@ -166,6 +174,8 @@ public class SessionTests
         var after = await db.AccountSessions.AsNoTracking().SingleAsync();
         Assert.That(after.LastSeen, Is.GreaterThanOrEqualTo(before.LastSeen));
         Assert.That(after.Ends, Is.EqualTo(before.Ends));
+        clock.Ahead = TimeSpan.FromHours(12);
+        Assert.That(await app.StatusOfAsync("test/member", cookie.Split(';')[0]), Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 
     [Test]
@@ -189,6 +199,19 @@ public class SessionTests
     }
 
     [Test]
+    public async Task The_list_names_the_device_and_the_database_has_nothing_else_of_the_header()
+    {
+        await using var app = await AccountsTestApp.StartAsync(_database);
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1");
+        using var signIn = await client.PostAsync($"test/sign-in/{(await _database.AddAccountAsync()).Id}", null);
+        var sessions = await sessionsOf(app, signIn.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
+        Assert.That((string?)sessions.Single()!["device"], Is.EqualTo("Safari on iPhone"));
+        await using var db = _database.Open();
+        Assert.That((await db.AccountSessions.SingleAsync()).Device, Is.EqualTo("Safari on iPhone"));
+    }
+
+    [Test]
     public async Task All_sessions_can_end_at_once([Values] bool fromCode)
     {
         await using var app = await AccountsTestApp.StartAsync(_database, slow);
@@ -200,7 +223,7 @@ public class SessionTests
         if (fromCode)
         {
             await using var scope = app.Services.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<IAccountService>().EndSessionsAsync(ada.Id);
+            await scope.ServiceProvider.GetRequiredService<IAccountService>().EndAllSessionsAsync(ada.Id);
         }
         else
             (await app.SendAsync(HttpMethod.Delete, "api/account/sessions", cookies[0])).Dispose();
@@ -239,8 +262,26 @@ public class SessionTests
         using var me = await app.SendAsync(HttpMethod.Get, "api/account/me", cookie);
         Assert.That(await me.Content.ReadAsStringAsync(), Does.Contain("\"profileComplete\":false"));
 
+        Assert.That(await ownCheckOf(app, cookie), Is.EqualTo("false"), "when the application asks itself");
+
         await _database.AddAsync(new Member { AccountId = ada.Id, City = "Pécs" });
+        Assert.That(await ownCheckOf(app, cookie), Is.EqualTo("true"));
         Assert.That(await app.StatusOfAsync("test/member", cookie), Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task A_filter_for_all_controllers_refuses_incomplete_profiles_too()
+    {
+        await using var app = await AccountsTestApp.StartAsync(_database, accounts: a => a.UseProfile<NewMember, MemberProfile>(),
+            builder: b => b.Services.Configure<MvcOptions>(mvc => mvc.Filters.Add(new AuthorizeFilter())));
+        var ada = await _database.AddAccountAsync();
+        var cookie = await app.SignInAsync(ada.Id);
+        using var refused = await app.SendAsync(HttpMethod.Get, "guest-basket", cookie);
+        Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(await AccountsTestApp.ErrorOfAsync(refused), Does.Contain("The profile is not complete"));
+        Assert.That(await app.StatusOfAsync("api/account/me", cookie), Is.EqualTo(HttpStatusCode.OK), "allows it");
+        await _database.AddAsync(new Member { AccountId = ada.Id });
+        Assert.That(await app.StatusOfAsync("guest-basket", cookie), Is.EqualTo(HttpStatusCode.OK));
     }
 
     [Test]
@@ -248,10 +289,7 @@ public class SessionTests
     {
         var folder = Directory.CreateTempSubdirectory();
         var file = Path.Combine(folder.FullName, "keys.pfx");
-        using (var rsa = RSA.Create(2048))
-        using (var certificate = new CertificateRequest("CN=keys", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
-            .CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1)))
-            await File.WriteAllBytesAsync(file, certificate.Export(X509ContentType.Pkcs12, "test"));
+        await File.WriteAllBytesAsync(file, NewCertificate());
         var settings = new Dictionary<string, string?> { ["KeyCertificate:Path"] = file, ["KeyCertificate:Password"] = "test" };
         await using var first = await AccountsTestApp.StartAsync(_database, settings);
         await using var second = await AccountsTestApp.StartAsync(_database, settings);
@@ -264,6 +302,61 @@ public class SessionTests
         var problem = await Assert.CatchAsync<InvalidOperationException>(() => AccountsTestApp.StartAsync(_database, settings));
         Assert.That(problem!.Message, Does.Contain("LoginSettings:KeyCertificate").And.Not.Contain("hidden"));
         folder.Delete(true);
+    }
+
+    [Test]
+    public async Task A_certificate_that_does_not_fit_the_keys_stops_the_start([Values] bool another)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        await (await AccountsTestApp.StartAsync(_database, withCertificate("first"))).DisposeAsync();
+        var settings = another ? withCertificate("second") : [];
+        var problem = await Assert.CatchAsync<InvalidOperationException>(() => AccountsTestApp.StartAsync(_database, settings));
+        Assert.That(problem!.Message, Does.Contain("LoginSettings:KeyCertificate").And.Contain("AccountProtectionKeys"));
+        // A key that has expired protects nothing any more.
+        await using (var later = await AccountsTestApp.StartAsync(_database, settings,
+            builder: b => b.Services.AddSingleton<TimeProvider>(new TestClock { Ahead = TimeSpan.FromDays(91) })))
+            Assert.That(await later.StatusOfAsync("test/public"), Is.EqualTo(HttpStatusCode.OK));
+        // What the message advises.
+        await using (var db = _database.Open())
+            await db.AccountProtectionKeys.ExecuteDeleteAsync();
+        await using var app = await AccountsTestApp.StartAsync(_database, settings);
+        Assert.That(await app.StatusOfAsync("test/member", await app.SignInAsync((await _database.AddAccountAsync()).Id)), Is.EqualTo(HttpStatusCode.OK));
+        folder.Delete(true);
+
+        Dictionary<string, string?> withCertificate(string name)
+        {
+            var file = Path.Combine(folder.FullName, name + ".pfx");
+            File.WriteAllBytes(file, NewCertificate());
+            return new() { ["KeyCertificate:Path"] = file, ["KeyCertificate:Password"] = "test" };
+        }
+    }
+
+    [Test]
+    public async Task What_was_remembered_counts_no_more_once_the_session_was_missing()
+    {
+        var clock = new TestClock();
+        await using var app = await AccountsTestApp.StartAsync(_database, slow, builder: b => b.Services.AddSingleton<TimeProvider>(clock));
+        var cookie = await app.SignInAsync((await _database.AddAccountAsync()).Id);
+        Assert.That(await app.StatusOfAsync("test/member", cookie), Is.EqualTo(HttpStatusCode.OK));
+        await using var db = _database.Open();
+        await db.AccountSessions.ExecuteDeleteAsync();
+        // Late enough to write the use into the database, which finds that there is no session.
+        clock.Ahead = TimeSpan.FromMinutes(6);
+        Assert.That(await app.StatusOfAsync("test/member", cookie), Is.EqualTo(HttpStatusCode.Unauthorized));
+        // No use of the session, so the server would not ask the database.
+        using var hub = await app.SendAsync(HttpMethod.Post, "hubs/test/negotiate", cookie);
+        Assert.That(hub.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task An_account_that_was_deleted_elsewhere_is_not_signed_in()
+    {
+        await using var app = await AccountsTestApp.StartAsync(_database, slow);
+        var cookie = await app.SignInAsync((await _database.AddAccountAsync()).Id);
+        Assert.That(await app.StatusOfAsync("api/account/me", cookie), Is.EqualTo(HttpStatusCode.OK));
+        await using var db = _database.Open();
+        await db.Accounts.ExecuteDeleteAsync();
+        Assert.That(await app.StatusOfAsync("api/account/me", cookie), Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 
     [Test]
@@ -289,6 +382,15 @@ public class SessionTests
         Assert.That(await RowsLeftAsync(_database), Is.EqualTo(before));
     }
 
+    /// <summary>A PKCS #12 file with the password "test".</summary>
+    internal static byte[] NewCertificate()
+    {
+        using var rsa = RSA.Create(2048);
+        using var certificate = new CertificateRequest("CN=keys", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
+            .CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        return certificate.Export(X509ContentType.Pkcs12, "test");
+    }
+
     internal static object[] RowsToCleanUp(Guid accountId)
     {
         var (now, past, future) = (DateTime.UtcNow, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddDays(1));
@@ -310,6 +412,9 @@ public class SessionTests
         return string.Join(' ', [.. await db.AccountSessions.Select(s => s.SecretHash).ToArrayAsync(), .. await db.AccountTokens.Select(t => t.Hash).ToArrayAsync(),
             .. await db.AccountAttempts.Select(a => a.ClientHash!).ToArrayAsync()]);
     }
+
+    private static async Task<string> ownCheckOf(WebApplication app, string cookie) =>
+        await (await app.SendAsync(HttpMethod.Get, "test/own-check", cookie)).Content.ReadAsStringAsync();
 
     private static async Task<string> nameOf(WebApplication app, string cookie)
     {

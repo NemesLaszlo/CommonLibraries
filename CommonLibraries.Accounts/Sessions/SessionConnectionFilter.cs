@@ -44,10 +44,10 @@ internal sealed class SessionConnectionFilter(SessionStore store, IOptions<Login
     {
         var caller = invocationContext.Context;
         if (_connections.TryGetValue(caller.ConnectionId, out var connection)
-            && !connection.IsAllowedFor(await store.FindAsync(connection.Session, isUse: true, caller.ConnectionAborted)))
+            && connection.ReasonToClose(await store.FindAsync(connection.Session, isUse: true, caller.ConnectionAborted)) is { } reason)
         {
-            close(connection);
-            throw new HubException("The session has ended.");
+            close([(connection, reason)]);
+            throw new HubException($"The connection is closed, because {reason}.");
         }
         return await next(invocationContext);
     }
@@ -59,7 +59,7 @@ internal sealed class SessionConnectionFilter(SessionStore store, IOptions<Login
         while (await timer.WaitForNextTickAsync(stoppingToken))
             try
             {
-                await checkAsync(stoppingToken);
+                await CheckAsync(stoppingToken);
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
@@ -68,27 +68,40 @@ internal sealed class SessionConnectionFilter(SessionStore store, IOptions<Login
             }
     }
 
-    private async Task checkAsync(CancellationToken cancelToken)
+    /// <summary>Closes connections that may not stay open.</summary>
+    internal async Task CheckAsync(CancellationToken cancelToken)
     {
+        // SignalR does not always report the end of a connection, for example when it breaks while it starts.
+        foreach (var (id, _) in _connections.Where(c => c.Value.Caller.ConnectionAborted.IsCancellationRequested))
+            _connections.TryRemove(id, out _);
         Connection[] connections = [.. _connections.Values];
         if (connections.Length == 0)
             return;
         var users = (await store.ReadAsync(connections.Select(c => c.Session), cancelToken)).ToDictionary(u => u.SessionId);
-        foreach (var connection in connections.Where(c => !c.IsAllowedFor(users.GetValueOrDefault(c.Session))))
-            close(connection);
+        var ended = new List<(Connection, string)>();
+        foreach (var connection in connections)
+            if (connection.ReasonToClose(users.GetValueOrDefault(connection.Session)) is { } reason)
+                ended.Add((connection, reason));
+        if (ended.Count > 0)
+            close(ended);
     }
 
-    private void close(Connection connection)
+    private void close(List<(Connection Connection, string Reason)> ended)
     {
-        log.LogInformation("Connection {Connection} is closed, because its session has ended or its user has lost a role",
-            connection.Caller.ConnectionId);
-        // Clients connect again at once, and this server may still remember the session as it was.
-        store.Forget(user => user.SessionId == connection.Session);
-        connection.Caller.Abort();
+        // Clients connect again at once, and this server may still remember the sessions as they were.
+        var sessions = ended.Select(e => e.Connection.Session).ToHashSet();
+        store.Forget(user => sessions.Contains(user.SessionId));
+        foreach (var (connection, reason) in ended)
+        {
+            log.LogInformation("Connection {Connection} is closed, because {Reason}", connection.Caller.ConnectionId, reason);
+            connection.Caller.Abort();
+        }
     }
 
     private sealed record Connection(HubCallerContext Caller, Guid Session, string[] Roles)
     {
-        public bool IsAllowedFor(SignedInUser? user) => user != null && Roles.All(user.Roles.Contains);
+        /// <summary>Null while the connection may stay open.</summary>
+        public string? ReasonToClose(SignedInUser? user) =>
+            user == null ? "the session has ended" : Roles.All(user.Roles.Contains) ? null : "the user has lost a role";
     }
 }
