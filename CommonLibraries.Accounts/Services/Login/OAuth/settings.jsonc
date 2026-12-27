@@ -1,0 +1,132 @@
+{
+  "LoginSettings": {
+    // The logins with Microsoft, Google and Okta. For each one, the application has to be registered at the provider first. The
+    // steps are above each part; "https://app.example.com" in them stands for the address of your application, HttpSettings:PublicUrl
+    // NOTE: the address to come back to has to be the same at the provider, letter for letter. When people see an error of the provider
+    // about a "redirect URI", compare the two
+    // NOTE: http:// works for "http://localhost" only, so that a developer can try it. Everybody else needs https://
+    // NOTE: changes need a restart
+    "OAuthSettings": {
+      // (Optional) How long somebody stays signed in, also when they use the application all the time. Longer than zero. A provider does
+      // not tell when a user is gone, so they have to sign in there again. Default: 12:00:00, which is 12 hours
+      "SessionDuration": "12:00:00",
+
+      // Accounts of Microsoft Entra ID. In the Microsoft Entra admin center, https://entra.microsoft.com, with at least the role
+      // "Application Developer":
+      // 1. Open Entra ID, App registrations, and select "New registration". People see the name when they sign in
+      // 2. "Supported account types" has to fit to TenantId below:
+      //    - "Single tenant only": TenantId is the id of the tenant
+      //    - "Multiple Entra ID tenants": TenantId is organizations
+      //    - "Any Entra ID Tenant + Personal Microsoft accounts": TenantId is common
+      // 3. Select "Register". The page "Overview" shows the two ids for AppId and TenantId
+      // 4. Open Authentication, "Add Redirect URI", take the tile "Web" (not "Single-page application"), and enter
+      //    https://app.example.com/api/account/callback/microsoft
+      //    Leave the boxes for the implicit flow empty
+      // 5. Open Certificates & secrets, Client secrets, "New client secret". Copy the "Value" now: it is never shown again
+      // WARNING: the secret expires, after 24 months at the latest. From then on nobody can sign in here. Write the date into a calendar,
+      // make a new secret before it, set AppSecret and restart. Both secrets work until the old one expires
+      "Microsoft": {
+        // (Optional) Whether people can sign in this way. Possible values:
+        // - true
+        // - false (default): Microsoft is never asked anything
+        "Enabled": false,
+
+        // (Required) when Enabled is true. On the page Overview: "Application (client) ID"
+        "AppId": "",
+
+        // (Required) when Enabled is true. The "Value" of step 5, not the "Secret ID"
+        // WARNING: a secret. Better set it with the environment variable LoginSettings__OAuthSettings__Microsoft__AppSecret
+        "AppSecret": "",
+
+        // (Required) when Enabled is true: whose users may sign in. Possible values:
+        // - the id of a tenant (recommended): only the users and guests of this tenant. On the page Overview: "Directory (tenant) ID"
+        // - organizations: the users of all tenants, so of every company that uses Microsoft Entra ID
+        // - common: the users of all tenants, and private accounts
+        // NOTE: somebody who is a guest in another tenant is another person there
+        "TenantId": "",
+
+        // (Optional) Who gets an account. Possible values:
+        // - false (default): nobody. People sign in with accounts to which they have linked this login
+        // - true: everybody whom Microsoft lets in. With organizations and common, that is nearly everybody
+        // NOTE: the email address from Microsoft never counts as confirmed, because the administrator of any tenant can write any
+        // address there
+        "AllowNewUsers": false
+      },
+
+      // Accounts of Google. In the Google Cloud console, https://console.cloud.google.com:
+      // 1. Choose a project at the top, or create one
+      // 2. Open Google Auth Platform. The first time, it asks for the name that people see, and for an email address. "Audience" is
+      //    "Internal" for the people of your Google Workspace only, or "External" for everybody with an account of Google
+      // 3. With "External": open Audience and select "Publish app", or it stays in the state "Testing"
+      // 4. Open Clients, "Create client", and take "Web application". Under "Authorized redirect URIs" (not "JavaScript origins"), enter
+      //    https://app.example.com/api/account/callback/google
+      // 5. Select "Create". Copy the client ID and the client secret now: the secret is never shown again
+      // NOTE: it can take from five minutes to a few hours until Google knows a changed address
+      // NOTE: the secret does not expire. But Google deletes a client that nobody used for six months, and sends an email 30 days before
+      "Google": {
+        // (Optional) Whether people can sign in this way. Possible values:
+        // - true
+        // - false (default): Google is never asked anything
+        "Enabled": false,
+
+        // (Required) when Enabled is true. The "Client ID" of step 5, which ends with ".apps.googleusercontent.com"
+        "AppId": "",
+
+        // (Required) when Enabled is true. The "Client secret" of step 5
+        // WARNING: a secret. Better set it with the environment variable LoginSettings__OAuthSettings__Google__AppSecret
+        "AppSecret": "",
+
+        // (Optional) Who gets an account. Possible values:
+        // - false (default): nobody. People sign in with accounts to which they have linked this login
+        // - true: everybody with an account of Google, or with "Internal" everybody in your Google Workspace
+        // NOTE: the email address counts as confirmed when Google itself runs it: @gmail.com, and the addresses of a Google Workspace.
+        // Others belonged to the person when the account was made, and can belong to somebody else by now
+        "AllowNewUsers": false
+      },
+
+      // Accounts of Okta. In the Okta Admin Console, which is behind "Admin" at the top of your Okta page:
+      // 1. Open Applications, Applications, "Create App Integration"
+      // 2. "Sign-in method" is "OIDC - OpenID Connect", "Application type" is "Web Application"
+      // 3. Under "Sign-in redirect URIs", enter
+      //    https://app.example.com/api/account/callback/okta
+      //    "Sign-out redirect URIs" can be empty. As the grant type, "Authorization Code" is enough
+      // 4. Under "Controlled access", choose who may sign in: everybody in your organization, or groups. Others get an error
+      // 5. Select "Save". The tab "General" shows the client ID and the client secret, also later
+      // NOTE: only for applications that support the logins of a company. In others, the start stops when it is on
+      // NOTE: the secret does not expire. When somebody makes a new one, set AppSecret before the old one is deactivated
+      "Okta": {
+        // (Optional) Whether people can sign in this way. Possible values:
+        // - true
+        // - false (default): Okta is never asked anything
+        "Enabled": false,
+
+        // (Required) when Enabled is true. On the tab General: "Client ID"
+        "AppId": "",
+
+        // (Required) when Enabled is true. On the tab General, under "Client secrets"
+        // WARNING: a secret. Better set it with the environment variable LoginSettings__OAuthSettings__Okta__AppSecret
+        "AppSecret": "",
+
+        // (Required) when Enabled is true: the address of the organization at Okta, starting with https://. The menu under your name at the
+        // top right shows it. It is the one without "-admin"
+        // Example: "https://example.okta.com"
+        // WARNING: people are known by this address and their id. With another address, also with one of your own domain for the same
+        // organization, everybody is a stranger
+        "OktaDomain": "",
+
+        // (Optional) An authorization server of its own, starting with https://. Default: that of the organization, OktaDomain
+        // In the Okta Admin Console: Security, API, Authorization Servers, the column "Issuer URI"
+        // Example: "https://example.okta.com/oauth2/default"
+        // NOTE: such a server lets people in only with an access policy that names this application
+        // WARNING: as with OktaDomain, everybody is a stranger after a change
+        "IssuerUrl": null,
+
+        // (Optional) Who gets an account. Possible values:
+        // - false (default): nobody. People sign in with accounts to which they have linked this login
+        // - true: everybody whom Okta lets in, see step 4
+        // NOTE: the email address counts as confirmed when Okta says so
+        "AllowNewUsers": false
+      }
+    }
+  }
+}

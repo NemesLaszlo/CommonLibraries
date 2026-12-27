@@ -10,6 +10,7 @@ using CommonLibraries.Accounts.Services.Accounts;
 using CommonLibraries.Accounts.Services.Login;
 using CommonLibraries.Accounts.Services.Login.Directory;
 using CommonLibraries.Accounts.Services.Login.Local;
+using CommonLibraries.Accounts.Services.Login.OAuth;
 using CommonLibraries.Accounts.Services.Mail;
 using CommonLibraries.Accounts.Services.Sessions;
 using CommonLibraries.Accounts.Settings;
@@ -79,6 +80,7 @@ public static class AccountsStartup
         services.AddControllers().ConfigureApplicationPartManager(parts => parts.FeatureProviders.Add(new AccountControllerProvider(accounts)));
         addAccounts(services);
         services.AddDirectoryLogin();
+        services.AddProviderLogins();
         addRequestChecks(services);
         addSessions(services);
         addProtectionKeys(services, configuration, applicationName);
