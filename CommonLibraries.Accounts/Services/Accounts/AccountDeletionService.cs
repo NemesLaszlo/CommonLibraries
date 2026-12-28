@@ -53,7 +53,7 @@ internal sealed class AccountDeletionService(IAccountsDbContext db, SessionStore
 
     private async Task deleteRowsAsync(Guid accountId, Guid? actorId, AccountError whenGone, Func<Task>? check, CancellationToken cancelToken)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
+        await using var transaction = await db.BeginAsync(cancelToken);
         await db.LockAdministratorsAsync(clock, cancelToken);
         var account = await db.LockAccountAsync(accountId, cancelToken) ?? throw errors.Create(whenGone, "There is no such account");
         if (check != null)

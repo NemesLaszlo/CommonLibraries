@@ -12,7 +12,7 @@ internal sealed class AccountEmailService(IAccountsDbContext db, IAccountTokenSe
         var found = await tokens.FindAsync(token, AccountTokenPurpose.ConfirmEmail, cancelToken);
         var claims = await FindClaimsAsync(found.EmailKey, found.AccountId, cancelToken);
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
+        await using var transaction = await db.BeginAsync(cancelToken);
         await db.LockAccountsAsync(found.AccountId, claims, cancelToken);
 
         var used = await tokens.UseAsync(token, AccountTokenPurpose.ConfirmEmail, cancelToken);
@@ -26,7 +26,7 @@ internal sealed class AccountEmailService(IAccountsDbContext db, IAccountTokenSe
 
     public async Task<bool> ChangeOwnAsync(Guid accountId, string verifiedHash, string email, CancellationToken cancelToken)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
+        await using var transaction = await db.BeginAsync(cancelToken);
         await check.LockAsync(accountId, verifiedHash, cancelToken);
         var isNew = await changeAsync(accountId, email, cancelToken);
         await transaction.CommitAsync(cancelToken);
@@ -98,7 +98,7 @@ internal sealed class AccountEmailService(IAccountsDbContext db, IAccountTokenSe
             return;
         var claims = await FindClaimsAsync(key, accountId, cancelToken);
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
+        await using var transaction = await db.BeginAsync(cancelToken);
         // It can be deleted by now. Then the others may keep the address.
         if (await db.LockAccountsAsync(accountId, claims, cancelToken) == null)
             return;

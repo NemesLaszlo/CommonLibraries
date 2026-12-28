@@ -17,12 +17,16 @@ paths start at the root of the repository.
 | If the task touches... | Work in | Read first | Proven by (`CommonLibraries.Tests/`) |
 |---|---|---|---|
 | Contexts, schemas, migrations and their lock | `CommonLibraries.Core/Database/` | `docs/database.md` | `Core/SchemaTests`, `Core/ModelOrderAndPopulateTests`, `Live/LiveTests` (the lock) |
+| The engine that the installation chooses | `CommonLibraries.AspNetCore/Database/` | `docs/database.md` | `AspNetCore/AppDbFactoryTests` |
 | Paging and order | `CommonLibraries.Core/Pagination/` | `docs/queries.md` | `Core/QueryHelperTests` |
 | Encryption and other extensions | `CommonLibraries.Core/Extensions/` | `docs/queries.md`, Other extensions | `Core/EncryptExtensionsTests`, `Core/ExtensionsTests` |
 | Error responses, input checks, credentials in logs | `CommonLibraries.Core/ErrorHandling/`, `CommonLibraries.AspNetCore/Filters/`, `CommonLibraries.AspNetCore/Services/LogHelperService/` | `docs/errors-and-logging.md` | `AspNetCore/FiltersTests`, `RedactionTests` |
 | Scheduled and long-running jobs | `HostedJobs/`, `LongPollingJobs/` in `CommonLibraries.AspNetCore/` | `docs/jobs.md` | `AspNetCore/HostedJobsTests`, `LongPollingJobsTests` |
+| One server for each run of a job | `CommonLibraries.AspNetCore/HostedJobs/Runs/` | `docs/jobs.md` | `AspNetCore/JobRunTests` |
+| `/health/live` and `/health/ready` | `CommonLibraries.AspNetCore/Health/` | `docs/health.md` | `AspNetCore/HealthTests` |
 | The `database` commands | `DatabaseCli/`, `Cli/` in `CommonLibraries.AspNetCore/` | `docs/database.md` | `AspNetCore/CliTests`, `DatabaseCopyTests`, `Live/LiveTests` |
 | CORS, headers, hosting a frontend | `Cors/`, `SecurityHeaders/`, `Frontend/` in `CommonLibraries.AspNetCore/` | `docs/browser.md` | `AspNetCore/HeadersTests`, `FrontendTests` |
+| Mistakes in the settings, found at the start | `CommonLibraries.Core/Settings/` | `docs/settings.md` | `Core/SettingsReaderTests` |
 | Updating `appsettings.json` | `CommonLibraries.AspNetCore/Services/AppSettingsPatch/` | `docs/settings.md` | `AspNetCore/AppSettingsPatchTests` |
 | Permissions | `Authorization/` in `CommonLibraries.Accounts/` | `docs/permissions.md` | `Accounts/Authorization/` |
 | Accounts, login, sessions | `Services/`, `Controllers/`, `Models/` in `CommonLibraries.Accounts/` | `AGENTS.md`, Code | `Accounts/`; tables also `Accounts/Database/AccountTablesTests` with the servers |

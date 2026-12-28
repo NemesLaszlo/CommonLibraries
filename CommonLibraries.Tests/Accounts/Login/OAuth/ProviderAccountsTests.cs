@@ -429,7 +429,7 @@ public class ProviderAccountsTests(DatabaseEngine engine)
         Assert.That(removed.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
-    private static string failed(string error) => $"/sign-in?provider=google&error={error}&returnUrl=%2Fmembers";
+    private static string failed(string error) => $"/login?provider=google&error={error}&returnUrl=%2Fmembers";
 
     private async Task<PeopleTestApp> startAsync(string settings = "", bool allowsNewUsers = true, bool done = true, bool race = false)
     {

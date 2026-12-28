@@ -161,7 +161,7 @@ public class WindowsLoginTests(DatabaseEngine engine)
         Assert.That(response.Headers.CacheControl?.NoStore, Is.True);
         Assert.That(response.Content.Headers.ContentType?.ToString(), Is.EqualTo("text/html; charset=utf-8"));
         Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain(
-            "content=\"0; url=http://localhost/sign-in?provider=windows&amp;error=canceled&amp;returnUrl=%2Fa%22b%26c\""));
+            "content=\"0; url=http://localhost/login?provider=windows&amp;error=canceled&amp;returnUrl=%2Fa%22b%26c\""));
     }
 
     [TestCase("//evil.example.com")]
@@ -249,7 +249,7 @@ public class WindowsLoginTests(DatabaseEngine engine)
     private static async Task refusedAsync(WebApplication app, string account, string error, (string Name, string Value)? header = null)
     {
         using var response = await sendAsync(app, $"{Path}?returnUrl=/meetings", account, header);
-        Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"http://localhost/sign-in?provider=windows&error={error}&returnUrl=%2Fmeetings"));
+        Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"http://localhost/login?provider=windows&error={error}&returnUrl=%2Fmeetings"));
         Assert.That(AccountsTestApp.CookieOf(response), Is.Null);
     }
 

@@ -16,8 +16,8 @@ internal static class AccountLock
 
     /// <summary>
     /// Locks an account together with others that change with it, always in the same order. If two requests each locked their own account
-    /// first and then that of the other one, both would wait forever. Find the others before the transaction begins: from its first read on,
-    /// MySQL shows a transaction what was there at that time, and not what the lock waited for.
+    /// first and then that of the other one, both would wait forever. So find the others before, and look at them again after the lock: they
+    /// can have changed while this request waited.
     /// </summary>
     /// <returns>The first account, or null when there is none any more.</returns>
     public static async Task<Account?> LockAccountsAsync(this IAccountsDbContext db, Guid accountId, IReadOnlyList<Guid> others,

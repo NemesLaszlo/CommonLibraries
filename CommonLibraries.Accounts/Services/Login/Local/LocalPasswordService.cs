@@ -17,7 +17,7 @@ internal sealed class LocalPasswordService(IAccountsDbContext db, IPasswordCheck
         var hash = Passwords.Hash(password);
         // The request keeps the answer. In the transaction, another connection would look for the session, and wait for this one.
         await context.AuthenticateAsync(SignedInUser.Scheme);
-        await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
+        await using var transaction = await db.BeginAsync(cancelToken);
         await check.LockAsync(accountId, verifiedHash, cancelToken);
         await setAsync(accountId, hash, cancelToken);
         // Not after the commit: a reset that comes then ends all sessions, and this one would begin after it.
@@ -31,7 +31,7 @@ internal sealed class LocalPasswordService(IAccountsDbContext db, IPasswordCheck
         var found = await tokens.FindAsync(token, AccountTokenPurpose.ResetPassword, cancelToken);
         var claims = await emails.FindClaimsAsync(found.EmailKey, found.AccountId, cancelToken);
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
+        await using var transaction = await db.BeginAsync(cancelToken);
         var account = await db.LockAccountsAsync(found.AccountId, claims, cancelToken) ?? throw errors.InvalidToken();
         var used = await tokens.UseAsync(token, AccountTokenPurpose.ResetPassword, cancelToken);
         // A link that an administrator made was sent to no address.

@@ -10,7 +10,7 @@ namespace CommonLibraries.Accounts.Services.Login;
 internal sealed class ReturnAddresses(PublicAddress address)
 {
     private const string StartPage = "/";
-    private const string SignInPage = "/sign-in";
+    private const string LoginPage = "/login";
 
     // It travels in the state, and providers take addresses of a limited length only.
     private const int LongestPath = 1000;
@@ -31,7 +31,7 @@ internal sealed class ReturnAddresses(PublicAddress address)
     /// <param name="path">The path from <see cref="PathOf"/> where the person wanted to go.</param>
     /// <param name="isLinking">True when the person is signed in already, and began on the page of <paramref name="path"/>.</param>
     public string OfError(HttpRequest request, string provider, ProviderLoginError error, string path, bool isLinking) =>
-        Of(request, QueryHelpers.AddQueryString(isLinking ? path : SignInPage, new Dictionary<string, string?>
+        Of(request, QueryHelpers.AddQueryString(isLinking ? path : LoginPage, new Dictionary<string, string?>
         {
             ["provider"] = provider,
             ["error"] = JsonNamingPolicy.CamelCase.ConvertName(error.ToString()),

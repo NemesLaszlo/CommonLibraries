@@ -44,7 +44,7 @@ internal sealed class LocalAccountService(IAccountsDbContext db, IAccountCreatio
         var verified = await passwords.CheckAsync(userName, password, ClientAddress.HashOf(context));
         // The request keeps the answer. In the transaction, another connection would look for the session of the browser, and wait for this one.
         await context.AuthenticateAsync(SignedInUser.Scheme);
-        await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
+        await using var transaction = await db.BeginAsync(cancelToken);
         var account = await passwords.LockAsync(verified.Id, verified.PasswordHash!, cancelToken);
         // Administrators do not need it: after a typing error in the setup, nobody could sign in any more.
         if (login.Value.Local.RequireConfirmedEmail && account.ReservedEmailKey == null

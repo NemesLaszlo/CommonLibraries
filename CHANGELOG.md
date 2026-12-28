@@ -5,8 +5,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `SettingsReader` finds every mistake in the settings at the start, without showing the values.
+- `AddDatabase` and `MigrateDatabaseAsync`: the installation chooses the database engine, in the section `ConnectionStrings`.
+- `/health/live` and `/health/ready`, with `Common().Health` and `MapHealth()`.
+- `AddJobRuns`: one of several servers does the work of a scheduled job.
+- `BeginAsync`, `TrySaveUniqueAsync`, `UtcConverter`, `LogLimit` and `[PlainText]`.
+
 ### Fixed
 
+- Settings on the command line with an empty value, a line break or a name of one letter no longer stop the application.
+- `AddBaseServices` works without `AddControllersWithViews` in Development too.
+- A missing template of the settings is no longer logged as an error.
 - `RequestCancelAsync` answers `NotRunning` for a long-running job that has just ended. Around the end it could answer
   `CanceledOnThisNode`, although the job kept its result.
 

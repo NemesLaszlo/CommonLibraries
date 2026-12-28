@@ -18,7 +18,7 @@ internal sealed class GivenPermissionService(IAccountsDbContext db, IAccountEven
         if (before.Where(isGiven).Select(formOf).ToHashSet().SetEquals(given))
             return;
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
+        await using var transaction = await db.BeginAsync(cancelToken);
         await db.LockAdministratorsAsync(clock, cancelToken);
         // In the same order as an administrator who changes this account, or each could wait for the other. It can be deleted by now.
         if (await db.LockAccountAsync(accountId, cancelToken) == null)

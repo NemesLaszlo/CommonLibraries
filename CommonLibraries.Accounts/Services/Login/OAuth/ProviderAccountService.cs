@@ -48,7 +48,7 @@ internal sealed class ProviderAccountService(IAccountsDbContext db, IExternalAcc
 
     private async Task<ProviderLoginError?> linkAsync(Guid accountId, Guid session, ExternalIdentity identity, CancellationToken cancelToken)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
+        await using var transaction = await db.BeginAsync(cancelToken);
         // What the cookie said can be some seconds old. When the owner has set a new password because of a stranger, the session of that
         // stranger has ended, and may not leave a login behind.
         var now = clock.GetUtcNow().UtcDateTime;

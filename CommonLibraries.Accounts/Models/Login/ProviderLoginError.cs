@@ -1,10 +1,10 @@
 namespace CommonLibraries.Accounts.Models.Login;
 
 /// <summary>
-/// What went wrong in a login at Microsoft, Google or Okta, or with a Windows account. The browser comes back to the page <c>/sign-in</c>
+/// What went wrong in a login at Microsoft, Google or Okta, or with a Windows account. The browser comes back to the page <c>/login</c>
 /// of the application, whose address then has <c>error</c> with one of these values in camel case, <c>provider</c> with the name of the
 /// provider or <c>windows</c>, and <c>returnUrl</c> when the person wanted to go somewhere. Example:
-/// <c>/sign-in?provider=google&amp;error=canceled</c>. Somebody who was signed in and wanted to link the login comes back to the page where
+/// <c>/login?provider=google&amp;error=canceled</c>. Somebody who was signed in and wanted to link the login comes back to the page where
 /// they began, with <c>provider</c> and <c>error</c> in the same way. The log says more. With <see cref="EmailTaken"/> the person is signed
 /// in, so the page can also offer to go on.
 /// </summary>

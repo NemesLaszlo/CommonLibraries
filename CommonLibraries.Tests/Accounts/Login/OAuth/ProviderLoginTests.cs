@@ -146,14 +146,14 @@ public sealed class ProviderLoginTests : IAsyncDisposable
     {
         _app.Accounts.Answer = () => ProviderLoginError.Refused;
         Assert.That((await signInAsync("/members")).AbsoluteUri,
-            Is.EqualTo("https://app.example.com/sign-in?provider=google&error=refused&returnUrl=%2Fmembers"));
+            Is.EqualTo("https://app.example.com/login?provider=google&error=refused&returnUrl=%2Fmembers"));
     }
 
     [Test]
     public async Task A_failure_in_the_application_is_logged_with_its_place()
     {
         _app.Accounts.Answer = () => throw new InvalidOperationException("The database is full.");
-        Assert.That((await signInAsync("/")).AbsoluteUri, Is.EqualTo("https://app.example.com/sign-in?provider=google&error=failed"));
+        Assert.That((await signInAsync("/")).AbsoluteUri, Is.EqualTo("https://app.example.com/login?provider=google&error=failed"));
         Assert.That(_app.Log.Text, Does.Contain("Error: Somebody signed in with Google, but their account could not be used")
             .And.Contain("The database is full."));
     }
@@ -193,7 +193,7 @@ public sealed class ProviderLoginTests : IAsyncDisposable
     public async Task Without_a_state_from_here_nothing_is_believed(string query)
     {
         var back = await _browser.OpenAsync(Callback + query);
-        Assert.That(back.AbsoluteUri, Does.StartWith("https://app.example.com/sign-in?provider=google&error="));
+        Assert.That(back.AbsoluteUri, Does.StartWith("https://app.example.com/login?provider=google&error="));
         Assert.That(_google.Asked, Is.Empty, "the provider was asked");
         assertNothingSecret();
     }
@@ -336,7 +336,7 @@ public sealed class ProviderLoginTests : IAsyncDisposable
         var back = await _browser.OpenAsync($"/api/account/{way}/{name}");
         Assert.Multiple(() =>
         {
-            Assert.That(back.AbsoluteUri, Is.EqualTo($"https://app.example.com/sign-in?provider={name}&error=notEnabled"));
+            Assert.That(back.AbsoluteUri, Is.EqualTo($"https://app.example.com/login?provider={name}&error=notEnabled"));
             Assert.That(_google.Asked, Is.Empty);
         });
     }
@@ -375,7 +375,7 @@ public sealed class ProviderLoginTests : IAsyncDisposable
         var log = _app.Log.Text.Split('\n').Where(l => l.Contains("Google") && l.Contains("sign") && !l.StartsWith("Debug", StringComparison.Ordinal)).ToArray();
         Assert.Multiple(() =>
         {
-            Assert.That(page.AbsoluteUri, Does.StartWith($"https://app.example.com/sign-in?provider=google&error={error}"));
+            Assert.That(page.AbsoluteUri, Does.StartWith($"https://app.example.com/login?provider=google&error={error}"));
             Assert.That(_app.Accounts.User, Is.Null, "somebody got through");
             Assert.That(log, Has.Length.EqualTo(1), _app.Log.Text);
             foreach (var part in line)

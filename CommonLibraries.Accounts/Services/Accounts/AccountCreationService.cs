@@ -44,7 +44,7 @@ internal sealed class AccountCreationService(IAccountsDbContext db, IAccountEven
 
     private async Task<Guid> createAsync(NewAccount account, bool isFirst, Func<Guid, Task>? saveMore, CancellationToken cancelToken)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
+        await using var transaction = await db.BeginAsync(cancelToken);
         if (isFirst)
         {
             // The key is always the same, so of two people at once one waits here for the other, also on another server.

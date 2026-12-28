@@ -46,9 +46,11 @@ public Task<PaginationDTO<BookDTO>> Get([FromQuery] SimpleQueryInputDTO<BookOrde
 | Lists with pages and order | `PerformQuery` for EF Core and for lists in memory | [Queries and DTOs](docs/queries.md) |
 | Migrations when several servers start | One server migrates, the others wait; one set of migrations for any schema | [Database](docs/database.md) |
 | Database work from the command line | `database migrations`, `copy` to another engine, `clear`, `populate` | [Database](docs/database.md) |
+| One application for four databases | The installation chooses SQLite, PostgreSQL, SQL Server or MySQL | [Database](docs/database.md) |
 | Work on a schedule | Jobs with times and filters from the settings, changed without a restart | [Jobs](docs/jobs.md) |
 | Work that outlives a request | Jobs with progress, result, timeout and cancellation, on any number of servers | [Jobs](docs/jobs.md) |
 | A cache | One interface for memory, Redis, SQL Server, PostgreSQL and MySQL, chosen in the settings | [Caching](docs/caching.md) |
+| To know whether a server is ready | Addresses for Kubernetes and load balancers, with checks of your own | [Health](docs/health.md) |
 | Safe defaults for browsers | Security headers with a nonce for each request, CORS, hosting of a built frontend | [Browser](docs/browser.md) |
 | People to sign in | Passwords, the directory of a company, Windows, Microsoft, Google and Okta, switched on in the settings | [Sign-in](docs/sign-in.md) |
 | To say who may do what | Permissions of your own that include others, one for each endpoint | [Permissions](docs/permissions.md) |

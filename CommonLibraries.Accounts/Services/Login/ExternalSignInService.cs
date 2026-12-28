@@ -13,7 +13,7 @@ internal sealed class ExternalSignInService(IAccountsDbContext db, ISessionServi
         // The request keeps the answer. In the transaction, another connection would look for the session of the browser, and wait for this one.
         await context.AuthenticateAsync(SignedInUser.Scheme);
         var key = identity.Key;
-        await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
+        await using var transaction = await db.BeginAsync(cancelToken);
         if (await db.LockAccountAsync(accountId, cancelToken) is not { Disabled: false }
             || !await db.AccountLogins.AnyAsync(l => l.AccountId == accountId && l.IdentityKey == key, cancelToken))
             return false;

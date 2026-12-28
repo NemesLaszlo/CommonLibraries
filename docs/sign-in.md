@@ -69,7 +69,7 @@ Somebody has to be the first one. Who that is depends on the logins:
 
 | Switched on | The first administrator |
 |---|---|
-| Password | Whoever sends the setup form. `/sign-in` shows it while `setupOpen` is true. Until then nobody can register |
+| Password | Whoever sends the setup form. `/login` shows it while `setupOpen` is true. Until then nobody can register |
 | Directory or Windows | Somebody named in `AdminUsers`, or in a group for `SuperAdmin` in `PermissionGroups`. With a password login besides, either way works |
 | Microsoft, Google or Okta, without a password login | The first person who signs in there, also when `AllowNewUsers` is false |
 
@@ -281,7 +281,7 @@ The library has the endpoints, your application has the pages. These addresses a
 
 | Page | What it does |
 |---|---|
-| `/sign-in` | Shows the logins that are on. Shows what went wrong, from `provider` and `error` in its address |
+| `/login` | Shows the logins that are on. Shows what went wrong, from `provider` and `error` in its address |
 | `/confirm-email` | Sends `token` from its address to `POST api/account/email/confirm`. Only with emails |
 | `/reset-password` | Asks for a new password and sends it with `token` to `POST api/account/password/reset`. Also without emails, for the links of administrators |
 
@@ -311,12 +311,12 @@ The library has the endpoints, your application has the pages. These addresses a
 - When the user's `profileComplete` is false, ask for the fields of your application next. People from a directory or a provider have not
   seen your registration.
 - When the application is not at the root of its host, `PublicUrl` has the path too: with `https://example.com/shop`, the page is
-  `/shop/sign-in`, and the address for Google `https://example.com/shop/api/account/callback/google`. Your links and
+  `/shop/login`, and the address for Google `https://example.com/shop/api/account/callback/google`. Your links and
   requests begin with `/shop/api/account/`, but `returnUrl` is without `/shop`.
 
 ### Texts for a failed login at a provider or with Windows
 
-The browser comes back to `/sign-in?provider=google&error=canceled&returnUrl=%2Forders`. `returnUrl` is there when the person wanted to go
+The browser comes back to `/login?provider=google&error=canceled&returnUrl=%2Forders`. `returnUrl` is there when the person wanted to go
 somewhere; give it to the next attempt. An error of a link that began on your profile page comes back to that page.
 
 Put the name of the provider in place of Google.
@@ -357,7 +357,7 @@ The answer has the code that your `MapError` gives. These can come on the pages 
 | `InvalidInput` | 400 | A field does not fit | What the field needs |
 | `SignInAgain` | 403 | Adding a login, without a password and signed in more than five minutes ago | Sign in again, then add the login. |
 | `ProfileIncomplete` | 403 | Fields of your application are missing | Lead to the page that asks for them |
-| `NotSignedIn` | 401 | There is no session, or it has ended | Lead to `/sign-in` |
+| `NotSignedIn` | 401 | There is no session, or it has ended | Lead to `/login` |
 
 `WrongPassword` does not say whether the name exists, or whether the person has to wait. Otherwise strangers could find out who has an
 account.

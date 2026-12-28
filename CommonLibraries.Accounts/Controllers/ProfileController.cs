@@ -50,7 +50,7 @@ internal sealed class ProfileController<TFields>(IAccountsDbContext db, ILocalAc
     public async Task<SignedInUserDTO> UpdateProfile(UpdateProfileDTO<TFields> changes, CancellationToken cancelToken)
     {
         var id = SignedInUser.AccountOf(User)!.Value;
-        await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
+        await using var transaction = await db.BeginAsync(cancelToken);
         // It can have been deleted since the request began. While it is locked, nobody deletes it.
         if (await db.LockAccountAsync(id, cancelToken) == null)
             throw errors.Create(AccountError.NotSignedIn, "Sign in first");

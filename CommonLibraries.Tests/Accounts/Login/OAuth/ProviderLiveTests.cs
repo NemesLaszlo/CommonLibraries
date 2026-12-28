@@ -54,7 +54,7 @@ public class ProviderLiveTests
         var second = await goToProviderAsync(await browser.OpenAsync("/api/account/login/google"));
         var other = second.Query.Split('&', '?').Single(p => p.StartsWith("code=", StringComparison.Ordinal));
         var page = await browser.OpenAsync(second.AbsoluteUri.Replace(other, code, StringComparison.Ordinal));
-        Assert.That(page.AbsolutePath, Is.EqualTo("/sign-in"));
+        Assert.That(page.AbsolutePath, Is.EqualTo("/login"));
         Assert.That(app.Log.Text, Does.Not.Contain(code["code=".Length..]));
     }
 

@@ -17,7 +17,7 @@ internal sealed class AccountAdministrationService(IAccountsDbContext db, AppPer
     public async Task SetPermissionsAsync(Guid actorId, Guid accountId, IEnumerable<string> names, CancellationToken cancelToken)
     {
         var wanted = toStore(names);
-        await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
+        await using var transaction = await db.BeginAsync(cancelToken);
         await lockAsync(actorId, accountId, AppPermissions.SuperAdmin, cancelToken);
         var stored = await db.AccountPermissions.Where(p => p.AccountId == accountId).ToArrayAsync(cancelToken);
         var given = stored.Where(p => p.Source == AccountPermissionSource.Administrator).ToArray();
@@ -46,7 +46,7 @@ internal sealed class AccountAdministrationService(IAccountsDbContext db, AppPer
 
     public async Task SetDisabledAsync(Guid actorId, Guid accountId, bool disabled, CancellationToken cancelToken)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
+        await using var transaction = await db.BeginAsync(cancelToken);
         var account = await lockAsync(actorId, accountId, AppPermissions.UserAdmin, cancelToken);
         if (account.Disabled == disabled)
             return;
@@ -66,7 +66,7 @@ internal sealed class AccountAdministrationService(IAccountsDbContext db, AppPer
 
     public async Task<string> CreateResetTokenAsync(Guid actorId, Guid accountId, CancellationToken cancelToken)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
+        await using var transaction = await db.BeginAsync(cancelToken);
         var account = await lockAsync(actorId, accountId, AppPermissions.UserAdmin, cancelToken);
         if (!login.Value.Local.Enabled || account.Source != AccountSource.Local)
             throw errors.Create(AccountError.NotAllowed, "This account does not sign in with a password of this application");

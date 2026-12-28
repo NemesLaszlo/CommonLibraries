@@ -41,7 +41,7 @@ public class WindowsHandshakeTests : IAsyncDisposable
         await using var app = await startAsync();
         using var client = clientOf(app, new HttpClientHandler { UseDefaultCredentials = true, AllowAutoRedirect = false, UseCookies = false });
         using var response = await client.GetAsync(Path);
-        Assert.That(response.Headers.Location?.PathAndQuery, Is.EqualTo(isKnown ? "/" : "/sign-in?provider=windows&error=unknownWindowsAccount"), _test.Log.Text);
+        Assert.That(response.Headers.Location?.PathAndQuery, Is.EqualTo(isKnown ? "/" : "/login?provider=windows&error=unknownWindowsAccount"), _test.Log.Text);
         Assert.That(response.Headers.Contains("Set-Cookie"), Is.EqualTo(isKnown));
         Assert.That(await _test.EventsAsync(), Is.EqualTo(isKnown ? ["Created self"] : Array.Empty<string>()));
     }

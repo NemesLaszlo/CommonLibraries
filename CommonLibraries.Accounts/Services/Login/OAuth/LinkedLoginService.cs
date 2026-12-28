@@ -16,7 +16,7 @@ internal sealed class LinkedLoginService(IAccountsDbContext db, IAccountEventSer
 
     public async Task RemoveAsync(Guid accountId, string provider, CancellationToken cancelToken)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
+        await using var transaction = await db.BeginAsync(cancelToken);
         // Otherwise two requests could each remove one of the last two logins.
         var account = await db.LockAccountAsync(accountId, cancelToken)
             ?? throw errors.Create(AccountError.NotSignedIn, "Sign in first");

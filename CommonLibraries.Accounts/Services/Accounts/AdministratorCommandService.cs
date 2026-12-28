@@ -30,7 +30,7 @@ internal sealed class AdministratorCommandService(IAccountsDbContext db, IAccoun
     {
         var key = ComparisonForm.Of(userName);
         var id = await db.Accounts.Where(a => a.UserNameKey == key).Select(a => (Guid?)a.Id).SingleOrDefaultAsync(cancelToken);
-        await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
+        await using var transaction = await db.BeginAsync(cancelToken);
         await db.LockAdministratorsAsync(clock, cancelToken);
         var account = (id == null ? null : await db.LockAccountAsync(id.Value, cancelToken))
             ?? throw new InvalidOperationException($"There is no account with the user name '{userName.Trim()}', so nothing was changed. The " +
