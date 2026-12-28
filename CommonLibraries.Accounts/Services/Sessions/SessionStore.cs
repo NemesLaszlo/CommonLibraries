@@ -113,8 +113,9 @@ internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSe
         var now = clock.GetUtcNow().UtcDateTime;
         await scope.ServiceProvider.GetRequiredService<IAccountsDbContext>().AccountSessions
             .Where(s => s.SecretHash == hash && s.Revoked == null).ExecuteUpdateAsync(set => set.SetProperty(s => s.Revoked, now));
-        if (_cache.TryGetValue(hash, out SignedInUser? user))
-            Forget(u => u.SessionId == user!.SessionId);
+        _cache.TryGetValue(hash, out SignedInUser? user);
+        // Also when it is not remembered: another request may have read it before the sign-out, and would remember it now.
+        Forget(u => u.SessionId == user?.SessionId);
     }
 
     public void Dispose() => _cache.Dispose();

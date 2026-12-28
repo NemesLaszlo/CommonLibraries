@@ -43,7 +43,7 @@ internal sealed class SessionService(IAccountsDbContext db, SessionStore store, 
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.Revoked, now), cancelToken);
         store.Forget(whichHere);
         // In a transaction, other requests see the sessions as they were until the commit, and this server would remember that. The
-        // answer goes out after the commit.
+        // answer goes out after the commit. A job has no answer: then these sessions can last for SessionCheckInterval.
         if (http.HttpContext?.Response is { HasStarted: false } response)
             response.OnStarting(() =>
             {

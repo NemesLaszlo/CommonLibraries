@@ -53,6 +53,35 @@ public class RememberedSessionTests(DatabaseEngine engine)
         Assert.That(await _app.StatusOfAsync("test/member", there), Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 
+    [Test]
+    public async Task What_a_request_has_read_before_a_sign_out_is_not_remembered()
+    {
+        var (ada, ben) = (await _database.AddAccountAsync(), await _database.AddAccountAsync("ben"));
+        var (cookie, bens) = (await _app.SignInAsync(ada.Id), await _app.SignInAsync(ben.Id));
+        var (hasRead, isOut) = (new TaskCompletionSource(), new TaskCompletionSource());
+        Task<HttpStatusCode>? between = null;
+        // While the sign-out reads its session, another one ends. So this server does not remember the session of the sign-out.
+        _command.Do(async () =>
+        {
+            (await _app.SendAsync(HttpMethod.Delete, "api/account/sessions", bens)).EnsureSuccessStatusCode();
+            // Right before the session ends, another request reads it, and goes on after the sign-out.
+            _command.Do(async () =>
+            {
+                _command.Do(async () =>
+                {
+                    hasRead.SetResult();
+                    await isOut.Task;
+                }, "SELECT", "AccountPermissions");
+                between = Task.Run(() => _app.StatusOfAsync("test/member", cookie));
+                await hasRead.Task;
+            }, "UPDATE", "AccountSessions", "SecretHash");
+        }, "SELECT", "AccountPermissions");
+        (await _app.SendAsync(HttpMethod.Post, "api/account/logout", cookie)).EnsureSuccessStatusCode();
+        isOut.SetResult();
+        Assert.That(await between!, Is.EqualTo(HttpStatusCode.OK), "It came first.");
+        Assert.That(await _app.StatusOfAsync("test/member", cookie), Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
     [TestCase("password", Description = "ends all sessions")]
     [TestCase("login", Description = "ends the old session of the browser")]
     public async Task What_a_request_reads_before_the_commit_is_not_remembered(string what)
