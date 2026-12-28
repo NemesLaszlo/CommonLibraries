@@ -43,6 +43,7 @@ public class AccountSession : DbModel<AccountSession>
         builder.HasIndex(s => s.SecretHash).IsUnique();
         builder.HasIndex(s => s.Ends);
         builder.BelongsToAccount();
+        builder.FindByAccount(nameof(Revoked), nameof(Ends));
         builder.ReadTimesAsUtc();
         builder.LeaveOutOfPopulate();
     }

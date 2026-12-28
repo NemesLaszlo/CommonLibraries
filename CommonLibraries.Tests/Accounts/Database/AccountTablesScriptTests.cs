@@ -90,10 +90,10 @@ public class AccountTablesScriptTests
         CREATE INDEX [IX_Accounts_EmailKey] ON [Accounts] ([EmailKey]);
         CREATE UNIQUE INDEX [IX_Accounts_ReservedEmailKey] ON [Accounts] ([ReservedEmailKey]) WHERE [ReservedEmailKey] IS NOT NULL;
         CREATE UNIQUE INDEX [IX_Accounts_UserNameKey] ON [Accounts] ([UserNameKey]);
-        CREATE INDEX [IX_AccountSessions_AccountId] ON [AccountSessions] ([AccountId]);
+        CREATE INDEX [IX_AccountSessions_AccountId] ON [AccountSessions] ([AccountId]) INCLUDE ([Revoked], [Ends]);
         CREATE INDEX [IX_AccountSessions_Ends] ON [AccountSessions] ([Ends]);
         CREATE UNIQUE INDEX [IX_AccountSessions_SecretHash] ON [AccountSessions] ([SecretHash]);
-        CREATE INDEX [IX_AccountTokens_AccountId] ON [AccountTokens] ([AccountId]);
+        CREATE INDEX [IX_AccountTokens_AccountId] ON [AccountTokens] ([AccountId]) INCLUDE ([Purpose], [EmailKey], [Used]);
         CREATE INDEX [IX_AccountTokens_Ends] ON [AccountTokens] ([Ends]);
         """;
 
