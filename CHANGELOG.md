@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- `RequestCancelAsync` answers `NotRunning` for a long-running job that has just ended. Around the end it could answer
+  `CanceledOnThisNode`, although the job kept its result.
+
 ## [1.0.2] - 2026-12-26
 
 ### Security
