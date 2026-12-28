@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommonLibraries.Administration.Models.AppConfig;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,5 +27,23 @@ internal static class StoredSettingExtensions
             // Another server was faster.
         }
         db.StoredSettings.Entry(row).State = EntityState.Detached;
+    }
+
+    /// <summary>
+    /// Takes the next number, inside the transaction of a save. Of two who read the same one, only the first gets it, and the other one
+    /// waits until then.
+    /// </summary>
+    /// <exception cref="AppException">Somebody else has saved since.</exception>
+    public static async Task CountAsync(this IAdministrationDbContext db, long version, TimeProvider clock, IAdministrationErrors errors,
+        CancellationToken cancelToken)
+    {
+        var old = version.ToString(CultureInfo.InvariantCulture);
+        var next = (version + 1).ToString(CultureInfo.InvariantCulture);
+        var now = clock.GetUtcNow().UtcDateTime;
+
+        var updated = await db.StoredSettings.Where(s => s.Name == StoredSetting.Version && s.Value == old)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.Value, next).SetProperty(s => s.Changed, now), cancelToken);
+        if (updated == 0)
+            throw errors.Create(AdministrationError.ChangedMeanwhile, "Somebody else has saved settings in the meantime. Load them again");
     }
 }

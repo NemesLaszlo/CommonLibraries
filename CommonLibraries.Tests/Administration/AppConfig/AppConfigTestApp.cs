@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using CommonLibraries.Administration;
 using CommonLibraries.Administration.Models.AppConfig;
+using CommonLibraries.Tests.Administration.AppConfig.Logo;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
@@ -19,14 +21,20 @@ internal static class AppConfigTestApp
     /// <param name="log">Receives the log.</param>
     /// <param name="builder">Other registrations.</param>
     /// <param name="sync">True when this node looks each second for settings that were saved on another one.</param>
+    /// <param name="use">Other steps of the pipeline.</param>
+    /// <param name="logos">The files of the store for the logo, or null for an application without one.</param>
     public static Task<WebApplication> StartAsync(AdministrationDatabase database, Dictionary<string, string?>? settings = null, TestLog? log = null,
-        Action<WebApplicationBuilder>? builder = null, bool sync = false) =>
+        Action<WebApplicationBuilder>? builder = null, bool sync = false, Action<WebApplication>? use = null, TestLogoFiles? logos = null) =>
         AdministrationTestApp.StartAsync(database, new(settings ?? [])
         {
             ["ConfigSync:Enabled"] = $"{sync}",
             ["ConfigSync:IntervalSettings:Interval"] = "00:00:01"
-        }, log: log, administration: a => a.AddSettings<DeliverySettings>(DeliverySettings.Section,
-            s => s.PerDay, s => s.Express, s => s.Volume, s => s.Price, s => s.Window, s => s.Kind, s => s.Carrier, s => s.Map, s => s.ReportTo), builder: builder);
+        }, log: log, administration: a => add(a, logos), builder: b =>
+        {
+            if (logos != null)
+                b.Services.AddSingleton(logos);
+            builder?.Invoke(b);
+        }, use: use);
 
     /// <summary>The settings as the application reads them.</summary>
     public static DeliverySettings Delivery(this WebApplication app) => app.Services.GetRequiredService<IOptionsMonitor<DeliverySettings>>().CurrentValue;
@@ -98,6 +106,14 @@ internal static class AppConfigTestApp
             Assert.That(i, Is.LessThan(400), what);
             await Task.Delay(50);
         }
+    }
+
+    private static void add(AdministrationBuilder administration, TestLogoFiles? logos)
+    {
+        administration.AddSettings<DeliverySettings>(DeliverySettings.Section,
+            s => s.PerDay, s => s.Express, s => s.Volume, s => s.Price, s => s.Window, s => s.Kind, s => s.Carrier, s => s.Map, s => s.ReportTo);
+        if (logos != null)
+            administration.StoreLogoWith<TestLogoStore>();
     }
 
     private static async Task<JsonNode> readAsync(HttpResponseMessage response)

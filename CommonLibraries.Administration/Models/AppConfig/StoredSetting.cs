@@ -1,16 +1,21 @@
 using System.ComponentModel.DataAnnotations;
 using CommonLibraries.Administration.Database;
+using CommonLibraries.Administration.Settings;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace CommonLibraries.Administration.Models.AppConfig;
 
 /// <summary>
-/// A setting that an administrator changed. Settings that nobody changed have no row. One more row, <c>Version</c>, counts the saves.
+/// A setting that an administrator changed. Settings that nobody changed have no row. Two rows are no settings: <c>Version</c> counts the
+/// saves, and <c>Administration:App:Logo</c> has the key of the logo.
 /// </summary>
 public class StoredSetting : DbModel<StoredSetting>
 {
     /// <summary>The name of the row that counts the saves. No setting has it, because their names have a colon.</summary>
     internal const string Version = "Version";
+
+    /// <summary>The name of the row with the key of the logo. The file itself is in the store of the application.</summary>
+    internal const string Logo = ApplicationSettings.Section + ":Logo";
 
     internal const int NameLength = 200;
     internal const int ValueLength = 2000;

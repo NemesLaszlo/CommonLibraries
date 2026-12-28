@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using CommonLibraries.Administration.Services.AppConfig;
+using CommonLibraries.Administration.Services.AppConfig.Logo;
 using CommonLibraries.Administration.Services.Audit;
 using CommonLibraries.Administration.Services.Status;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,9 +55,13 @@ public class AdministrationBuilder
         return this;
     }
 
-    /// <summary>Lets administrators upload a logo. Without this call, the app configuration page has none.</summary>
+    /// <summary>
+    /// Lets administrators upload a logo, and names the store of the application that keeps the file. Without this call, the app
+    /// configuration page has no logo.
+    /// </summary>
     public AdministrationBuilder StoreLogoWith<TStore>() where TStore : class, ILogoStore
     {
+        _fields.HasLogo = true;
         _services.AddScoped<ILogoStore, TStore>();
         return this;
     }

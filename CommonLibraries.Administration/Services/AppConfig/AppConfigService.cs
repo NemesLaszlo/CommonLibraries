@@ -3,19 +3,21 @@ using System.Text.Json;
 using CommonLibraries.Administration.Models.AppConfig;
 using CommonLibraries.Administration.Models.AppConfig.DTOs;
 using CommonLibraries.Administration.Models.Audit;
+using CommonLibraries.Administration.Services.AppConfig.Logo;
 using CommonLibraries.Administration.Services.Audit;
 using Microsoft.EntityFrameworkCore;
 
 namespace CommonLibraries.Administration.Services.AppConfig;
 
 internal sealed class AppConfigService(IAdministrationDbContext db, SettingFields fields, AppConfigProvider source, AppConfigLoader loader,
-    IAuditService audit, IAdministrationErrors errors, ServerName server, TimeProvider clock) : IAppConfigService
+    ILogoService logos, IAuditService audit, IAdministrationErrors errors, ServerName server, TimeProvider clock) : IAppConfigService
 {
     public async Task<AppConfigDTO> ReadAsync(CancellationToken cancelToken)
     {
         var rows = await db.StoredSettings.AsNoTracking().ToListAsync(cancelToken);
         var version = rows.Find(r => r.Name == StoredSetting.Version);
         var stored = rows.Where(r => r != version).ToTexts();
+        var logo = fields.TakeLogo(stored);
 
         var values = valuesOf(stored);
         var defaults = valuesOf([]);
@@ -33,6 +35,7 @@ internal sealed class AppConfigService(IAdministrationDbContext db, SettingField
                     Fields = [.. group.Fields.Select(field => fieldOf(field, stored, values, defaults))]
                 })
             ],
+            Logo = fields.HasLogo ? logoOf(logo) : null,
             Unknown = [.. values.Unknown]
         };
     }
@@ -40,11 +43,15 @@ internal sealed class AppConfigService(IAdministrationDbContext db, SettingField
     public async Task<AppConfigDTO> SaveAsync(SaveAppConfigDTO save, CancellationToken cancelToken)
     {
         var given = read(save.Values ?? []);
+        var removesLogo = save.ResetAll || save.Reset?.Contains(StoredSetting.Logo, StringComparer.OrdinalIgnoreCase) == true;
+        string? oldLogo = null;
         await db.AddVersionAsync(clock, cancelToken);
 
         await using (var transaction = await db.Database.BeginTransactionAsync(cancelToken))
         {
-            await countAsync(save.Version!.Value, cancelToken);
+            await db.CountAsync(save.Version!.Value, clock, errors, cancelToken);
+            if (removesLogo)
+                oldLogo = await db.StoredSettings.Where(s => s.Name == StoredSetting.Logo).Select(s => s.Value).FirstOrDefaultAsync(cancelToken);
             var isChanged = await changeAsync(save, given, cancelToken);
             if (isChanged)
             {
@@ -55,7 +62,14 @@ internal sealed class AppConfigService(IAdministrationDbContext db, SettingField
 
         // The values are saved, so this node loads them also when the caller has left by now.
         await loader.RefreshAsync(CancellationToken.None);
+        await logos.DeleteFileAsync(oldLogo);
         return await ReadAsync(cancelToken);
+    }
+
+    private LogoDTO logoOf(string? key)
+    {
+        var counting = loader.UseStored ? key : null;
+        return new LogoDTO { Url = LogoService.UrlOf(counting), ContentType = LogoType.OfKey(counting)?.ContentType, Stored = key != null };
     }
 
     private SettingFieldDTO fieldOf(SettingField field, Dictionary<string, string> stored, SettingValues values, SettingValues defaults)
@@ -81,9 +95,8 @@ internal sealed class AppConfigService(IAdministrationDbContext db, SettingField
     /// <summary>Reads what the page sent, and refuses it when a value is wrong for itself.</summary>
     private Dictionary<SettingField, object> read(Dictionary<string, JsonElement> values)
     {
-        if (values.Count > 0 && !loader.UseStored)
-            throw errors.Create(AdministrationError.InvalidInput, "Saved settings do not count on this server, so it takes no new ones. " +
-                "Administration:Settings:UseStored is false");
+        if (values.Count > 0)
+            loader.RequireStored(errors);
 
         var given = new Dictionary<SettingField, object>();
         var problems = new List<SettingProblem>();
@@ -106,19 +119,6 @@ internal sealed class AppConfigService(IAdministrationDbContext db, SettingField
         }
         refuse(problems);
         return given;
-    }
-
-    /// <summary>Takes the next number. Of two who read the same one, only the first gets it, and the other one waits until then.</summary>
-    private async Task countAsync(long version, CancellationToken cancelToken)
-    {
-        var old = version.ToString(CultureInfo.InvariantCulture);
-        var next = (version + 1).ToString(CultureInfo.InvariantCulture);
-        var now = clock.GetUtcNow().UtcDateTime;
-
-        var updated = await db.StoredSettings.Where(s => s.Name == StoredSetting.Version && s.Value == old)
-            .ExecuteUpdateAsync(set => set.SetProperty(s => s.Value, next).SetProperty(s => s.Changed, now), cancelToken);
-        if (updated == 0)
-            throw errors.Create(AdministrationError.ChangedMeanwhile, "Somebody else has saved settings in the meantime. Load them again");
     }
 
     /// <summary>Changes the rows and writes down what changed. False when nothing is different.</summary>

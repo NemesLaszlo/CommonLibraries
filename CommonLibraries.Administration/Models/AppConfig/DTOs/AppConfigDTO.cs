@@ -21,6 +21,9 @@ internal sealed class AppConfigDTO
     /// <summary>The settings in their groups.</summary>
     public required SettingGroupDTO[] Groups { get; init; }
 
+    /// <summary>The logo, or null when the application has no store for one.</summary>
+    public LogoDTO? Logo { get; init; }
+
     /// <summary>Names of saved settings that this version of the application does not have. A reset removes them.</summary>
     public required string[] Unknown { get; init; }
 }

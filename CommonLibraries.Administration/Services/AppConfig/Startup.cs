@@ -1,5 +1,6 @@
 using CommonLibraries.Accounts.Services.Sessions;
 using CommonLibraries.Administration.Jobs;
+using CommonLibraries.Administration.Services.AppConfig.Logo;
 using CommonLibraries.Administration.Services.AppConfig.LogLevels;
 using CommonLibraries.Administration.Services.Status;
 using CommonLibraries.Administration.Settings;
@@ -20,6 +21,11 @@ internal static class AppConfigStartupExtensions
         services.AddScoped<IAppConfigService, AppConfigService>();
         services.AddScoped<IStatusSource, AppConfigStatus>();
         services.AddChecked<AppConfigSettings>(configuration, AppConfigSettings.Section);
+
+        // The logo
+        services.AddScoped<LogoService>();
+        services.AddScoped<ILogoService>(provider => provider.GetRequiredService<LogoService>());
+        services.AddScoped<IApplicationLogoService>(provider => provider.GetRequiredService<LogoService>());
 
         // The saved settings in the configuration of this node
         services.AddSingleton(new AppConfigProvider(configuration));

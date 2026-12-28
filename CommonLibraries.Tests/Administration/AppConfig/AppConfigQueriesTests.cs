@@ -1,5 +1,6 @@
 using System.Net;
 using CommonLibraries.Administration.Models.AppConfig;
+using CommonLibraries.Tests.Administration.AppConfig.Logo;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
@@ -58,6 +59,27 @@ public class AppConfigQueriesTests(DatabaseEngine engine)
             Assert.That((app.Delivery().PerDay, app.Delivery().Volume), Is.EqualTo((saved, version * 100L + saved)));
         }
         Assert.That(await _database.AppConfigAuditAsync(), Has.Length.EqualTo(3));
+    }
+
+    [Test]
+    public async Task Of_several_logos_at_once_one_is_stored_with_its_file()
+    {
+        var logos = new TestLogoFiles();
+        await using var app = await AppConfigTestApp.StartAsync(_database, logos: logos);
+        var cookie = await app.SignInAdministratorAsync(_database);
+        for (var version = 0; version < 3; version++)
+        {
+            var codes = await Task.WhenAll(Enumerable.Range(1, 5).Select(async i =>
+            {
+                using var response = await LogoTests.SendFileAsync(app, HttpMethod.Put, cookie, $"{LogoTests.LogoPath}?version={version}",
+                    [.. LogoTypeTests.Png, (byte)i]);
+                return response.StatusCode;
+            }));
+            Assert.That(codes.Order(), Is.EqualTo(Enumerable.Repeat(HttpStatusCode.Conflict, 4).Prepend(HttpStatusCode.OK)));
+            Assert.That(await _database.StoredAsync(), Is.EqualTo(new[] { $"Administration:App:Logo={logos.Files.Keys.Single()}" }));
+        }
+        await app.SaveAsync(cookie, resetAll: true);
+        Assert.That((logos.Files.Count, (await _database.StoredAsync()).Length), Is.EqualTo((0, 0)));
     }
 
     [Test]

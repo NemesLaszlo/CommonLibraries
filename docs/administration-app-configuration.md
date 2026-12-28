@@ -16,7 +16,9 @@ The page is a part of **CommonLibraries.Administration**. When the [audit](admin
 it has the name and the links of the application, the times after which old entries are deleted, and the levels of the log. It is for
 `SuperAdmin` only.
 
-To put settings of your own on it:
+Two things are up to the application: settings of its own, and a logo.
+
+### Settings of your own
 
 1. Write a class with the defaults and the rules:
 
@@ -64,18 +66,70 @@ Four things to know about the class:
   when the name of a setting is that of a credential. When the value is private but no secret, put `[AuditWithoutValues]` on the
   property: the audit then says only that it changed.
 
+### A logo
+
+An administrator uploads a picture, and the login page, the other pages and the emails show it. The file goes to the place where the
+application keeps its other files, such as a folder, a share or a cloud storage. It is never in the database.
+
+1. Say how a file is saved, opened and deleted there. All nodes have to reach the same place. With a folder:
+
+   ```csharp
+   public class LogoFolder(IOptions<FileSettings> files) : ILogoStore
+   {
+       public async Task SaveAsync(string key, Stream content, CancellationToken cancelToken)
+       {
+           Directory.CreateDirectory(files.Value.Folder);
+           await using var file = File.Create(pathOf(key));
+           await content.CopyToAsync(file, cancelToken);
+       }
+
+       public Task<Stream?> OpenAsync(string key, CancellationToken cancelToken) =>
+           Task.FromResult<Stream?>(File.Exists(pathOf(key)) ? File.OpenRead(pathOf(key)) : null);
+
+       public Task DeleteAsync(string key, CancellationToken cancelToken)
+       {
+           File.Delete(pathOf(key));
+           return Task.CompletedTask;
+       }
+
+       private string pathOf(string key) => Path.Combine(files.Value.Folder, key);
+   }
+   ```
+
+   The library makes the key, for example `4f1c0c9d2b7e4a5f8d3e6a7b8c9d0e1f.png`. It is safe as the name of a file.
+2. Name the class:
+
+   ```csharp
+   admin => admin.StoreLogoWith<LogoFolder>()
+   ```
+3. Give your pages the address, for example with the name of the application. `Url` is null without a logo; the page then shows its own:
+
+   ```csharp
+   app.MapGet("/api/app", (IOptionsMonitor<ApplicationSettings> settings, IApplicationLogoService logo) =>
+       new { settings.CurrentValue.Name, Logo = logo.Url });
+   ```
+
+   Show it with an `<img>` element, where nothing inside a picture can run. Never put the text of an SVG into the page itself.
+4. For an email, put the address of the application in front of `Url`, or attach the picture with `OpenAsync`. Many mail programs do not
+   show SVG, so look at `ContentType`.
+
 ## Use it
 
-Both at `api/administration/app-config`, for signed-in users with `SuperAdmin`:
+At `api/administration/app-config`, for signed-in users with `SuperAdmin`:
 
 | Request | Answer |
 |---|---|
 | `GET` | All settings with their values and rules |
 | `PUT` | Saves, and answers with the new state |
+| `PUT /logo?version=12` | Saves a new logo, and answers with the new state. The body is the file itself, not a form |
+| `DELETE /logo?version=12` | Removes the logo, and answers with the new state |
+
+And for everybody, at `api/administration/logo/{key}`: the picture.
 
 ```json
 {
   "answeredBy": "web-1", "version": 12, "useStored": true, "unknown": [],
+  "logo": { "url": "/api/administration/logo/4f1c0c9d2b7e4a5f8d3e6a7b8c9d0e1f.png", "contentType": "image/png", "stored": true },
   "groups": [ { "name": "DeliverySettings", "fields": [ {
     "name": "DeliverySettings:PerDay", "type": "Number", "value": 30, "default": 20, "stored": true, "ignored": null, "withoutValues": false,
     "min": 1, "max": 50, "maxLength": null, "required": false, "choices": null
@@ -89,6 +143,7 @@ Both at `api/administration/app-config`, for signed-in users with `SuperAdmin`:
 | `version` | Goes up with each save. Send it back with yours |
 | `useStored` | `false` when this node ignores what was saved, see [Settings](#settings) |
 | `unknown` | Names of saved settings that this version of the application does not have. A reset removes them |
+| `logo` | Null when the application has no store for one. `url` is null when no logo counts, `stored` is true when somebody uploaded one |
 | `type` | `YesNo`, `Number`, `Decimal`, `Text`, `Choice` or `Duration`. The value of a duration is a number of seconds |
 | `value`, `default` | The value that counts, and the one that would count after a reset |
 | `stored` | True when somebody saved a value |
@@ -120,6 +175,7 @@ All of it is saved, or nothing. Two answers need a reaction on the page:
 |---|---|
 | `AppConfigChanged` | Somebody saved new values. One entry has all changes with the old and the new value |
 | `AppConfigReset` | Somebody only reset settings |
+| `LogoChanged`, `LogoRemoved` | Somebody uploaded a logo or removed it |
 
 ## Settings
 
@@ -165,6 +221,8 @@ reset the value on the page, take the variable away, restart.
 | `ignored` has a sentence | The rules are others than at the time of the save. Save a new value or reset it |
 | Only one node has the new value | `ConfigSync:Enabled` is `false` on the others, or they have another database |
 | The status page says `UpToDate: false` | The node that answers cannot read the table. It goes on with the values it has |
+| "The file is not a picture" | A logo is PNG, JPEG, WebP or SVG. The content decides, not the name of the file. A GIF is none of them |
+| The logo is on the page but its address answers 404 | The node that answers does not find the file: the nodes have different folders, or somebody deleted it. Upload it again |
 | The start stops with "cannot be on the app configuration page" | The message names the setting and what to do |
 
 ## In detail
@@ -186,6 +244,14 @@ reset the value on the page, take the variable away, restart.
 - **Log levels.** `Microsoft` and `System` follow `Default` until somebody chooses a level for them. A change is in the log as a
   warning, so that it can be seen with every level but `Error` and `Fatal`. A level that code has set with `ILogHelperService` stays
   until somebody saves another level on the page.
+- **The logo** is at most 1 MB. Its key is the row `Administration:App:Logo` in the same table, and it goes up with `Version` as a setting
+  does. `resetAll` removes the logo too.
+- **A new logo** has a new address, so browsers may keep each picture for a year. The address of an old logo leads to the one that counts
+  now, so an email from last month shows it too. A node that does not know an address looks into the database first: a new logo is
+  there on all nodes at once.
+- **An SVG can have scripts.** The answer forbids them with `Content-Security-Policy`, also when the application sends headers of its own.
+- **Files that nobody uses.** The new file is saved first, then the row, and the old file is deleted last. When the server stops in
+  between, one of the two files stays behind. When the old one cannot be deleted, the log names it.
 - **When the database is away**, all values stay as they are. The log has one warning, and a line when it works again.
 - **Code that listens** with `IOptionsMonitor.OnChange` runs on each node after a change. An exception there is an error in the log. The
   settings count all the same.

@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using System.Reflection;
 using CommonLibraries.Administration.Models.AppConfig;
+using CommonLibraries.Administration.Services.AppConfig.Logo;
 using CommonLibraries.Administration.Services.AppConfig.LogLevels;
 using CommonLibraries.AspNetCore.Filters;
 using Microsoft.Extensions.Configuration;
@@ -22,6 +23,9 @@ internal sealed class SettingFields(IServiceCollection services, IConfiguration 
     private readonly List<SettingGroup> _groups = [];
 
     public IReadOnlyList<SettingGroup> Groups => _groups;
+
+    /// <summary>True when the application has a store for the logo.</summary>
+    public bool HasLogo { get; set; }
 
     /// <summary>Adds settings of the application.</summary>
     /// <exception cref="ArgumentException">They cannot be on the page; the message says why.</exception>
@@ -59,6 +63,17 @@ internal sealed class SettingFields(IServiceCollection services, IConfiguration 
 
     /// <summary>Puts the levels of the log on the page. The logger reads them itself, so there is nothing to bind.</summary>
     public void AddLogLevels() => _groups.Add(new LogLevelGroup());
+
+    /// <summary>
+    /// Takes the key of the logo out of the saved texts, because it is no setting. Null when there is none. Without a store for the logo
+    /// it stays there as an unknown setting.
+    /// </summary>
+    public string? TakeLogo(Dictionary<string, string> stored)
+    {
+        if (!HasLogo || !stored.Remove(StoredSetting.Logo, out var key))
+            return null;
+        return LogoType.OfKey(key) == null ? null : key;
+    }
 
     /// <summary>The group that has the setting with this full name, or null.</summary>
     public SettingGroup? GroupOf(string name) => _groups.Find(g => g.Find(name) != null);

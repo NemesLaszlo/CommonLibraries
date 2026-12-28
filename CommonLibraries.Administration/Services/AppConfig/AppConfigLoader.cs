@@ -21,6 +21,9 @@ internal sealed class AppConfigLoader(SettingFields fields, AppConfigProvider so
     /// <summary>What counts on this node.</summary>
     public SettingValues Current { get; private set; } = new([], source.Others, new Dictionary<string, string>());
 
+    /// <summary>The key of the logo that counts on this node, or null.</summary>
+    public string? Logo { get; private set; }
+
     /// <summary>True when the database did not answer the last time, so another node may have saved newer settings.</summary>
     public bool IsBehind { get; private set; }
 
@@ -61,6 +64,15 @@ internal sealed class AppConfigLoader(SettingFields fields, AppConfigProvider so
         }
     }
 
+    /// <summary>Refuses to save something on a node where it would not count.</summary>
+    /// <exception cref="AppException">Saved settings do not count here.</exception>
+    public void RequireStored(IAdministrationErrors errors)
+    {
+        if (!UseStored)
+            throw errors.Create(AdministrationError.InvalidInput, "Saved settings do not count on this server, so it takes no new ones. " +
+                "Administration:Settings:UseStored is false");
+    }
+
     public void Dispose() => _lock.Dispose();
 
     private async Task loadAsync(CancellationToken cancelToken)
@@ -77,7 +89,9 @@ internal sealed class AppConfigLoader(SettingFields fields, AppConfigProvider so
                 return;
 
             var rows = await db.StoredSettings.AsNoTracking().Where(s => s.Name != StoredSetting.Version).ToListAsync(cancelToken);
-            use(new SettingValues(fields.Groups, source.Others, rows.ToTexts()));
+            var stored = rows.ToTexts();
+            Logo = fields.TakeLogo(stored);
+            use(new SettingValues(fields.Groups, source.Others, stored));
             _version = version;
         }
         finally
