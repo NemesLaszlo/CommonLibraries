@@ -34,6 +34,22 @@ internal static class AuditChanges
         return json;
     }
 
+    /// <summary>
+    /// The filter of an export, without the parts that are not used. The text of a search stays out, because it is often the name of a
+    /// person.
+    /// </summary>
+    public static IEnumerable<AuditChange> OfFilter(string? search, params (string Field, object? Value)[] parts)
+    {
+        if (!string.IsNullOrWhiteSpace(search))
+            yield return AuditChange.WithoutValues("Search");
+        foreach (var (field, value) in parts)
+        {
+            var text = value is string[] texts ? string.Join(", ", texts) : value;
+            if (text is not (null or ""))
+                yield return new AuditChange(field, null, text);
+        }
+    }
+
     private static string write(IEnumerable<JsonObject> changes) =>
         new JsonArray([.. changes.Select(c => c.DeepClone())]).ToJsonString(options);
 

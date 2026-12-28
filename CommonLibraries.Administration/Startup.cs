@@ -64,7 +64,7 @@ public static class AdministrationStartup
         services.AddControllers().ConfigureApplicationPartManager(parts => parts.FeatureProviders.Add(new AdministrationControllerProvider()));
         services.AddSettingsPage(configuration, fields);
         services.AddAudit(kinds, fields);
-        ApiErrorsStartup.AddApiErrors(fields);
+        services.AddApiErrors(fields);
         services.AddLogFiles(configuration, logFolder);
         services.AddStatus();
         builder.AddCleanUp(configuration);

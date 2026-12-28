@@ -41,6 +41,8 @@ builder.Services.Common().AddMvcFilters(filters => filters
 
 The filters are for controllers. Minimal APIs and middleware need `UseExceptionHandler`.
 
+Administrators can read the errors on a [page of their own](administration-api-errors.md).
+
 `ExceptionsDTO.From(exception)` turns an exception and its inner exceptions into JSON. It holds stack traces, so use it for
 your own eyes only.
 

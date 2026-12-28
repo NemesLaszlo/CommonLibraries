@@ -40,7 +40,9 @@ internal sealed class AuditQueryService(IAdministrationDbContext db, IAccountsDb
 
     public async Task<IAsyncEnumerable<AuditRow>> ExportAsync(AuditFilterDTO filter, CancellationToken cancelToken)
     {
-        audit.Add(AdministrationAuditKind.AuditExported, changes: changesOf(filter));
+        audit.Add(AdministrationAuditKind.AuditExported, changes: AuditChanges.OfFilter(filter.Search,
+            (nameof(filter.Kinds), filter.Kinds.WithoutEmpty()), (nameof(filter.ActorId), filter.ActorId), (nameof(filter.AccountId), filter.AccountId),
+            (nameof(filter.From), filter.From.AsUtc()), (nameof(filter.To), filter.To.AsUtc())));
         await db.SaveChangesAsync(cancelToken);
         return entriesOf(filter).Select(row()).AsAsyncEnumerable();
     }
@@ -52,31 +54,26 @@ internal sealed class AuditQueryService(IAdministrationDbContext db, IAccountsDb
     private IQueryable<AuditEntry> entriesOf(AuditFilterDTO filter)
     {
         var entries = db.AuditEntries.AsNoTracking();
-        if (kindsOf(filter) is { Length: > 0 } kinds)
+        if (filter.Kinds.WithoutEmpty() is { Length: > 0 } kinds)
             entries = entries.Where(e => kinds.Contains(e.Kind));
         if (filter.ActorId is { } actor)
             entries = entries.Where(e => e.ActorId == actor);
         if (filter.AccountId is { } account)
             entries = entries.Where(e => e.AccountId == account);
-        if (utc(filter.From) is { } from)
+        if (filter.From.AsUtc() is { } from)
             entries = entries.Where(e => e.At >= from);
-        if (utc(filter.To) is { } to)
+        if (filter.To.AsUtc() is { } to)
             entries = entries.Where(e => e.At < to);
-        if (filter.Search?.Trim() is { Length: > 0 } search)
+        if (SearchText.Of(filter.Search) is { } search)
             entries = containing(entries, search);
         return filter.OrderByAsc
             ? entries.OrderBy(e => e.At).ThenBy(e => e.Id)
             : entries.OrderByDescending(e => e.At).ThenByDescending(e => e.Id);
     }
 
-    /// <summary>
-    /// Upper case does not count. Some databases know only the letters from A to Z when they make a text lower case, so the other letters
-    /// are also compared as they were typed.
-    /// </summary>
-    private IQueryable<AuditEntry> containing(IQueryable<AuditEntry> entries, string search)
+    private IQueryable<AuditEntry> containing(IQueryable<AuditEntry> entries, SearchText search)
     {
-        var lower = search.ToLowerInvariant();
-        var asTyped = string.Concat(search.Select(c => char.IsAsciiLetterUpper(c) ? char.ToLowerInvariant(c) : c));
+        var (lower, asTyped) = search;
 #pragma warning disable CA1304, CA1311, CA1862 // This becomes SQL, where there is no culture and no comparison to choose.
         var named = accounts.Accounts.Where(a => a.UserName.ToLower().Contains(lower) || a.UserName.ToLower().Contains(asTyped))
             .Select(a => (Guid?)a.Id);
@@ -85,30 +82,4 @@ internal sealed class AuditQueryService(IAdministrationDbContext db, IAccountsDb
             || e.Target!.ToLower().Contains(lower) || e.Target!.ToLower().Contains(asTyped));
 #pragma warning restore CA1304, CA1311, CA1862
     }
-
-    /// <summary>The filter for the audit. The text of a search stays out, because it is often the name of a person.</summary>
-    private static List<AuditChange> changesOf(AuditFilterDTO filter)
-    {
-        var changes = new List<AuditChange>();
-        if (!string.IsNullOrWhiteSpace(filter.Search))
-            changes.Add(AuditChange.WithoutValues(nameof(filter.Search)));
-        add(nameof(filter.Kinds), kindsOf(filter) is { Length: > 0 } kinds ? string.Join(", ", kinds) : null);
-        add(nameof(filter.ActorId), filter.ActorId);
-        add(nameof(filter.AccountId), filter.AccountId);
-        add(nameof(filter.From), utc(filter.From));
-        add(nameof(filter.To), utc(filter.To));
-        return changes;
-
-        void add(string field, object? value)
-        {
-            if (value != null)
-                changes.Add(new AuditChange(field, null, value));
-        }
-    }
-
-    // A query string such as "kinds=" has an empty one.
-    private static string[] kindsOf(AuditFilterDTO filter) => [.. filter.Kinds.Where(k => !string.IsNullOrEmpty(k))];
-
-    // ASP.NET Core has turned a time with an offset into UTC already.
-    private static DateTime? utc(DateTime? time) => time == null ? null : DateTime.SpecifyKind(time.Value, DateTimeKind.Utc);
 }

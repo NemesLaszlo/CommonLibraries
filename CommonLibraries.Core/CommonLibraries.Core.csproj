@@ -10,6 +10,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="CommonLibraries.Administration" />
     <InternalsVisibleTo Include="CommonLibraries.Tests" />
   </ItemGroup>
 

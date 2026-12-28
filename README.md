@@ -53,6 +53,7 @@ public Task<PaginationDTO<BookDTO>> Get([FromQuery] SimpleQueryInputDTO<BookOrde
 | People to sign in | Passwords, the directory of a company, Windows, Microsoft, Google and Okta, switched on in the settings | [Sign-in](docs/sign-in.md) |
 | To say who may do what | Permissions of your own that include others, one for each endpoint | [Permissions](docs/permissions.md) |
 | To know who changed what | An audit whose entries are saved with the change, with a search and a download | [Audit](docs/administration-audit.md) |
+| To know what went wrong for whom | The errors of the API on a page for administrators, stored in the background | [API errors](docs/administration-api-errors.md) |
 | Settings files that keep up | New settings are added to the `appsettings.json` of an installation, with their comments | [Settings](docs/settings.md) |
 
 ## How it fits together

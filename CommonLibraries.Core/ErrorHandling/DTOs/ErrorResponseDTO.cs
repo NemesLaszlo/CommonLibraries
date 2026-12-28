@@ -2,7 +2,7 @@ namespace CommonLibraries.Core.ErrorHandling.DTOs;
 
 /// <summary>The body of every failed response.</summary>
 /// <typeparam name="TError">The application's error codes.</typeparam>
-public class ErrorResponseDTO<TError> where TError : Enum
+public class ErrorResponseDTO<TError> : IErrorResponse where TError : Enum
 {
     /// <summary>Identifies the request in the logs.</summary>
     public string? RequestId { get; init; }
@@ -15,4 +15,6 @@ public class ErrorResponseDTO<TError> where TError : Enum
 
     /// <summary>Anything else the caller needs, such as the fields that were invalid.</summary>
     public object? Details { get; set; }
+
+    string IErrorResponse.Code => Error.ToString();
 }

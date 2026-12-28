@@ -1,6 +1,5 @@
 using CommonLibraries.Accounts.Services.Sessions;
 using CommonLibraries.Administration.Models.Audit;
-using CommonLibraries.AspNetCore.Filters;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -22,11 +21,11 @@ internal sealed class AuditService(IAdministrationDbContext db, AuditKinds kinds
             At = clock.GetUtcNow().UtcDateTime,
             Kind = kind.ToString(),
             ActorId = actor == null ? SignedInUser.AccountOf(request?.User) : actor.AccountId,
-            ActorName = column(actor?.Name, AuditEntry.ActorNameLength),
+            ActorName = actor?.Name?.ToColumn(AuditEntry.ActorNameLength),
             AccountId = accountId,
-            Target = column(target, AuditEntry.TargetLength),
+            Target = target?.ToColumn(AuditEntry.TargetLength),
             Server = server.Value,
-            RequestId = column(request?.TraceIdentifier, AuditEntry.RequestIdLength),
+            RequestId = request?.TraceIdentifier.ToColumn(AuditEntry.RequestIdLength),
             Changes = AuditChanges.ToJson(changes)
         });
     }
@@ -52,6 +51,4 @@ internal sealed class AuditService(IAdministrationDbContext db, AuditKinds kinds
         return new AuditChange(name, entry.State == EntityState.Added ? null : property.OriginalValue,
             entry.State == EntityState.Deleted ? null : property.CurrentValue);
     }
-
-    private static string? column(string? text, int length) => text == null ? null : RequestUrlRedactor.EncodeControlCharacters(text).Cut(length);
 }
