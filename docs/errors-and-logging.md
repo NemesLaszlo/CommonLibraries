@@ -39,6 +39,15 @@ builder.Services.Common().AddMvcFilters(filters => filters
 - Errors below 500 are logged as warnings, others as errors with their stack trace. A caller that closes the connection is
   not an error.
 
+`[PlainText]` on a property refuses control characters, which nobody can see. PostgreSQL stores no text with the character zero, and a
+line break in a title can add a header to an email. A text of several lines needs `[PlainText(AllowLines = true)]`.
+
+```csharp
+using CommonLibraries.Core.Validation;
+
+public record NewPost([property: PlainText, StringLength(100)] string Title, [property: PlainText(AllowLines = true)] string Text);
+```
+
 The filters are for controllers. Minimal APIs and middleware need `UseExceptionHandler`.
 
 `ExceptionsDTO.From(exception)` turns an exception and its inner exceptions into JSON. It holds stack traces, so use it for
@@ -83,6 +92,18 @@ Not recognised are a credential in the path of a URL or in free text, and everyt
 message (`$"Calling {url}"`) and the text of an exception.
 
 `RequestUrlRedactor` and `RequestHeaderRedactor` do the same for your own log lines.
+
+**The same message with every request.** While a cache is away, each request could log the same warning. `LogLimit` lets it through
+once in a while:
+
+```csharp
+using CommonLibraries.Core.Helpers;
+
+private readonly LogLimit _warning = new(TimeSpan.FromMinutes(1), TimeProvider.System); // in a singleton
+
+if (_warning.MayWrite())
+    log.LogWarning(ex, "The cache does not answer");
+```
 
 **Levels at run time.** `ILogHelperService` changes the lowest level without a restart, for the application, for
 `Microsoft` or for `System`. The last two start with the level of the application when they have none of their own:
