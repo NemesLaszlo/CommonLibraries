@@ -245,7 +245,7 @@ public class ProviderAccountsTests(DatabaseEngine engine)
             Assert.That(again.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That(await browser.LoginsAsync(), Is.EqualTo("[]"));
         Assert.That(await other.SignInAsync(), Is.EqualTo(failed("newUsersNotAllowed")));
-        Assert.That(await eventsAsync(), Is.EqualTo(["LoginLinked self", "LoginUnlinked self"]), "one for each change");
+        Assert.That(await eventsAsync(), Is.EqualTo(["LoginLinked self at google", "LoginUnlinked self at google"]), "one for each change");
     }
 
     [Test]
@@ -264,7 +264,7 @@ public class ProviderAccountsTests(DatabaseEngine engine)
         using var refused = await browser.SendAsync(HttpMethod.Delete, "api/account/logins/google");
         Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError));
         Assert.That(await browser.LoginsAsync(), Is.EqualTo("""[{"provider":"google"}]"""));
-        Assert.That(await eventsAsync(), Is.EqualTo(["LoginLinked self"]));
+        Assert.That(await eventsAsync(), Is.EqualTo(["LoginLinked self at google"]));
     }
 
     [Test]
@@ -297,7 +297,7 @@ public class ProviderAccountsTests(DatabaseEngine engine)
         }
         var pages = await Task.WhenAll(browsers.Zip(atGoogle, (browser, there) => browser.ComeBackAsync(there)));
         Assert.That(pages.Order(StringComparer.Ordinal), Is.EqualTo(new[] { "/profile" }.Concat(Enumerable.Repeat("/profile?provider=google&error=alreadyLinked", 5))));
-        Assert.That(await eventsAsync(), Is.EqualTo(["LoginLinked self"]));
+        Assert.That(await eventsAsync(), Is.EqualTo(["LoginLinked self at google"]));
         foreach (var browser in browsers)
             browser.Dispose();
     }
@@ -362,7 +362,7 @@ public class ProviderAccountsTests(DatabaseEngine engine)
         _broken.Kind = null;
         Assert.That(await resetAsync(), Is.EqualTo(HttpStatusCode.NoContent));
         Assert.That(await db.AccountLogins.AnyAsync(), Is.False);
-        Assert.That(await eventsAsync(), Is.EqualTo(["LoginUnlinked nobody", "LoginUnlinked nobody"]));
+        Assert.That(await eventsAsync(), Is.EqualTo(["LoginUnlinked nobody at google", "LoginUnlinked nobody at okta"]));
 
         async Task<HttpStatusCode> resetAsync()
         {

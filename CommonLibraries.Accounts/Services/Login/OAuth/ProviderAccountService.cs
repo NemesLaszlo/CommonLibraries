@@ -61,7 +61,8 @@ internal sealed class ProviderAccountService(IAccountsDbContext db, IExternalAcc
             return ProviderLoginError.AlreadyLinked;
         db.AccountLogins.Add(identity.LoginOf(accountId));
         await db.SaveChangesAsync(cancelToken);
-        await events.RaiseAsync(new AccountEvent(AccountEventKind.LoginLinked, accountId) { ActorId = accountId }, cancelToken);
+        await events.RaiseAsync(new AccountEvent(AccountEventKind.LoginLinked, accountId) { ActorId = accountId, Provider = identity.Provider },
+            cancelToken);
         await db.SaveChangesAsync(cancelToken);
         await transaction.CommitAsync(cancelToken);
         return null;

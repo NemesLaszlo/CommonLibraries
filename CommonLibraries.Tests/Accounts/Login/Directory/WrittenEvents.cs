@@ -13,7 +13,8 @@ public class WrittenEvents(AccountsTestDbContext db, BrokenAudit broken) : IAcco
         var actor = accountEvent.ActorId == null ? "nobody" : "self";
         var changes = accountEvent.PermissionsAdded.Select(p => $" +{p}").Concat(accountEvent.PermissionsRemoved.Select(p => $" -{p}"));
         var source = accountEvent.PermissionSource == null ? "" : $" by {accountEvent.PermissionSource}";
-        db.Members.Add(new Member { AccountId = accountEvent.AccountId, City = $"{accountEvent.Kind} {actor}{string.Concat(changes)}{source}" });
+        var provider = accountEvent.Provider == null ? "" : $" at {accountEvent.Provider}";
+        db.Members.Add(new Member { AccountId = accountEvent.AccountId, City = $"{accountEvent.Kind} {actor}{string.Concat(changes)}{source}{provider}" });
         return Task.CompletedTask;
     }
 }

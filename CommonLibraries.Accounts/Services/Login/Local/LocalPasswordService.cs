@@ -46,9 +46,11 @@ internal sealed class LocalPasswordService(IAccountsDbContext db, IPasswordCheck
 
     private async Task removeLoginsAsync(Guid accountId, CancellationToken cancelToken)
     {
-        var removed = await db.AccountLogins.Where(l => l.AccountId == accountId).ExecuteDeleteAsync(cancelToken);
-        for (var i = 0; i < removed; i++)
-            await events.RaiseAsync(new AccountEvent(AccountEventKind.LoginUnlinked, accountId), cancelToken);
+        var logins = db.AccountLogins.Where(l => l.AccountId == accountId);
+        var providers = await logins.Select(l => l.Provider).ToArrayAsync(cancelToken);
+        await logins.ExecuteDeleteAsync(cancelToken);
+        foreach (var provider in providers)
+            await events.RaiseAsync(new AccountEvent(AccountEventKind.LoginUnlinked, accountId) { Provider = provider }, cancelToken);
         await db.SaveChangesAsync(cancelToken);
     }
 
