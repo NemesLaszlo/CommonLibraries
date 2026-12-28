@@ -10,6 +10,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `appsettings.sample.json` in **CommonLibraries.AspNetCore** and **CommonLibraries.Caching**: every setting with its possible
   values, its default and an example, to copy into an application.
 
+### Changed
+
+- `ConfigureStandardLogging` also uses the parts of Serilog that an application registers as services: sinks, enrichers, filters
+  and destructuring policies. Credentials are redacted before a sink sees them, and the levels of the settings stay in charge.
+
 ### Fixed
 
 - An empty list in `Serilog:WriteTo` logs to the console, as a missing one does. Before, nothing was logged.

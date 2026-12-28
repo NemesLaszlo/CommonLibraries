@@ -64,6 +64,9 @@ target:
 }
 ```
 
+A sink that is registered as a service, `AddSingleton<ILogEventSink>(...)`, gets the log too. That is how the
+[log files for administrators](administration-log-files.md) are written.
+
 Every line of a request has its id in the property `RequestId`. Lines of a job have the id or the name of the job there.
 
 **Credentials.** The values of query parameters and headers are written as `***` when the name tells that they are

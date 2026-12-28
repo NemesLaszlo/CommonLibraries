@@ -28,17 +28,20 @@ public partial class CommonAppBuilder
     }
 
     /// <summary>
-    /// Logs with Serilog, set up by the section <c>Serilog</c>, or to the console when it names no target. Credentials in the
-    /// URLs of requests are replaced, and <see cref="ILogHelperService"/> can change the levels while the application runs.
+    /// Logs with Serilog, set up by the section <c>Serilog</c>, or to the console when it names no target, and besides to every
+    /// <c>ILogEventSink</c> among the services. Credentials in the URLs of requests are replaced, and <see cref="ILogHelperService"/>
+    /// can change the levels while the application runs.
     /// </summary>
     public void ConfigureStandardLogging()
     {
         var levels = new LogHelperService(builder.Configuration);
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddSingleton<ILogHelperService>(levels);
-        builder.Host.UseSerilog((context, logger) =>
+        builder.Host.UseSerilog((context, services, logger) =>
         {
+            // What comes from the services goes first, so that it neither replaces the levels nor adds a value behind the redaction.
             logger.ReadFrom.Configuration(context.Configuration)
+                .ReadFrom.Services(services)
                 .MinimumLevel.ControlledBy(levels.SwitchOf(LogChannel.Default))
                 .MinimumLevel.Override(nameof(LogChannel.Microsoft), levels.SwitchOf(LogChannel.Microsoft))
                 .MinimumLevel.Override(nameof(LogChannel.System), levels.SwitchOf(LogChannel.System))

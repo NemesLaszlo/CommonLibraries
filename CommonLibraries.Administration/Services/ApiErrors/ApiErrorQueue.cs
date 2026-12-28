@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using CommonLibraries.Administration.Models.ApiErrors;
+using CommonLibraries.Administration.Services.Status;
 using CommonLibraries.Administration.Settings;
 using Microsoft.Extensions.Options;
 
@@ -13,8 +14,6 @@ internal sealed class ApiErrorQueue(IOptions<ApiErrorSettings> settings, TimePro
 {
     public const int Capacity = 1000;
 
-    private const int MinutesOfAnHour = 60;
-
     // One account with a broken page must not hide the errors of all others.
     private const int PartOfOneAccount = 3;
 
@@ -22,7 +21,7 @@ internal sealed class ApiErrorQueue(IOptions<ApiErrorSettings> settings, TimePro
     private readonly Channel<ApiError> _errors = Channel.CreateBounded<ApiError>(Capacity);
     private readonly Lock _lock = new();
     private readonly Dictionary<Guid, int> _ofAccounts = [];
-    private readonly (long Minute, long Count)[] _lost = new (long, long)[MinutesOfAnHour];
+    private readonly HourCounter _lost = new(clock);
     private long _minute;
     private int _inThisMinute;
     private long _lostSinceReport;
@@ -67,22 +66,13 @@ internal sealed class ApiErrorQueue(IOptions<ApiErrorSettings> settings, TimePro
     {
         lock (_lock)
         {
-            var minute = minuteNow();
-            ref var lost = ref _lost[minute % MinutesOfAnHour];
-            lost = (minute, (lost.Minute == minute ? lost.Count : 0) + count);
+            _lost.Add(count);
             _lostSinceReport += count;
         }
     }
 
     /// <summary>How many errors of the last hour are not in the database.</summary>
-    public long LostInLastHour()
-    {
-        lock (_lock)
-        {
-            var hourAgo = minuteNow() - MinutesOfAnHour;
-            return _lost.Where(l => l.Minute > hourAgo).Sum(l => l.Count);
-        }
-    }
+    public long LostInLastHour() => _lost.Total();
 
     /// <summary>How many errors were lost since the last call.</summary>
     public long TakeLost()

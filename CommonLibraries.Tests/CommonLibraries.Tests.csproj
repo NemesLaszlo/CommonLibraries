@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <!-- Infrastructure/Program.cs, for a test that needs a second process. -->
+    <GenerateProgramFile>false</GenerateProgramFile>
     <!-- Tests need no documentation; the file is still created for the analyzer of unused usings. -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
