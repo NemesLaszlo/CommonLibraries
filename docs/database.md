@@ -120,3 +120,18 @@ await db.Populate(recordsPerTable: 10_000, uniqueRecords: 500, logger);
 Tables are filled in the order of their references. Keys and unique columns are different for each row, references are
 picked at random, and the other values are used again after 500 rows, which keeps it fast. It works with any `DbContext` through
 `PopulateWithRandomData`.
+
+Random values know nothing of check constraints. For columns that one compares or limits, the entity gives values of its own,
+next to the constraint. Here the total of an order is a sum:
+
+```csharp
+builder.ToTable(t => t.HasCheckConstraint("CK_Orders_Total", "Total > 0 AND Total = Subtotal + DeliveryPrice"));
+builder.CorrectInPopulate(order =>
+{
+    order.Subtotal = Math.Max(order.Subtotal, 1);
+    order.Total = order.Subtotal + order.DeliveryPrice;
+});
+```
+
+It changes each random row before it is saved. Keys, references and unique columns have to stay as they are. A table for
+which random rows make no sense, such as one of keys, stays empty with `builder.LeaveOutOfPopulate()`.
