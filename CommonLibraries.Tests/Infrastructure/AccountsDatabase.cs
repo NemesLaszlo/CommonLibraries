@@ -58,7 +58,8 @@ internal sealed class AccountsDatabase(DatabaseEngine engine = DatabaseEngine.Sq
         UserNameKey = ComparisonForm.Of(name),
         DisplayName = name,
         EmailKey = emailKey,
-        ReservedEmailKey = reservedEmailKey
+        ReservedEmailKey = reservedEmailKey,
+        Created = new DateTime(2026, 5, 1, 12, 0, 0, DateTimeKind.Utc)
     };
 
     public ValueTask DisposeAsync() => _database.DisposeAsync();

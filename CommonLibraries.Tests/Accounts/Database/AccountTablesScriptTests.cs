@@ -32,6 +32,7 @@ public class AccountTablesScriptTests
             [DisplayName] nvarchar(256) NOT NULL,
             [PasswordHash] nvarchar(500) NULL,
             [Disabled] bit NOT NULL,
+            [Created] datetime2 NOT NULL,
             [LastDirectoryCheck] datetime2 NULL,
             CONSTRAINT [PK_Accounts] PRIMARY KEY ([Id])
         );

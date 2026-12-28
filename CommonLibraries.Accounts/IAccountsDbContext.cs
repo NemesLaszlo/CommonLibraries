@@ -5,7 +5,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CommonLibraries.Accounts;
 
-/// <summary>Implemented by the application's context, so accounts are stored in its database. The application adds the migration.</summary>
+/// <summary>
+/// Implemented by the application's context, so accounts are stored in its database. The application adds the migration. It may read the
+/// tables, for example <see cref="Account.Created"/> and <see cref="AccountLogins"/> for a download of one's own data. Changes go through
+/// the services, which also end sessions and raise the <see cref="Services.Accounts.AccountEvent"/>.
+/// </summary>
 public interface IAccountsDbContext : IDbContext
 {
     /// <summary>The users.</summary>

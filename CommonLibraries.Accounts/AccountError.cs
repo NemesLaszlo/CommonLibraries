@@ -40,5 +40,8 @@ public enum AccountError
     EmailTaken,
 
     /// <summary>Too many registrations or requests for emails from this client; it has to wait (429).</summary>
-    TooManyRequests
+    TooManyRequests,
+
+    /// <summary>This is the last administrator, and there has to be one (409).</summary>
+    LastAdministrator
 }

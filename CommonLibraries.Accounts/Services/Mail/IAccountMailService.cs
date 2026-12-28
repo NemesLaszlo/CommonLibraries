@@ -10,8 +10,8 @@ internal interface IAccountMailService
     bool CanSendLinks { get; }
 
     /// <summary>
-    /// Sends the link that proves the address of an account, after the answer to the request. Does nothing when no emails can be
-    /// sent.
+    /// Sends the link that proves the address of an account, after the answer to the request. When another account has confirmed the
+    /// address, the email explains that instead. Does nothing when no emails can be sent.
     /// </summary>
     void SendConfirmation(HttpRequest request, Guid accountId);
 

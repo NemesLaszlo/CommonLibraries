@@ -31,7 +31,7 @@ internal sealed class AccountErrors<TError> : IAccountErrors where TError : stru
         AccountError.NotFound => StatusCodes.Status404NotFound,
         // A wrong password is not 401, because that tells a page that its session has ended.
         AccountError.InvalidInput or AccountError.WrongPassword or AccountError.InvalidToken => StatusCodes.Status400BadRequest,
-        AccountError.UserNameTaken or AccountError.EmailTaken => StatusCodes.Status409Conflict,
+        AccountError.UserNameTaken or AccountError.EmailTaken or AccountError.LastAdministrator => StatusCodes.Status409Conflict,
         AccountError.TooManyRequests => StatusCodes.Status429TooManyRequests,
         _ => throw new ArgumentOutOfRangeException(nameof(error), error, "This error has no status code.")
     };

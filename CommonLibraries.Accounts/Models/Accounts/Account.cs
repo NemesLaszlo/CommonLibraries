@@ -44,6 +44,9 @@ public class Account : DbModel<Account>
     /// <summary>True when the user may not sign in.</summary>
     public bool Disabled { get; set; }
 
+    /// <summary>When the account was created (UTC).</summary>
+    public DateTime Created { get; set; }
+
     /// <summary>When the directory last answered for this user (UTC).</summary>
     public DateTime? LastDirectoryCheck { get; set; }
 

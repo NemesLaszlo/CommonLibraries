@@ -121,6 +121,7 @@ public class LocalLoginTests(DatabaseEngine engine)
         using var taken = await register(app, "ADA");
         Assert.That(taken.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         await using var db = _database.Open();
+        Assert.That(await db.Accounts.Select(a => a.Created).SingleAsync(), Is.EqualTo(DateTime.UtcNow).Within(1).Minutes);
         Assert.That(await eventsOf(db), Is.EqualTo(["Created self []"]));
     }
 

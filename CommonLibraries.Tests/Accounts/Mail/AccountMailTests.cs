@@ -2,6 +2,7 @@ using System.Net;
 using CommonLibraries.Accounts.Models.Accounts;
 using CommonLibraries.Accounts.Models.Login;
 using CommonLibraries.Accounts.Services.Login.Local;
+using CommonLibraries.Accounts.Services.Mail;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
@@ -162,13 +163,48 @@ public class AccountMailTests(DatabaseEngine engine)
     public async Task An_address_of_many_accounts_gets_at_most_five_emails()
     {
         await using var app = await start();
-        for (var i = 0; i < 7; i++)
-            await add($"user{i}", "same@example.com");
+        // The oldest comes last in the order of the database: by its key, a stranger could push it out with accounts made later.
+        var names = Enumerable.Range(0, 7).Select(i => $"user{i}").OrderByDescending(ComparisonForm.Of, StringComparer.Ordinal).ToArray();
+        foreach (var name in names)
+            await add(name, "same@example.com");
+        await using (var db = _database.Open())
+            foreach (var (i, name) in names.Index())
+                await db.Accounts.Where(a => a.UserName == name).ExecuteUpdateAsync(set => set.SetProperty(a => a.Created, a => a.Created.AddDays(i)));
         await post(app, "password/forgot", new { userNameOrEmail = "same@example.com" });
         await add("last", "last@example.com");
         await post(app, "password/forgot", new { userNameOrEmail = "last" });
         await tokenOf("reset", "last@example.com", "last");
-        Assert.That(_mail.Sent, Has.Count.EqualTo(6));
+        Assert.That(_mail.Sent.Select(m => m.Mail.UserName), Is.EqualTo([.. names.Take(5), "last"]));
+    }
+
+    [Test]
+    public async Task Whoever_takes_the_address_of_somebody_else_gets_an_explanation_there([Values("change", "register", "resend")] string how)
+    {
+        await using var app = await start(new() { ["Local:RequireConfirmedEmail"] = "true" });
+        await add("ada", "Ada@example.com", confirmed: true);
+        var ben = how == "register" ? null : await add("ben", how == "resend" ? "ada@example.com" : "ben@example.com");
+        // The answers are those that everybody gets, or strangers could ask who has an account.
+        if (how == "register")
+            Assert.That(await post(app, "register", new { userName = "ben", email = "ada@example.com", password = Password }), Is.EqualTo(HttpStatusCode.Accepted));
+        else if (how == "resend")
+            Assert.That(await post(app, "email/resend", new { userNameOrEmail = "ben" }), Is.EqualTo(HttpStatusCode.NoContent));
+        else
+        {
+            using var changed = await app.SendJsonAsync(HttpMethod.Put, "api/account/email", new { email = "ada@example.com", password = Password },
+                await app.SignInAsync(ben!.Id));
+            Assert.That(changed.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        }
+        Assert.That(() => _mail.Sent, Has.Count.EqualTo(1).After(5000, 50));
+        // The other name was typed by whoever asked, so it is not in the email.
+        Assert.That(_mail.Sent.Single(), Is.EqualTo(("taken", new AccountMail("Ada@example.com", "ada", "ada", Address))));
+        Assert.That(_log.Text, Does.Contain("cannot confirm its email address").And.Not.Contain("ada@example.com").IgnoreCase);
+
+        // Once ada has another address, ben can have this one.
+        await using (var db = _database.Open())
+            await db.Accounts.Where(a => a.UserName == "ada").ExecuteUpdateAsync(set => set.SetProperty(a => a.ReservedEmailKey, (string?)null)
+                .SetProperty(a => a.EmailKey, (string?)null).SetProperty(a => a.Email, (string?)null));
+        await post(app, "email/resend", new { userNameOrEmail = "ben" });
+        await tokenOf("confirm", "ada@example.com", "ben");
     }
 
     [Test]

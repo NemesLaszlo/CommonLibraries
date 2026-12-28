@@ -25,4 +25,12 @@ public interface IAccountMailSender
 
     /// <summary>Sends the link to a new password.</summary>
     Task SendResetPasswordAsync(AccountMail mail, CancellationToken cancelToken);
+
+    /// <summary>
+    /// Explains why no link comes: somebody gave this address to another account, but the account in <paramref name="mail"/> has
+    /// confirmed it, and an address can belong to one account only. The answer to the request says nothing, or strangers could find out who
+    /// has an account. The text should say that nothing has changed, and what to do: sign in with this user name, or, to use the address for
+    /// the other account, change it here first and then ask for the link again. The link leads to the start page.
+    /// </summary>
+    Task SendEmailTakenAsync(AccountMail mail, CancellationToken cancelToken);
 }

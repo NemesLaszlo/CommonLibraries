@@ -134,6 +134,8 @@ public static class AccountsStartup
         services.AddScoped<IAccountEventService, AccountEventService>();
         services.AddScoped<IAccountCreationService, AccountCreationService>();
         services.AddScoped<IAccountTokenService, AccountTokenService>();
+        services.AddScoped<IAccountQueryService, AccountQueryService>();
+        services.AddScoped<IAccountAdministrationService, AccountAdministrationService>();
         services.AddScoped<IAccountEmailService, AccountEmailService>();
         services.AddScoped<IPasswordCheckService, PasswordCheckService>();
         services.AddScoped<ILocalAccountService, LocalAccountService>();

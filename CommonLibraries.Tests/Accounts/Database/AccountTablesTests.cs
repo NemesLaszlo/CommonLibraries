@@ -131,10 +131,11 @@ public class AccountTablesTests(DatabaseEngine engine)
     {
         await _database.MigrateAsync();
         var saved = AccountsDatabase.NewAccount("ada");
-        saved.LastDirectoryCheck = noon;
+        (saved.Created, saved.LastDirectoryCheck) = (noon, noon);
         await _database.AddAsync(saved, new AccountState { Name = "one", Changed = noon });
         await using var db = _database.Open();
-        var times = new[] { (await db.Accounts.SingleAsync()).LastDirectoryCheck!.Value, (await db.AccountStates.SingleAsync()).Changed };
+        var account = await db.Accounts.SingleAsync();
+        var times = new[] { account.Created, account.LastDirectoryCheck!.Value, (await db.AccountStates.SingleAsync()).Changed };
         Assert.That(times.Select(t => (t, t.Kind)), Is.All.EqualTo((noon, DateTimeKind.Utc)));
         Assert.That(await db.AccountStates.CountAsync(s => s.Changed <= noon), Is.EqualTo(1));
     }

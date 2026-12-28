@@ -55,7 +55,8 @@ internal sealed class AccountCreationService(IAccountsDbContext db, IAccountEven
             Email = email,
             EmailKey = email == null ? null : ComparisonForm.Of(email),
             DisplayName = string.IsNullOrWhiteSpace(account.DisplayName) ? account.UserName : account.DisplayName.Trim(),
-            PasswordHash = account.PasswordHash
+            PasswordHash = account.PasswordHash,
+            Created = clock.GetUtcNow().UtcDateTime
         });
         if (isFirst)
             db.AccountPermissions.Add(new AccountPermission

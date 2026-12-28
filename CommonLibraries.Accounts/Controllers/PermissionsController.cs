@@ -10,6 +10,7 @@ namespace CommonLibraries.Accounts.Controllers;
 [ApiController]
 [Route("api/account/permissions")]
 [Authorize(AppPermissions.UserReader, AuthenticationSchemes = SignedInUser.Scheme)]
+[AllowIncompleteProfile]
 internal sealed class PermissionsController(AppPermissions permissions) : ControllerBase
 {
     /// <summary>All permissions, in the order of the enum.</summary>
