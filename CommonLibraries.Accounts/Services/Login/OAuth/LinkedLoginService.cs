@@ -8,8 +8,8 @@ using Microsoft.Extensions.Options;
 
 namespace CommonLibraries.Accounts.Services.Login.OAuth;
 
-internal sealed class LinkedLoginService(IAccountsDbContext db, DirectoryStatus directory, IOptions<LoginSettings> login,
-    IAccountErrors errors) : ILinkedLoginService
+internal sealed class LinkedLoginService(IAccountsDbContext db, IAccountEventService events, DirectoryStatus directory,
+    IOptions<LoginSettings> login, IAccountErrors errors) : ILinkedLoginService
 {
     public Task<string[]> ReadAsync(Guid accountId, CancellationToken cancelToken) =>
         ofAccount(accountId).Select(l => l.Provider).OrderBy(p => p).ToArrayAsync(cancelToken);
@@ -30,6 +30,8 @@ internal sealed class LinkedLoginService(IAccountsDbContext db, DirectoryStatus 
         if (!staysOpen)
             throw errors.Create(AccountError.NotAllowed, "This is the only way to sign in to this account. Link another login first");
         await ofAccount(accountId).Where(l => l.Provider == provider).ExecuteDeleteAsync(cancelToken);
+        await events.RaiseAsync(new AccountEvent(AccountEventKind.LoginUnlinked, accountId) { ActorId = accountId }, cancelToken);
+        await db.SaveChangesAsync(cancelToken);
         await transaction.CommitAsync(cancelToken);
     }
 

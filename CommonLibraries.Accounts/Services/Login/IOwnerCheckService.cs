@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using CommonLibraries.Accounts.Services.Accounts;
 
 namespace CommonLibraries.Accounts.Services.Login;
 
@@ -10,7 +11,8 @@ internal interface IOwnerCheckService
 {
     /// <summary>
     /// Asks for the password again. An account that has none here needs a sign-in in the last five minutes instead: at the directory or
-    /// the provider, the person has just shown who they are.
+    /// the provider, the person has just shown who they are. What this allows looks once more, after <see cref="AccountLock"/>, whether the
+    /// session is still open: a new password ends it.
     /// </summary>
     /// <param name="user">The signed-in user.</param>
     /// <param name="password">The password, when the account has one. A wrong one counts as a failed login.</param>

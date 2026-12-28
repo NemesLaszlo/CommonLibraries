@@ -25,13 +25,15 @@ public class ProviderAccountsTests(DatabaseEngine engine)
 
     private AccountsDatabase _database = null!;
     private BeforeTransaction _race = null!;
+    private BrokenAudit _broken = null!;
     private StandInDirectory _directory = null!;
 
     [OneTimeSetUp]
     public void NeedServer() => EngineDatabase.NeedServer(engine);
 
     [SetUp]
-    public void Start() => (_database, _race, _directory) = (new AccountsDatabase(engine), new BeforeTransaction(), new StandInDirectory());
+    public void Start() => (_database, _race, _broken, _directory) =
+        (new AccountsDatabase(engine), new BeforeTransaction(), new BrokenAudit(), new StandInDirectory());
 
     [TearDown]
     public async Task Stop() => await _database.DisposeAsync();
@@ -243,6 +245,26 @@ public class ProviderAccountsTests(DatabaseEngine engine)
             Assert.That(again.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That(await browser.LoginsAsync(), Is.EqualTo("[]"));
         Assert.That(await other.SignInAsync(), Is.EqualTo(failed("newUsersNotAllowed")));
+        Assert.That(await eventsAsync(), Is.EqualTo(["LoginLinked self", "LoginUnlinked self"]), "one for each change");
+    }
+
+    [Test]
+    public async Task Without_its_event_a_login_is_neither_linked_nor_removed()
+    {
+        await using var app = await startAsync();
+        await addAsync("ada");
+        using var browser = app.OpenBrowser("ada-1");
+        await browser.EnterAsync("ada", Password);
+        _broken.Kind = AccountEventKind.LoginLinked;
+        Assert.That(await browser.LinkAsync(Password), Is.EqualTo("/profile?provider=google&error=failed"));
+        Assert.That(await browser.LoginsAsync(), Is.EqualTo("[]"));
+
+        _broken.Kind = AccountEventKind.LoginUnlinked;
+        Assert.That(await browser.LinkAsync(Password), Is.EqualTo("/profile"));
+        using var refused = await browser.SendAsync(HttpMethod.Delete, "api/account/logins/google");
+        Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError));
+        Assert.That(await browser.LoginsAsync(), Is.EqualTo("""[{"provider":"google"}]"""));
+        Assert.That(await eventsAsync(), Is.EqualTo(["LoginLinked self"]));
     }
 
     [Test]
@@ -275,6 +297,7 @@ public class ProviderAccountsTests(DatabaseEngine engine)
         }
         var pages = await Task.WhenAll(browsers.Zip(atGoogle, (browser, there) => browser.ComeBackAsync(there)));
         Assert.That(pages.Order(StringComparer.Ordinal), Is.EqualTo(new[] { "/profile" }.Concat(Enumerable.Repeat("/profile?provider=google&error=alreadyLinked", 5))));
+        Assert.That(await eventsAsync(), Is.EqualTo(["LoginLinked self"]));
         foreach (var browser in browsers)
             browser.Dispose();
     }
@@ -295,17 +318,57 @@ public class ProviderAccountsTests(DatabaseEngine engine)
     }
 
     [Test]
-    public async Task A_link_does_not_outlive_the_session_that_a_new_password_ends()
+    public async Task A_link_does_not_outlive_the_session_that_a_new_password_ends([Values] bool isAtOnce)
     {
         await using var app = await startAsync(race: true);
         await addAsync("ada");
-        using var browser = app.OpenBrowser("ada-1");
-        await browser.EnterAsync("ada", Password);
-        var there = await browser.BeginLinkAsync(Password);
+        using var stranger = app.OpenBrowser("stranger-1");
+        await stranger.EnterAsync("ada", Password);
+        using var owner = app.OpenBrowser("ada-1");
+        await owner.EnterAsync("ada", Password);
+        var there = await stranger.BeginLinkAsync(Password);
+        if (isAtOnce)
+            _race.Action = changePasswordAsync;
+        else
+            await changePasswordAsync();
+        Assert.That(await stranger.ComeBackAsync(there), Is.EqualTo("/profile?provider=google&error=expired"));
+        Assert.That(await owner.LoginsAsync(), Is.EqualTo("[]"));
+        Assert.That(await eventsAsync(), Is.Empty);
+
+        async Task changePasswordAsync()
+        {
+            using var changed = await owner.SendAsync(HttpMethod.Put, "api/account/password", new { password = Password, newPassword = "battery staple" });
+            Assert.That(changed.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        }
+    }
+
+    [Test]
+    public async Task A_reset_that_proves_the_address_says_that_it_removes_the_logins()
+    {
+        await using var app = await startAsync();
+        var ada = AccountsDatabase.NewAccount("ada", ComparisonForm.Of("ada@example.com"));
+        await _database.AddAsync(ada);
+        await linkAsync(ada, "stranger-1");
+        await linkAsync(ada, "stranger-2", "okta");
+        string token;
+        await using (var scope = app.App.Services.CreateAsyncScope())
+            token = await scope.ServiceProvider.GetRequiredService<IAccountTokenService>()
+                .CreateAsync(ada.Id, AccountTokenPurpose.ResetPassword, ada.EmailKey, default);
         await using var db = _database.Open();
-        _race.Action = () => db.AccountSessions.ExecuteUpdateAsync(set => set.SetProperty(s => s.Revoked, DateTime.UtcNow));
-        Assert.That(await browser.ComeBackAsync(there), Is.EqualTo("/profile?provider=google&error=expired"));
+        _broken.Kind = AccountEventKind.LoginUnlinked;
+        Assert.That(await resetAsync(), Is.EqualTo(HttpStatusCode.InternalServerError));
+        Assert.That(await db.AccountLogins.CountAsync(), Is.EqualTo(2));
+
+        _broken.Kind = null;
+        Assert.That(await resetAsync(), Is.EqualTo(HttpStatusCode.NoContent));
         Assert.That(await db.AccountLogins.AnyAsync(), Is.False);
+        Assert.That(await eventsAsync(), Is.EqualTo(["LoginUnlinked nobody", "LoginUnlinked nobody"]));
+
+        async Task<HttpStatusCode> resetAsync()
+        {
+            using var answer = await app.App.PostAsync("api/account/password/reset", new { token, newPassword = "battery staple" });
+            return answer.StatusCode;
+        }
     }
 
     [Test]
@@ -372,7 +435,7 @@ public class ProviderAccountsTests(DatabaseEngine engine)
     {
         var app = await PeopleTestApp.StartAsync(_database, ProviderTestApp.On("Google", $"AllowNewUsers={allowsNewUsers}") + settings, services =>
         {
-            services.AddSingleton<BrokenAudit>();
+            services.AddSingleton(_broken);
             services.AddScoped<IAccountEvents, WrittenEvents>();
             if (race)
                 services.ConfigureDbContext<AccountsTestDbContext>(o => o.AddInterceptors(_race));

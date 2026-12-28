@@ -14,8 +14,8 @@ namespace CommonLibraries.Accounts.Services.Login.OAuth;
 
 /// <summary>Lets people in whom a provider has identified, and links their login to an account that they have.</summary>
 internal sealed class ProviderAccountService(IAccountsDbContext db, IExternalAccountService accounts, IAccountCreationService creation,
-    IAccountEmailService emails, IExternalSignInService signIn, DirectoryRecheck directory, IOptions<LoginSettings> login,
-    TimeProvider clock) : IProviderAccountService
+    IAccountEmailService emails, IAccountEventService events, IExternalSignInService signIn, DirectoryRecheck directory,
+    IOptions<LoginSettings> login, TimeProvider clock) : IProviderAccountService
 {
     public async Task<ProviderLoginError?> SignInAsync(HttpContext context, ProviderUser user)
     {
@@ -60,6 +60,8 @@ internal sealed class ProviderAccountService(IAccountsDbContext db, IExternalAcc
         if (await db.AccountLogins.AnyAsync(l => l.AccountId == accountId && l.Provider == identity.Provider, cancelToken))
             return ProviderLoginError.AlreadyLinked;
         db.AccountLogins.Add(identity.LoginOf(accountId));
+        await db.SaveChangesAsync(cancelToken);
+        await events.RaiseAsync(new AccountEvent(AccountEventKind.LoginLinked, accountId) { ActorId = accountId }, cancelToken);
         await db.SaveChangesAsync(cancelToken);
         await transaction.CommitAsync(cancelToken);
         return null;

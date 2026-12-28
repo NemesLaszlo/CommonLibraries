@@ -9,7 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace CommonLibraries.Accounts.Services.Login.Local;
 
 internal sealed class LocalPasswordService(IAccountsDbContext db, IPasswordCheckService check, IAccountTokenService tokens,
-    IAccountEmailService emails, ISessionService sessions, IAttemptLimitService limits, IAccountErrors errors) : ILocalPasswordService
+    IAccountEmailService emails, IAccountEventService events, ISessionService sessions, IAttemptLimitService limits, IAccountErrors errors)
+    : ILocalPasswordService
 {
     public async Task ChangeAsync(HttpContext context, Guid accountId, string verifiedHash, string password, CancellationToken cancelToken)
     {
@@ -37,10 +38,18 @@ internal sealed class LocalPasswordService(IAccountsDbContext db, IPasswordCheck
         await setAsync(account.Id, Passwords.Hash(password), cancelToken);
         if (used.EmailKey != null && account.ReservedEmailKey == null && !await emails.IsTakenAsync(used.EmailKey, account.Id, cancelToken)
             && await emails.ReserveAsync(account.Id, used.EmailKey, cancelToken))
-            await db.AccountLogins.Where(l => l.AccountId == account.Id).ExecuteDeleteAsync(cancelToken);
+            await removeLoginsAsync(account.Id, cancelToken);
         await transaction.CommitAsync(cancelToken);
         // Whoever forgot the password has often tried some before, and would have to wait now.
         await limits.ForgetAsync(AccountAttemptKind.LocalLogin, account.UserNameKey, client, cancelToken);
+    }
+
+    private async Task removeLoginsAsync(Guid accountId, CancellationToken cancelToken)
+    {
+        var removed = await db.AccountLogins.Where(l => l.AccountId == accountId).ExecuteDeleteAsync(cancelToken);
+        for (var i = 0; i < removed; i++)
+            await events.RaiseAsync(new AccountEvent(AccountEventKind.LoginUnlinked, accountId), cancelToken);
+        await db.SaveChangesAsync(cancelToken);
     }
 
     private async Task setAsync(Guid accountId, string hash, CancellationToken cancelToken)

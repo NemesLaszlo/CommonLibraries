@@ -31,5 +31,14 @@ public enum AccountEventKind
     SignInBlocked,
 
     /// <summary>The command <c>accounts make-admin</c> made the account an administrator.</summary>
-    MadeAdministrator
+    MadeAdministrator,
+
+    /// <summary>The user linked a login at Microsoft, Google or Okta, and can sign in with it from now on.</summary>
+    LoginLinked,
+
+    /// <summary>
+    /// A linked login was removed: by the user, or by a link to a new password, when that is the first proof who owns the mailbox. Then there
+    /// is one event for each login, and no <see cref="AccountEvent.ActorId"/>.
+    /// </summary>
+    LoginUnlinked
 }
