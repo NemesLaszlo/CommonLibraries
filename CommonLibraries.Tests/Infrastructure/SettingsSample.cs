@@ -64,9 +64,14 @@ internal sealed partial class SettingsSample
     /// <summary>The comment lines above a setting, without the slashes.</summary>
     public string[] CommentsOf(string key) => _comments[key];
 
-    /// <summary>Reads the file of a project.</summary>
-    public static SettingsSample Of(string project, [CallerFilePath] string thisFile = "") =>
-        new(File.ReadAllBytes(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(thisFile)!, "..", "..", project, "appsettings.sample.json"))));
+    /// <summary>Reads the file of a project, which is next to one of the folders above the calling test.</summary>
+    public static SettingsSample Of(string project, [CallerFilePath] string thisFile = "")
+    {
+        var folder = new DirectoryInfo(Path.GetDirectoryName(thisFile)!);
+        while (!Directory.Exists(Path.Combine(folder.FullName, project)))
+            folder = folder.Parent ?? throw new DirectoryNotFoundException($"There is no project {project} next to the tests.");
+        return new SettingsSample(File.ReadAllBytes(Path.Combine(folder.FullName, project, "appsettings.sample.json")));
+    }
 
     /// <summary>The file has the settings of the classes and no other ones, with their defaults, and explains each.</summary>
     /// <param name="settings">The settings of the classes.</param>

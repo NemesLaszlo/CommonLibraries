@@ -10,6 +10,7 @@ warning where a wrong value hurts.
 | [CommonLibraries.AspNetCore](../CommonLibraries.AspNetCore/appsettings.sample.json) | `HttpSettings` with the listen addresses and CORS, `Serilog`, `SecurityHeaders`, and the form of a job |
 | [CommonLibraries.Caching](../CommonLibraries.Caching/appsettings.sample.json) | `CacheSettings` |
 | [CommonLibraries.Accounts](../CommonLibraries.Accounts/appsettings.sample.json) | `LoginSettings`, and `HttpSettings` with the public address and the proxies |
+| [CommonLibraries.Administration](../CommonLibraries.Administration/appsettings.sample.json) | `Administration`: the audit, API errors, log files and the settings that administrators change |
 
 To use one:
 

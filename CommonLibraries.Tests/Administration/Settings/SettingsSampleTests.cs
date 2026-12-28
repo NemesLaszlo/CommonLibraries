@@ -1,0 +1,87 @@
+using CommonLibraries.Administration.Services.LogFiles;
+using CommonLibraries.Administration.Services.Settings;
+using CommonLibraries.Administration.Settings;
+using CommonLibraries.Tests.Infrastructure;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
+namespace CommonLibraries.Tests.Administration.Settings;
+
+/// <summary>Applications copy from CommonLibraries.Administration/appsettings.sample.json, so it has to say what the code does.</summary>
+public class SettingsSampleTests
+{
+    private static readonly SettingsSample sample = SettingsSample.Of("CommonLibraries.Administration");
+
+    // Every settings class of the section, as a new one has it and as the application reads it.
+    private static readonly (string Section, object Defaults, Func<IServiceProvider, object> Read)[] classes =
+    [
+        entry<ServerSettings>(ServerSettings.Section),
+        entry<ApplicationSettings>(ApplicationSettings.Section),
+        entry<AuditSettings>(AuditSettings.Section),
+        entry<ApiErrorSettings>(ApiErrorSettings.Section),
+        entry<SettingsPageSettings>(SettingsPageSettings.Section),
+        entry<LogFileSettings>(LogFileSettings.Section),
+        entry<CleanUpSettings>(CleanUpSettings.Section)
+    ];
+
+    private static readonly Setting[] settings = [.. classes.SelectMany(c => Setting.AllOf(c.Defaults, c.Section))];
+
+    private AdministrationDatabase _database = null!;
+
+    [SetUp]
+    public void Start() => _database = new AdministrationDatabase();
+
+    [TearDown]
+    public async Task Stop() => await _database.DisposeAsync();
+
+    [Test]
+    public void The_file_has_every_setting_with_its_default_and_an_explanation() => sample.CheckAgainst(settings, ServerSettings.Section);
+
+    [Test]
+    public async Task An_application_starts_with_the_whole_file()
+    {
+        await using var app = await AdministrationTestApp.StartAsync(_database, valuesOf(sample.Configuration));
+        Assert.That(app.Services.GetRequiredService<LogFolder>().Path, Is.Null);
+    }
+
+    [Test]
+    public async Task Every_setting_of_the_file_is_read()
+    {
+        // Values that also pass the checks.
+        var changed = settings.Select(s => s.Key switch
+        {
+            _ when s.Key.EndsWith("Url", StringComparison.Ordinal) => KeyValuePair.Create(s.Key, (object)"https://example.com/changed"),
+            "Administration:LogFiles:MaxFileSize" => KeyValuePair.Create(s.Key, (object)"7mb"),
+            _ => KeyValuePair.Create(s.Key, s.Changed)
+        }).ToDictionary();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(changed.SelectMany(s => s.Value is Array list
+            ? list.Cast<object>().Select((item, i) => KeyValuePair.Create($"{s.Key}:{i}", (string?)$"{item}"))
+            : [KeyValuePair.Create(s.Key, (string?)$"{s.Value}")])).Build();
+        await using var app = await AdministrationTestApp.StartAsync(_database, valuesOf(configuration));
+        Assert.Multiple(() =>
+        {
+            foreach (var read in classes.SelectMany(c => Setting.AllOf(c.Read(app.Services), c.Section)))
+                Assert.That(read.Value, Is.EqualTo(changed[read.Key]), read.Key);
+        });
+    }
+
+    [Test]
+    public async Task The_file_says_which_settings_the_page_changes()
+    {
+        await using var app = await AdministrationTestApp.StartAsync(_database);
+        var fields = app.Services.GetRequiredService<SettingFields>().Groups.SelectMany(g => g.Fields).Select(f => f.Name);
+        Assert.That(sample.Keys.Where(key => sample.CommentsOf(key).Any(line => line.Contains("NOTE: administrators can change this on the settings page"))),
+            Is.EquivalentTo(fields));
+    }
+
+    [Test]
+    public void The_file_is_not_copied_with_the_library() =>
+        Assert.That(Directory.GetFiles(AppContext.BaseDirectory, "*.sample.json", SearchOption.AllDirectories), Is.Empty);
+
+    private static (string, object, Func<IServiceProvider, object>) entry<TSettings>(string section) where TSettings : class, new() =>
+        (section, new TSettings(), services => services.GetRequiredService<IOptionsMonitor<TSettings>>().CurrentValue);
+
+    private static Dictionary<string, string?> valuesOf(IConfiguration configuration) =>
+        configuration.AsEnumerable().Where(s => s.Value != null).ToDictionary(s => s.Key, s => s.Value);
+}

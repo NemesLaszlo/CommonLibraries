@@ -61,6 +61,7 @@ not available, name opus for the run and record that the second opinion was lost
 | `CommonLibraries.AspNetCore/` | Start-up builders, filters, headers, frontend, jobs, cache, commands. Uses Core |
 | `CommonLibraries.Caching/` | Redis and database caches. Uses AspNetCore |
 | `CommonLibraries.Accounts/` | Accounts, login, sessions and permissions. Uses AspNetCore |
+| `CommonLibraries.Administration/` | Audit, API errors, log files, status and settings for administrators. Uses Accounts |
 | `CommonLibraries.Tests/` | NUnit tests; those in `Live/` need the servers of `compose.yaml` |
 | `samples/BookStore/` | A web application that uses all three; CI runs it |
 | `docs/` | Guides linked from `README.md` |

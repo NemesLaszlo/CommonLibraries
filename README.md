@@ -77,10 +77,11 @@ in a pipeline.
 ## Settings to copy
 
 [CommonLibraries.AspNetCore](CommonLibraries.AspNetCore/appsettings.sample.json),
-[CommonLibraries.Caching](CommonLibraries.Caching/appsettings.sample.json) and
-[CommonLibraries.Accounts](CommonLibraries.Accounts/appsettings.sample.json) each have an `appsettings.sample.json` with every
-setting, its possible values, its default and an example. Copy the sections you need into the `appsettings.json` of your
-application and change the values. [Settings](docs/settings.md) has the steps.
+[CommonLibraries.Caching](CommonLibraries.Caching/appsettings.sample.json),
+[CommonLibraries.Accounts](CommonLibraries.Accounts/appsettings.sample.json) and
+[CommonLibraries.Administration](CommonLibraries.Administration/appsettings.sample.json) each have an `appsettings.sample.json`
+with every setting, its possible values, its default and an example. Copy the sections you need into the `appsettings.json`
+of your application and change the values. [Settings](docs/settings.md) has the steps.
 
 ## See it run
 

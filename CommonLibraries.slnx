@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/Libraries/">
     <Project Path="CommonLibraries.Accounts/CommonLibraries.Accounts.csproj" />
+    <Project Path="CommonLibraries.Administration/CommonLibraries.Administration.csproj" />
     <Project Path="CommonLibraries.AspNetCore/CommonLibraries.AspNetCore.csproj" />
     <Project Path="CommonLibraries.Caching/CommonLibraries.Caching.csproj" />
     <Project Path="CommonLibraries.Core/CommonLibraries.Core.csproj" />

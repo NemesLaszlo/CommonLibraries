@@ -24,7 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../CommonLibraries.Accounts/CommonLibraries.Accounts.csproj" />
+    <ProjectReference Include="../CommonLibraries.Administration/CommonLibraries.Administration.csproj" />
     <ProjectReference Include="../CommonLibraries.Caching/CommonLibraries.Caching.csproj" />
   </ItemGroup>
 

@@ -1,0 +1,68 @@
+namespace CommonLibraries.Administration.Models.Audit;
+
+/// <summary>
+/// The kinds of audit entries that the library writes. Their names are stored, so none is ever renamed. An application adds its own
+/// with <see cref="AdministrationBuilder.AuditKinds{TKind}"/>.
+/// </summary>
+public enum AdministrationAuditKind
+{
+    /// <summary>A server of the application has started.</summary>
+    ApplicationStarted,
+
+    /// <summary>A server of the application was stopped. After a crash there is no such entry.</summary>
+    ApplicationStopped,
+
+    /// <summary>The account was created as the first administrator.</summary>
+    AccountFirstAdministrator,
+
+    /// <summary>The account was created.</summary>
+    AccountCreated,
+
+    /// <summary>The account may not sign in any more.</summary>
+    AccountDisabled,
+
+    /// <summary>The account may sign in again.</summary>
+    AccountEnabled,
+
+    /// <summary>The account was deleted.</summary>
+    AccountDeleted,
+
+    /// <summary>The account got or lost permissions.</summary>
+    AccountPermissionsChanged,
+
+    /// <summary>An administrator made a link to a new password.</summary>
+    AccountPasswordResetByAdministrator,
+
+    /// <summary>Somebody entered wrong passwords for the account until they had to wait.</summary>
+    AccountSignInBlocked,
+
+    /// <summary>The command line made the account an administrator.</summary>
+    AccountMadeAdministrator,
+
+    /// <summary>Settings were saved.</summary>
+    SettingsChanged,
+
+    /// <summary>Settings went back to their defaults.</summary>
+    SettingsReset,
+
+    /// <summary>The application got a new logo.</summary>
+    LogoChanged,
+
+    /// <summary>The logo was removed.</summary>
+    LogoRemoved,
+
+    /// <summary>Somebody read a log file.</summary>
+    LogFileViewed,
+
+    /// <summary>Somebody searched the log files.</summary>
+    LogFilesSearched,
+
+    /// <summary>Somebody downloaded log files.</summary>
+    LogFilesDownloaded,
+
+    /// <summary>Somebody exported the audit.</summary>
+    AuditExported,
+
+    /// <summary>Somebody exported the API errors.</summary>
+    ApiErrorsExported
+}

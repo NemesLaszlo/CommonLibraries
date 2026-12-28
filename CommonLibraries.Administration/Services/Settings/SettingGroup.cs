@@ -1,0 +1,47 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.Extensions.Configuration;
+
+namespace CommonLibraries.Administration.Services.Settings;
+
+/// <summary>
+/// The settings class of a section, with those of its settings that administrators change. The rules are the attributes of the class,
+/// so a value from a file and one from the settings page are checked alike.
+/// </summary>
+internal sealed class SettingGroup(string section, Type type, IReadOnlyList<SettingField> fields)
+{
+    public string Section { get; } = section;
+
+    public Type Type { get; } = type;
+
+    public IReadOnlyList<SettingField> Fields { get; } = fields;
+
+    /// <summary>The settings as a configuration has them.</summary>
+    /// <exception cref="InvalidOperationException">A value has the wrong form, such as a text for a number.</exception>
+    public object Read(IConfiguration configuration) => configuration.GetSection(Section).Get(Type) ?? Activator.CreateInstance(Type)!;
+
+    /// <summary>What is wrong with the settings; empty when all is well.</summary>
+    public IReadOnlyList<SettingProblem> ProblemsOf(object settings)
+    {
+        var results = new List<ValidationResult>();
+        Validator.TryValidateObject(settings, new ValidationContext(settings), results, validateAllProperties: true);
+        return
+        [
+            .. results.SelectMany(result => result.MemberNames.DefaultIfEmpty(null)
+                .Select(member => new SettingProblem(nameOf(member), result.ErrorMessage ?? "The value is not valid."))),
+            .. Fields.Select(field => (field, Problem: problemOf(field.Property.GetValue(settings)))).Where(f => f.Problem != null)
+                .Select(f => new SettingProblem(f.field.Name, f.Problem!))
+        ];
+    }
+
+    private string nameOf(string? member) =>
+        member == null ? Section : Fields.FirstOrDefault(f => f.Property.Name == member)?.Name ?? $"{Section}:{member}";
+
+    private static string? problemOf(object? value) => value switch
+    {
+        // It would end the line of a log or a mail and begin another one.
+        string text when text.Any(char.IsControl) => "The text has a line break or another character that is not visible.",
+        // The configuration takes any number for an enum.
+        Enum choice when !Enum.IsDefined(choice.GetType(), choice) => $"Possible values: {string.Join(", ", Enum.GetNames(choice.GetType()))}.",
+        _ => null
+    };
+}
