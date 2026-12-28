@@ -8,6 +8,8 @@ endpoint names the one it needs.
 - Everybody who is signed in has `Public`. `SuperAdmin` includes all others; in texts for people, somebody who has it is an
   administrator.
 
+How people sign in, and who becomes the first administrator, is in [Sign-in](sign-in.md).
+
 ## Set them up
 
 An enum, and next to it a tree that says for each permission which ones it includes directly:

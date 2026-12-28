@@ -26,6 +26,7 @@ paths start at the root of the repository.
 | Updating `appsettings.json` | `CommonLibraries.AspNetCore/Services/AppSettingsPatch/` | `docs/settings.md` | `AspNetCore/AppSettingsPatchTests` |
 | Permissions | `Authorization/` in `CommonLibraries.Accounts/` | `docs/permissions.md` | `Accounts/Authorization/` |
 | Accounts, login, sessions | `Services/`, `Controllers/`, `Models/` in `CommonLibraries.Accounts/` | `AGENTS.md`, Code | `Accounts/`; tables also `Accounts/Database/AccountTablesTests` with the servers |
+| The logins: password, directory, Windows, providers | `Services/Login/` in `CommonLibraries.Accounts/` | `docs/sign-in.md` | `Accounts/Login/`; directories and a provider in its `*LiveTests` |
 | Settings of accounts and login | `CommonLibraries.Accounts/Settings/`, `appsettings.sample.json` | `docs/settings.md` | `Accounts/Settings/` |
 | Caches | `CommonLibraries.AspNetCore/Cache/`, `CommonLibraries.Caching/` | `docs/caching.md` | `AspNetCore/CacheTests`, `Live/LiveTests` |
 | How it looks to an application | `samples/BookStore/` | `docs/getting-started.md` | CI runs the sample |
