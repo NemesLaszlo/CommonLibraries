@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace CommonLibraries.Administration.Services.ApiErrors;
 
 /// <summary>Registers the API errors.</summary>
-internal static class ApiErrorsStartup
+internal static class ApiErrorsStartupExtensions
 {
     public static void AddApiErrors(this IServiceCollection services, SettingFields fields)
     {

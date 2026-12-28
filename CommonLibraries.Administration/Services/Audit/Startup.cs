@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace CommonLibraries.Administration.Services.Audit;
 
 /// <summary>Registers the audit.</summary>
-internal static class AuditStartup
+internal static class AuditStartupExtensions
 {
     public static void AddAudit(this IServiceCollection services, AuditKinds kinds, SettingFields fields)
     {

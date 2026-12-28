@@ -30,7 +30,7 @@ The console and the targets in `Serilog:WriteTo` stay as they are.
 **In a container**, the folder has to be a volume, or the files are gone with the container. The rest of the disk can be read-only. Where
 the platform collects the console anyway, turn the files off with `Administration:LogFiles:Enabled`.
 
-**With several servers**, give all of them the same shared folder. Each server writes files of its own there, and whichever answers shows
+**In multi-node installations**, give all nodes the same shared folder. Each server writes files of its own there, and whichever answers shows
 all of them. Without a shared folder, each server shows only its own files, and the page says which server answered. Every server needs
 a name of its own, in `Administration:ServerName` or from its host name. On a network share, two computers with the same name may write
 over each other in one file.
@@ -113,7 +113,8 @@ The answer of a search:
 All need a restart. 30 files of 50 MB are at most 1.5 GB for each server. As an environment variable:
 `Administration__LogFiles__Folder=/var/log/shop`.
 
-What is logged at all is the matter of `Serilog:MinimumLevel`, as for the console.
+What is logged at all is the matter of `Serilog:MinimumLevel`, as for the console. Administrators change it on the
+[settings page](administration-settings.md).
 
 ## Check that it works
 

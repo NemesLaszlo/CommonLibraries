@@ -106,6 +106,16 @@ public class HostedJobsTests
         Assert.That(() => job.Runs, Is.GreaterThanOrEqualTo(2).After(5000, 20));
     }
 
+    [TestCase("00:00:01", "Debug")]
+    [TestCase("00:01:00", "Information")]
+    public async Task A_job_that_runs_every_few_seconds_does_not_fill_the_log(string interval, string level)
+    {
+        using var log = new TestLog();
+        await using var app = await startJob(interval, log: log);
+        app.Common().InitializeHostedJobs();
+        Assert.That(() => log.Text, Does.Contain($"{level}: Hosted job: 'Counting' completed successfully").After(5000, 20));
+    }
+
     [Test]
     public async Task A_failed_run_does_not_stop_the_schedule()
     {

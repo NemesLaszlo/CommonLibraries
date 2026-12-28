@@ -51,6 +51,7 @@ app.Common().InitializeHostedJobs();
   application, so together with a filter it may never meet the right day.
 - A change of the settings takes effect at once, without a restart.
 - A job never runs twice at the same time on one server. A run that is due while the last one still works is skipped.
+- Each run has a line in the log, at the level `Debug` when the interval is shorter than a minute.
 - A run that fails is logged, and the schedule goes on. Runs missed while the application was down are not made up for.
 - A daily job runs once on the days when the clock changes.
 - **Every server runs its own schedule.** With several servers, enable a job on one of them, or make it safe to run on all.

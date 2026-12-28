@@ -22,10 +22,11 @@ public class SettingsSampleTests
         entry<ApiErrorSettings>(ApiErrorSettings.Section),
         entry<SettingsPageSettings>(SettingsPageSettings.Section),
         entry<LogFileSettings>(LogFileSettings.Section),
-        entry<CleanUpSettings>(CleanUpSettings.Section)
+        entry<CleanUpSettings>(CleanUpSettings.Section),
+        entry<ConfigSyncSettings>(ConfigSyncSettings.Section)
     ];
 
-    private static readonly Setting[] settings = [.. classes.SelectMany(c => Setting.AllOf(c.Defaults, c.Section))];
+    private static readonly Setting[] settings = [.. classes.SelectMany(c => settingsOf(c.Defaults, c.Section))];
 
     private AdministrationDatabase _database = null!;
 
@@ -36,7 +37,7 @@ public class SettingsSampleTests
     public async Task Stop() => await _database.DisposeAsync();
 
     [Test]
-    public void The_file_has_every_setting_with_its_default_and_an_explanation() => sample.CheckAgainst(settings, ServerSettings.Section);
+    public void The_file_has_every_setting_with_its_default_and_an_explanation() => sample.CheckAgainst(settings, ServerSettings.Section, ConfigSyncSettings.Section);
 
     [Test]
     public async Task An_application_starts_with_the_whole_file()
@@ -61,7 +62,7 @@ public class SettingsSampleTests
         await using var app = await AdministrationTestApp.StartAsync(_database, valuesOf(configuration));
         Assert.Multiple(() =>
         {
-            foreach (var read in classes.SelectMany(c => Setting.AllOf(c.Read(app.Services), c.Section)))
+            foreach (var read in classes.SelectMany(c => settingsOf(c.Read(app.Services), c.Section)))
                 Assert.That(read.Value, Is.EqualTo(changed[read.Key]), read.Key);
         });
     }
@@ -81,6 +82,11 @@ public class SettingsSampleTests
 
     private static (string, object, Func<IServiceProvider, object>) entry<TSettings>(string section) where TSettings : class, new() =>
         (section, new TSettings(), services => services.GetRequiredService<IOptionsMonitor<TSettings>>().CurrentValue);
+
+    // Every job has a time for its first run and filters for days. A sync that waits for a certain day would make no sense, so the file does
+    // not offer them.
+    private static IEnumerable<Setting> settingsOf(object values, string section) => Setting.AllOf(values, section)
+        .Where(s => section != ConfigSyncSettings.Section || s.Key is "ConfigSync:Enabled" or "ConfigSync:IntervalSettings:Interval");
 
     private static Dictionary<string, string?> valuesOf(IConfiguration configuration) =>
         configuration.AsEnumerable().Where(s => s.Value != null).ToDictionary(s => s.Key, s => s.Value);

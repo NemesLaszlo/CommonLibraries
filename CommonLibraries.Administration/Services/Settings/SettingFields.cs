@@ -14,7 +14,7 @@ internal sealed class SettingFields(IServiceCollection services, IConfiguration 
     // They hold credentials, or are read before the saved settings are there, or decide who gets in. What the page may change in them,
     // the library offers itself.
     private static readonly string[] reserved =
-        ["Administration", "CacheSettings", "ConnectionStrings", "DatabaseSettings", "HttpSettings", "LoginSettings", "SecurityHeaders", "Serilog"];
+        ["Administration", "CacheSettings", "ConfigSync", "ConnectionStrings", "DatabaseSettings", "HttpSettings", "LoginSettings", "SecurityHeaders", "Serilog"];
 
     private static readonly Type[] types = [typeof(bool), typeof(int), typeof(long), typeof(decimal), typeof(string), typeof(TimeSpan)];
 
@@ -55,6 +55,12 @@ internal sealed class SettingFields(IServiceCollection services, IConfiguration 
         _groups.Add(group);
         services.AddChecked<TSettings>(configuration, group);
     }
+
+    /// <summary>Puts the levels of the log on the page. The logger reads them itself, so there is nothing to bind.</summary>
+    public void AddLogLevels() => _groups.Add(new LogLevelGroup());
+
+    /// <summary>The group that has the setting with this full name, or null.</summary>
+    public SettingGroup? GroupOf(string name) => _groups.Find(g => g.Find(name) != null);
 
     /// <summary>Stops the start when a value of the file or the environment breaks a rule.</summary>
     /// <exception cref="OptionsValidationException">The message has a sentence for each value.</exception>

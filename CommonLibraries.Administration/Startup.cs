@@ -21,7 +21,7 @@ using Microsoft.Extensions.Options;
 namespace CommonLibraries;
 
 /// <summary>Registers and starts the administration.</summary>
-public static class AdministrationStartup
+public static class AdministrationStartupExtensions
 {
     /// <summary>
     /// Registers the audit, the API errors, the log files, the status and the settings that administrators change, with the settings of

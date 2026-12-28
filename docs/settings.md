@@ -10,7 +10,7 @@ warning where a wrong value hurts.
 | [CommonLibraries.AspNetCore](../CommonLibraries.AspNetCore/appsettings.sample.json) | `HttpSettings` with the listen addresses and CORS, `Serilog`, `SecurityHeaders`, and the form of a job |
 | [CommonLibraries.Caching](../CommonLibraries.Caching/appsettings.sample.json) | `CacheSettings` |
 | [CommonLibraries.Accounts](../CommonLibraries.Accounts/appsettings.sample.json) | `LoginSettings`, and `HttpSettings` with the public address and the proxies |
-| [CommonLibraries.Administration](../CommonLibraries.Administration/appsettings.sample.json) | `Administration`: the audit, API errors, log files and the settings that administrators change |
+| [CommonLibraries.Administration](../CommonLibraries.Administration/appsettings.sample.json) | `Administration`: the audit, API errors, log files and the settings that administrators change. `ConfigSync` for multi-node installations |
 
 To use one:
 
@@ -23,6 +23,9 @@ To use one:
    parts of the name, such as `CacheSettings__RedisCacheSettings__Configuration`.
 
 The samples are documentation. No application reads them, and a build does not copy them.
+
+Settings that administrators change while the application runs are on a [page of their own](administration-settings.md). What they save
+wins over the file and the environment variables.
 
 Frontends, long-running jobs and error responses have no section, because an application sets them in code.
 
@@ -85,6 +88,7 @@ apply.
 | `HttpSettings:PublicUrl`, `HttpSettings:TrustedProxies` | `AddAccounts(...)`, see [its sample](../CommonLibraries.Accounts/appsettings.sample.json) |
 | `LoginSettings` | `AddAccounts(...)`, see [its sample](../CommonLibraries.Accounts/appsettings.sample.json) |
 | `Administration` | `AddAdministration(...)`, see [its sample](../CommonLibraries.Administration/appsettings.sample.json) |
+| `ConfigSync` | `AddAdministration(...)`, for [multi-node installations](administration-settings.md#settings) |
 | `SecurityHeaders` | `AddSecurityHeaders(configuration)`, see [Browser](browser.md) |
 | `CacheSettings` | `Cache.AddCache(configuration)`, see [Caching](caching.md) |
 | `Serilog` | `ConfigureStandardLogging()`, see [Errors and logging](errors-and-logging.md) |

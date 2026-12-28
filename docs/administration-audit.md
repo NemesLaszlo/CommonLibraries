@@ -171,7 +171,7 @@ All below `api/administration/audit`, for signed-in users with `AuditReader`:
 
 | Setting | Type | Default | Description |
 |---|---|---|---|
-| `Administration:Audit:KeepFor` | Time | `365.00:00:00` | How long an entry is kept: 30 days to 10 years. A change needs no restart |
+| `Administration:Audit:KeepFor` | Time | `365.00:00:00` | How long an entry is kept: 30 days to 10 years. Administrators change it on the [settings page](administration-settings.md) |
 | `Administration:ServerName` | Text | the name of the computer | The name of this server in its entries. Needs a restart |
 
 As an environment variable: `Administration__Audit__KeepFor=730.00:00:00`.
@@ -194,7 +194,7 @@ As an environment variable: `Administration__Audit__KeepFor=730.00:00:00`.
 
 ## In detail
 
-- **Several servers** write into the same table, and each entry has the name of its server. Two servers that see the same
+- **In multi-node installations**, all nodes write into the same table, and each entry has the name of its server. Two servers that see the same
   blocked account at the same moment can write two entries.
 - **When the database is away**, a change fails together with its entry. The entries for started, stopped and a blocked
   sign-in are written on their own: a failure is a warning in the log, and the server waits 5 seconds for them at most.

@@ -99,3 +99,5 @@ using Serilog.Events;
 logHelper.SetCurrentMinLevel(LogChannel.Default, LogEventLevel.Debug);
 logHelper.RevertToInitialConfig();
 ```
+
+With **CommonLibraries.Administration**, administrators change them on the [settings page](administration-settings.md).

@@ -113,8 +113,12 @@ public partial class ApiErrorWriterTests
     {
         var failing = new FailingInserts();
         await using var app = await startAsync(interceptor: failing);
-        for (var time = Stopwatch.StartNew(); time.Elapsed < TimeSpan.FromSeconds(2);)
+        // Not more than the queue holds, or the last one would be lost.
+        for (var i = 0; i < 100; i++)
+        {
             (await app.SendAsync(HttpMethod.Get, "test/failing/500")).Dispose();
+            await Task.Delay(20);
+        }
         Assert.That(failing.Count, Is.EqualTo(1));
         failing.IsAway = false;
         Assert.That(await app.StoredErrorsAsync(_database), Is.Not.Empty, "the errors that came later");

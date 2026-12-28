@@ -219,7 +219,9 @@ internal sealed class HostedJobWrapperService<TJob, TSettings>(
             cancelToken.ThrowIfCancellationRequested();
             await using var scope = sp.CreateAsyncScope();
             await job.Run(runSettings, scope.ServiceProvider, cancelToken);
-            log.LogInformation("Hosted job: '{Job}' completed successfully", job.Name);
+            // A job that runs every few seconds would fill the log with this line.
+            var isFrequent = runSettings.IntervalSettings?.Interval < TimeSpan.FromMinutes(1);
+            log.Log(isFrequent ? LogLevel.Debug : LogLevel.Information, "Hosted job: '{Job}' completed successfully", job.Name);
         }
         catch (OperationCanceledException) when (stopping.IsCancellationRequested)
         {

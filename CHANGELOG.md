@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - `ConfigureStandardLogging` also uses the parts of Serilog that an application registers as services: sinks, enrichers, filters
   and destructuring policies. Credentials are redacted before a sink sees them, and the levels of the settings stay in charge.
+- A job with an interval below a minute logs "completed successfully" at the level `Debug`, so that it does not fill the log.
 
 ### Fixed
 

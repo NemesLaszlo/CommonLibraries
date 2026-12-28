@@ -36,6 +36,8 @@ public partial class AccessTests
         ["GET api/administration/log-files/{name}"] = "LogFilesReader",
         ["GET api/administration/log-files/search"] = "LogFilesReader",
         ["GET api/administration/log-files/download"] = "LogFilesReader",
+        ["GET api/administration/settings"] = "SuperAdmin",
+        ["PUT api/administration/settings"] = "SuperAdmin",
         ["GET test/pages/audit"] = "AuditReader",
         ["POST test/pages/audit"] = "AuditReader",
         ["GET test/pages/audit/download"] = "AuditReader",

@@ -131,7 +131,7 @@ As an environment variable: `Administration__ApiErrors__MaxPerMinute=300`.
   waits 5 seconds and then tries it with the next ones. The errors of a failed try are lost for this page, and are in the log.
 - **At a normal stop** the writer stores what is left, for 5 seconds at most. After a crash, the errors that were still in memory are
   missing here.
-- **Several servers** store into the same table, and each has limits of its own.
+- **In multi-node installations**, all nodes store into the same table, and each has limits of its own.
 - **Your own handlers** for exceptions (`AddExceptionHandler`) run after that of the library, wherever you register them.
 - **The status outside the controllers** is that of the `AppException` or of the `BadHttpRequestException`, for example 413 for a body
   that is too large, and otherwise 500. The library does not know what your handler answers then.

@@ -4,9 +4,14 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace CommonLibraries.Administration.Models.Settings;
 
-/// <summary>A setting that an administrator changed. Settings that nobody changed have no row.</summary>
+/// <summary>
+/// A setting that an administrator changed. Settings that nobody changed have no row. One more row, <c>Version</c>, counts the saves.
+/// </summary>
 public class StoredSetting : DbModel<StoredSetting>
 {
+    /// <summary>The name of the row that counts the saves. No setting has it, because their names have a colon.</summary>
+    internal const string Version = "Version";
+
     internal const int NameLength = 200;
     internal const int ValueLength = 2000;
 

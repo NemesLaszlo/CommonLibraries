@@ -69,7 +69,12 @@ internal static partial class LogFileProcess
         Console.WriteLine(writer.Problem?.ToString() ?? (writer.HasNoTurns ? ReadyWithoutTurns : Ready));
         Console.ReadLine();
         for (var i = 0; i < lines; i++)
+        {
             log.Information("Line {Number} of {Name} has some words to fill the file", i, name);
+            // On a busy computer one process could write everything before the other one gets its turn.
+            if (i % 50 == 0)
+                Thread.Sleep(1);
+        }
     }
 
     public static LogFileWriter CreateWriter(string? folder, LogFileSettings? settings = null, TimeProvider? clock = null, string server = "web-1")

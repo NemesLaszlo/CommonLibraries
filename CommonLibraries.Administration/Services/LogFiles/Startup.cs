@@ -10,7 +10,7 @@ using Serilog.Core;
 namespace CommonLibraries.Administration.Services.LogFiles;
 
 /// <summary>Registers the log files.</summary>
-internal static class LogFilesStartup
+internal static class LogFilesStartupExtensions
 {
     public static void AddLogFiles(this IServiceCollection services, IConfiguration configuration, string? folder)
     {

@@ -1,5 +1,8 @@
 using CommonLibraries.Accounts.Services.Sessions;
+using CommonLibraries.Administration.Jobs;
+using CommonLibraries.Administration.Services.Status;
 using CommonLibraries.Administration.Settings;
+using CommonLibraries.AspNetCore.HostedJobs.Infra;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -7,12 +10,26 @@ using Microsoft.Extensions.Options;
 namespace CommonLibraries.Administration.Services.Settings;
 
 /// <summary>Registers and starts the settings that administrators change.</summary>
-internal static class SettingsStartup
+internal static class SettingsStartupExtensions
 {
-    public static void AddSettingsPage(this IServiceCollection services, IConfiguration configuration, SettingFields fields)
+    public static void AddSettingsPage(this IServiceCollection services, IConfigurationManager configuration, SettingFields fields)
     {
+        // The page
         services.AddSingleton(fields);
+        services.AddScoped<ISettingsPageService, SettingsPageService>();
+        services.AddScoped<IStatusSource, SettingsStatus>();
         services.AddChecked<SettingsPageSettings>(configuration, SettingsPageSettings.Section);
+
+        // The saved settings in the configuration of this node
+        services.AddSingleton(new StoredSettingsSource(configuration));
+        services.AddSingleton<SettingsLoader>();
+        services.AddSingleton<LogLevels>();
+
+        // Multi-node installations: settings that were saved on another node
+        services.Configure<ConfigSyncSettings>(configuration.GetSection(ConfigSyncSettings.Section));
+        services.Common().AddHostedJob<ConfigSyncJob, ConfigSyncSettings>();
+
+        // The name and the links of the application
         fields.Add<ApplicationSettings>(ApplicationSettings.Section, s => s.Name, s => s.PrivacyUrl, s => s.TermsUrl, s => s.ContactUrl);
         services.AddOptions<ApplicationSettings>().PostConfigure<ApplicationName>((settings, application) =>
         {
@@ -22,11 +39,22 @@ internal static class SettingsStartup
     }
 
     /// <summary>Runs after the migration, before anything else of the administration.</summary>
-    public static Task InitializeSettingsPageAsync(this IServiceProvider services, CancellationToken cancelToken)
+    public static async Task InitializeSettingsPageAsync(this IServiceProvider services, CancellationToken cancelToken)
     {
-        cancelToken.ThrowIfCancellationRequested();
-        services.GetRequiredService<SettingFields>().CheckDefaults();
-        return Task.CompletedTask;
+        var fields = services.GetRequiredService<SettingFields>();
+        if (services.GetRequiredService<LogLevels>().CanChange)
+            fields.AddLogLevels();
+        fields.CheckDefaults();
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IAdministrationDbContext>();
+            await db.AddVersionAsync(services.GetRequiredService<TimeProvider>(), cancelToken);
+        }
+        await services.GetRequiredService<SettingsLoader>().StartAsync(cancelToken);
+
+        // The tables are there, so this job does not have to wait for InitializeHostedJobs.
+        services.GetRequiredService<HostedJobInitService>().Initialize<ConfigSyncJob>();
     }
 
     /// <summary>Binds a settings class that stays in the file. A value that breaks a rule stops the start.</summary>

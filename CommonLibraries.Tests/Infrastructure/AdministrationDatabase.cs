@@ -5,9 +5,9 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace CommonLibraries.Tests.Infrastructure;
 
 /// <summary>A database with the tables of the accounts and the administration.</summary>
-internal sealed class AdministrationDatabase(DatabaseEngine engine = DatabaseEngine.Sqlite) : IAsyncDisposable
+internal sealed class AdministrationDatabase(DatabaseEngine engine = DatabaseEngine.Sqlite, bool inFile = false) : IAsyncDisposable
 {
-    private readonly EngineDatabase _database = new(engine);
+    private readonly EngineDatabase _database = new(engine, inFile);
 
     /// <summary>For the model and its scripts. Nothing connects.</summary>
     public static AdministrationTestDbContext ModelOnly(DatabaseEngine engine)
