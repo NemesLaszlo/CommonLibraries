@@ -23,6 +23,8 @@ internal sealed class LogFileStatus(LogFileWriter writer, LogFileStore store, IO
         });
         if (writer.Off is { } reason)
             yield return StatusLine.Text(Section, "Reason", reason.ToString());
+        if (writer.HasNoTurns)
+            yield return StatusLine.YesNo(Section, "TakesTurns", false, StatusState.Warning);
         if (writer.Folder == null)
             yield break;
         yield return StatusLine.Duration(Section, "KeepFor", settings.Value.KeepFor);

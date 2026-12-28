@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using CommonLibraries.Administration.Models.LogFiles;
 using CommonLibraries.Administration.Models.Status;
 using CommonLibraries.Administration.Services.LogFiles;
@@ -14,7 +13,7 @@ using Serilog.Core;
 namespace CommonLibraries.Tests.Administration.LogFiles;
 
 /// <summary>When and where an application writes log files.</summary>
-public partial class LogFileWriterTests
+public class LogFileWriterTests
 {
     private LogTestFolder _folder = null!;
     private AdministrationDatabase _database = null!;
@@ -74,7 +73,7 @@ public partial class LogFileWriterTests
         var other = Path.Combine(_folder.Path, "a", "b");
         await using var app = await _folder.StartAppAsync(_database, new() { ["Administration:LogFiles:Folder"] = other });
         Assert.That(_folder.Names, Is.Empty);
-        Assert.That(Directory.GetFiles(other), Has.Length.EqualTo(1));
+        Assert.That(Directory.GetFiles(other, "*.log"), Has.Length.EqualTo(1));
     }
 
     [Test]
@@ -124,6 +123,8 @@ public partial class LogFileWriterTests
         _folder.Add("TestShop-gone-20200101.log", "12345", DateTime.UtcNow);
         await using var app = await _folder.StartAppAsync(_database, server: "web-1");
         await using var scope = app.Services.CreateAsyncScope();
+        // Jobs of the application may write in the meantime.
+        var atLeast = _folder.Text.Length;
         var lines = await linesOfStatusAsync(scope.ServiceProvider);
         Assert.That(lines.Select(l => l.Name), Is.EqualTo(["Enabled", "KeepFor", "Files", "Bytes", "NotWrittenInLastHour"]));
         Assert.That(lines, Is.SupersetOf(new[]
@@ -131,7 +132,7 @@ public partial class LogFileWriterTests
             ("Enabled", "true", StatusState.Ok), ("KeepFor", "1209600", StatusState.None), ("Files", "2", StatusState.None),
             ("NotWrittenInLastHour", "0", StatusState.Ok)
         }));
-        Assert.That(long.Parse(lines.Single(l => l.Name == "Bytes").Value), Is.EqualTo(_folder.Text.Length));
+        Assert.That(long.Parse(lines.Single(l => l.Name == "Bytes").Value), Is.InRange(atLeast, _folder.Text.Length));
     }
 
     [Test]
@@ -151,12 +152,18 @@ public partial class LogFileWriterTests
         log.Information("Written");
         Assert.That(writer.LostInLastHour(), Is.Zero);
         // The next file cannot be made, because a folder has its name.
-        Directory.CreateDirectory(Path.Combine(_folder.Path, "logs", $"Shop-web-1-{DateTime.Now:yyyyMMdd}_001.log"));
+        var inTheWay = Directory.CreateDirectory(Path.Combine(_folder.Path, "logs", $"Shop-web-1-{DateTime.Now:yyyyMMdd}_001.log"));
         log.Information("Fills the first file {Text}", new string('x', 1024));
         for (var i = 0; i < 5; i++)
             log.Information("Lost");
         Assert.That(writer.LostInLastHour(), Is.EqualTo(5));
-        clock.Ahead = TimeSpan.FromMinutes(61);
+        // Not at once, because an attempt can take long.
+        inTheWay.Delete();
+        log.Information("Lost");
+        clock.Ahead = TimeSpan.FromMinutes(1);
+        log.Information("Written again");
+        Assert.That(_folder.TextOf(Path.Combine("logs", inTheWay.Name)), Does.EndWith("Written again\n").And.Not.Contain("Lost"));
+        clock.Ahead = TimeSpan.FromMinutes(62);
         Assert.That(writer.LostInLastHour(), Is.Zero);
     }
 
@@ -188,6 +195,26 @@ public partial class LogFileWriterTests
         Assert.That(_folder.Names, Is.EqualTo(new[] { $"Shop-{expected}-{DateTime.Now:yyyyMMdd}.log" }));
     }
 
+    [Test]
+    public void The_next_day_has_a_file_of_its_own_and_the_old_ones_go()
+    {
+        var clock = new TestClock();
+        var today = DateTime.Now.Date;
+        string nameOf(int days, string number = "") => $"Shop-web-1-{today.AddDays(days):yyyyMMdd}{number}.log";
+        foreach (var name in new[] { nameOf(-4), nameOf(-3), nameOf(-2), nameOf(0), nameOf(0, "_001"), $"Shop-web-2-{today.AddDays(-9):yyyyMMdd}.log" })
+            _folder.Add(name, "old\n");
+        using var writer = LogFileProcess.CreateWriter(_folder.Path, new LogFileSettings { KeepFor = TimeSpan.FromDays(3) }, clock);
+        using var log = new LoggerConfiguration().WriteTo.Sink(writer.Open()).CreateLogger();
+        log.Information("Of today");
+        Assert.That(_folder.Names, Is.EquivalentTo(new[] { nameOf(-3), nameOf(-2), nameOf(0), nameOf(0, "_001"), $"Shop-web-2-{today.AddDays(-9):yyyyMMdd}.log" }));
+        Assert.That(_folder.TextOf(nameOf(0)), Is.EqualTo("old\n"), "the last file of the day goes on");
+        Assert.That(_folder.TextOf(nameOf(0, "_001")), Does.StartWith("old\n").And.Contain("Of today"));
+        clock.Ahead = TimeSpan.FromDays(1);
+        log.Information("Of tomorrow");
+        Assert.That(_folder.TextOf(nameOf(1)), Does.EndWith("Of tomorrow\n").And.Not.Contain("Of today"));
+        Assert.That(_folder.Names, Has.None.EqualTo(nameOf(-3)).And.One.EqualTo(nameOf(-2)));
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public async Task Two_processes_of_one_name_lose_no_line(bool ownSession)
@@ -195,51 +222,53 @@ public partial class LogFileWriterTests
         if (ownSession && !OperatingSystem.IsLinux())
             Assert.Ignore("Only Linux has a command that starts a session.");
         const int lines = 3000;
-        using var first = await LogFileProcess.StartAsync(_folder.Path, "first", lines, ownSession);
-        using var second = await LogFileProcess.StartAsync(_folder.Path, "second", lines, ownSession);
-        foreach (var process in new[] { first, second })
-            await process.StandardInput.WriteLineAsync("go");
-        foreach (var process in new[] { first, second })
-        {
-            await process.WaitForExitAsync(new CancellationTokenSource(TimeSpan.FromMinutes(2)).Token);
-            Assert.That(process.ExitCode, Is.Zero);
-        }
+        // As Linux starts a service.
+        string[] session = ownSession ? ["setsid", "--wait"] : [];
+        using var first = await LogFileProcess.StartAsync([.. session, .. commandOf("first", lines)]);
+        using var second = await LogFileProcess.StartAsync([.. session, .. commandOf("second", lines)]);
+        await LogFileProcess.LetWriteAsync(first, second);
         Assert.That(_folder.Names, Has.Length.GreaterThan(5), "files of 50 KB");
-        var written = lineOfProcess().Matches(_folder.Text).Select(m => (Name: m.Groups["name"].Value, Number: int.Parse(m.Groups["number"].Value))).ToList();
-        foreach (var name in new[] { "first", "second" })
-            Assert.That(written.Where(w => w.Name == name).Select(w => w.Number).Order().SequenceEqual(Enumerable.Range(0, lines)), Is.True, name);
-        Assert.That(_folder.Text.Split('\n').SkipLast(1).Select(l => LogLineFormat.TryRead(l, out _)), Is.All.True, "no line is torn");
-        Assert.That(written.Zip(written.Skip(1)).Count(w => w.First.Name != w.Second.Name), Is.GreaterThan(10), "both wrote at the same time");
+        LogFileProcess.CheckLines(_folder.Text, lines);
     }
 
     [Test]
-    public async Task A_process_that_hangs_costs_lines_and_not_the_application()
+    public async Task Without_locks_in_the_file_system_there_is_a_log_all_the_same()
+    {
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("Every file system of Windows has locks.");
+        // Then .NET takes no locks and says nothing, as on a file system without them.
+        using var process = await LogFileProcess.StartAsync(commandOf("first", 1), LogFileProcess.ReadyWithoutTurns, ("DOTNET_SYSTEM_IO_DISABLEFILELOCKING", "1"));
+        await LogFileProcess.LetWriteAsync(process);
+        Assert.That(_folder.Text, Does.Contain("Line 0 of first"));
+    }
+
+    [Test]
+    public async Task Without_turns_there_is_a_log_and_the_status_warns()
+    {
+        // As with a file of another account, it cannot be opened.
+        Directory.CreateDirectory(Path.Combine(_folder.Path, "TestShop-web-1.lock"));
+        var log = new TextSink();
+        await using var app = await _folder.StartAppAsync(_database, server: "web-1", builder: b => b.Services.AddSingleton<ILogEventSink>(log));
+        app.Logger.LogInformation("Written");
+        Assert.That(_folder.Text, Does.Contain("Written"));
+        Assert.That(log.Text, Does.Match(@"WRN \[\] In .+, processes cannot take turns.+Administration:ServerName would lose lines"));
+        await using var scope = app.Services.CreateAsyncScope();
+        Assert.That(await linesOfStatusAsync(scope.ServiceProvider), Is.SupersetOf(new[] { ("Enabled", "true", StatusState.Ok), ("TakesTurns", "false", StatusState.Warning) }));
+    }
+
+    [Test]
+    public void A_process_that_hangs_costs_lines_and_not_the_application()
     {
         using var writer = LogFileProcess.CreateWriter(_folder.Path);
         using var log = new LoggerConfiguration().WriteTo.Sink(writer.Open()).CreateLogger();
-        using var other = LogFileProcess.CreateWriter(_folder.Path);
-        using var blocked = new ManualResetEventSlim();
-        using var end = new ManualResetEventSlim();
-        using var otherLog = new LoggerConfiguration().WriteTo.Sink(other.Open()).CreateLogger();
-        // The text of the exception is asked for while it is the turn of the other one.
-        var hangs = Task.Run(() => otherLog.Error(new HangingException(() =>
-        {
-            blocked.Set();
-            end.Wait();
-        }), "Hangs"));
         var watch = new System.Diagnostics.Stopwatch();
-        try
+        using var other = lockOfAnother();
+        using (other.TryTake(TimeSpan.Zero))
         {
-            Assert.That(blocked.Wait(TimeSpan.FromSeconds(30)), Is.True);
             watch.Start();
             for (var i = 0; i < 20; i++)
                 log.Information("Lost");
             watch.Stop();
-        }
-        finally
-        {
-            end.Set();
-            await hangs;
         }
         Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)));
         Assert.That(writer.LostInLastHour(), Is.EqualTo(20));
@@ -247,11 +276,53 @@ public partial class LogFileWriterTests
         Assert.That(_folder.Text, Does.Contain("Written again").And.Not.Contain("Lost"));
     }
 
+    [Test]
+    public void A_process_that_hangs_at_the_start_does_not_turn_the_files_off()
+    {
+        using var writer = LogFileProcess.CreateWriter(_folder.Path);
+        using var log = new LoggerConfiguration().WriteTo.Sink(writer).CreateLogger();
+        using var other = lockOfAnother();
+        using (other.TryTake(TimeSpan.Zero))
+            writer.Open();
+        Assert.That(writer.Off, Is.Null);
+        Assert.That(writer.HasNoTurns, Is.False);
+        Assert.That(writer.LostInLastHour(), Is.EqualTo(1));
+        log.Information("Written");
+        Assert.That(_folder.Text, Does.Contain("Written"));
+    }
+
+    [Test]
+    public async Task An_entry_whose_text_takes_long_stops_only_the_thread_that_logs_it()
+    {
+        using var writer = LogFileProcess.CreateWriter(_folder.Path);
+        using var log = new LoggerConfiguration().WriteTo.Sink(writer.Open()).CreateLogger();
+        using var blocked = new ManualResetEventSlim();
+        using var end = new ManualResetEventSlim();
+        var hangs = Task.Run(() => log.Error(new HangingException(() =>
+        {
+            blocked.Set();
+            end.Wait();
+        }), "Hangs"));
+        try
+        {
+            Assert.That(blocked.Wait(TimeSpan.FromSeconds(30)), Is.True);
+            Assert.That(Task.Run(() => log.Information("In the meantime")).Wait(TimeSpan.FromSeconds(30)), Is.True);
+            Assert.That(_folder.Text, Does.Contain("In the meantime").And.Not.Contain("Hangs"));
+        }
+        finally
+        {
+            end.Set();
+            await hangs;
+        }
+        Assert.That(_folder.Text, Does.Contain("Hangs\n  Went on"));
+    }
+
+    private string[] commandOf(string name, int lines) => LogFileProcess.CommandOf(typeof(LogFileProcess).Assembly.Location, _folder.Path, name, lines);
+
+    private LogFileLock lockOfAnother() => new(Path.Combine(_folder.Path, "Shop-web-1.lock"));
+
     private static async Task<(string Name, string Value, StatusState State)[]> linesOfStatusAsync(IServiceProvider services) =>
         [.. (await services.GetServices<IStatusSource>().OfType<LogFileStatus>().Single().GetAsync(default)).Select(l => (l.Name, l.Value, l.State))];
-
-    [GeneratedRegex("Line (?<number>[0-9]+) of \"?(?<name>first|second)\"? has some words to fill the file\n")]
-    private static partial Regex lineOfProcess();
 
     private sealed class HangingException(Action hang) : Exception
     {

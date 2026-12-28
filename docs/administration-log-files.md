@@ -3,9 +3,10 @@
 The log of the application, on a page for administrators: read a file, find everything that one request wrote, or download the files.
 Nobody needs a login on the server for it.
 
-![Two servers write their log files into one shared folder. The page for administrators asks one of them, which shows the files of both. A search takes the time of a request from the API errors, reads only the files around it, and writes into the audit who searched](diagrams/administration-log-files.png)
+![Two servers write their log files into one shared folder. The page for administrators asks one of them, which shows the files of both. A search takes the time of a request from the API errors and reads only the files around it. The audit gets one entry for each reader, file and hour](diagrams/administration-log-files.png)
 
-Every read leaves an entry in the [audit](administration-audit.md). When the entry cannot be saved, there is no answer.
+The [audit](administration-audit.md) says who read what: one entry for each reader, file and hour, and one for every search and every
+download. When the entry cannot be saved, there is no answer.
 
 ## Install
 
@@ -26,13 +27,13 @@ The page is a part of **CommonLibraries.Administration**. When the [audit](admin
 
 The console and the targets in `Serilog:WriteTo` stay as they are.
 
-**In a container**, the folder has to be a volume, or the files are gone with the container. Where the platform collects the console
-anyway, turn the files off with `Administration:LogFiles:Enabled`.
+**In a container**, the folder has to be a volume, or the files are gone with the container. The rest of the disk can be read-only. Where
+the platform collects the console anyway, turn the files off with `Administration:LogFiles:Enabled`.
 
 **With several servers**, give all of them the same shared folder. Each server writes files of its own there, and whichever answers shows
 all of them. Without a shared folder, each server shows only its own files, and the page says which server answered. Every server needs
-a name of its own: two containers with the same `Administration:ServerName` or the same host name would write one file at the same time and
-lose lines.
+a name of its own, in `Administration:ServerName` or from its host name. On a network share, two computers with the same name may write
+over each other in one file.
 
 ## What an administrator sees
 
@@ -63,6 +64,8 @@ Nobody can change or delete a file on the page.
 | Level | `VRB`, `DBG`, `INF`, `WRN`, `ERR` or `FTL`, from the least to the most important |
 | In the brackets | The id of the request, the name of a job, or nothing |
 | Further lines | Start with two spaces. So a line that starts with a time is always a new entry, and nobody can fake one with a line break in a name |
+
+Beside them is a small file `Shop-web-1.lock` for each server. It stays empty. Two processes of one server take turns with it.
 
 ## Read them
 
@@ -124,6 +127,7 @@ What is logged at all is the matter of `Serilog:MinimumLevel`, as for the consol
 |---|---|
 | The answer is 403 | The account has no `LogFilesReader` |
 | `reason` is `CannotWrite` | The application may not write into the folder. A warning at the start says why. The application runs without log files |
+| The status page says `TakesTurns: false` | The folder has no locks for files, or the `.lock` file there belongs to another account: delete it and restart. The log is written, but two processes with one server name would lose lines |
 | `reason` is `NoStandardLogging` | The application does not call `ConfigureStandardLogging()` |
 | `reason` is `NoFolder` or `SwitchedOff` | `AddAdministration` got `null`, or `Enabled` is `false` |
 | A file that was there is "not found" | Another server answered. The `details` name both. Share the folder |
@@ -133,10 +137,10 @@ What is logged at all is the matter of `Serilog:MinimumLevel`, as for the consol
 
 - **The first line** is written when the logger is made, before the rest of the application starts. So a start that fails is in the file.
 - **A disk that is full later**, or a folder that is gone, does not stop the application. The entries are missing in the file, the console
-  has them, and the status page counts them. A file that could not be opened is tried again after 30 minutes.
-- **Two processes of one server** with the same name, such as the old and the new one of a restart, take turns in one file and lose no
-  line. When one of them hangs, the other waits for 2 seconds, once, and goes on without its lines. On Linux, they need the same folder for
-  temporary files that they may write into, which two containers do not have.
+  has them, and the status page counts them. The application tries again a minute later.
+- **Two processes of one computer** with the same server name, such as the old and the new one of a restart, or two containers that share
+  the folder, take turns in one file and lose no line. The one that writes has a lock on the `.lock` file. When it hangs, the other waits for 2
+  seconds, once, and goes on without its lines. When it ends, in whatever way, the system takes the lock away.
 - **A name from a request** is only compared with the names in the folder. A path, `..`, a link, and a file that is no log file of this
   application are not found.
 - **Files of today** can be read while they are written. Reading never keeps the server from writing or deleting a file.

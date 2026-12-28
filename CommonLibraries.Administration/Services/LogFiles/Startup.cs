@@ -35,6 +35,10 @@ internal static class LogFilesStartup
             log.LogWarning(writer.Problem, "Log files are off, because {Folder} cannot be written. Give the application a folder that it may " +
                 "write into, for example a volume, or set {Setting} to false.", writer.Folder,
                 $"{LogFileSettings.Section}:{nameof(LogFileSettings.Enabled)}");
+        else if (writer.HasNoTurns)
+            log.LogWarning("In {Folder}, processes cannot take turns: it has no locks for files, or the .lock file there belongs to another " +
+                "account. Two processes with the same {Setting} would lose lines of the log files.", writer.Folder,
+                $"{ServerSettings.Section}:{nameof(ServerSettings.ServerName)}");
         else if (writer.Off == LogFilesOff.NoStandardLogging)
             log.LogWarning("Log files are off, because the application does not log with builder.Common().ConfigureStandardLogging().");
     }

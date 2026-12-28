@@ -8,8 +8,8 @@ internal sealed class LogTestFolder : IDisposable
 {
     public string Path { get; } = Directory.CreateTempSubdirectory("commonlibraries-logs-").FullName;
 
-    /// <summary>The names of the files, in the order of the alphabet.</summary>
-    public string[] Names => [.. new DirectoryInfo(Path).GetFiles().Select(f => f.Name).Order(StringComparer.Ordinal)];
+    /// <summary>The names of the files, in the order of the alphabet. Without those with which processes take turns.</summary>
+    public string[] Names => [.. new DirectoryInfo(Path).GetFiles().Select(f => f.Name).Where(n => !n.EndsWith(".lock", StringComparison.Ordinal)).Order(StringComparer.Ordinal)];
 
     /// <summary>The text of all files. The application may still be writing them.</summary>
     public string Text => string.Concat(Names.Select(TextOf));
