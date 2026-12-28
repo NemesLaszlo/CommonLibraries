@@ -12,6 +12,8 @@ internal static class AuditStartup
     {
         kinds.Add<AdministrationAuditKind>();
         services.AddSingleton(kinds);
+        services.AddHttpContextAccessor();
+        services.AddScoped<IAuditService, AuditService>();
         fields.Add<AuditSettings>(AuditSettings.Section, s => s.KeepFor);
     }
 }
