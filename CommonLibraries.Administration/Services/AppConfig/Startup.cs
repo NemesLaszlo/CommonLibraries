@@ -1,7 +1,8 @@
 using CommonLibraries.Accounts.Services.Sessions;
+using CommonLibraries.Accounts.Settings;
 using CommonLibraries.Administration.Jobs;
-using CommonLibraries.Administration.Services.AppConfig.Logo;
 using CommonLibraries.Administration.Services.AppConfig.LogLevels;
+using CommonLibraries.Administration.Services.AppConfig.Logo;
 using CommonLibraries.Administration.Services.Status;
 using CommonLibraries.Administration.Settings;
 using CommonLibraries.AspNetCore.HostedJobs.Infra;
@@ -48,7 +49,10 @@ internal static class AppConfigStartupExtensions
     /// <summary>Runs after the migration, before anything else of the administration.</summary>
     public static async Task InitializeAppConfigAsync(this IServiceProvider services, CancellationToken cancelToken)
     {
+        // These depend on what the application uses.
         var fields = services.GetRequiredService<SettingFields>();
+        if (services.GetRequiredService<IOptions<LoginSettings>>().Value.Local.Enabled)
+            fields.AddRegistration();
         if (services.GetRequiredService<IAppLogLevelService>().CanChange)
             fields.AddLogLevels();
         fields.CheckDefaults();

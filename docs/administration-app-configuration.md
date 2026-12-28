@@ -187,6 +187,7 @@ The library offers these on the page:
 | `Administration:App:PrivacyUrl`, `TermsUrl`, `ContactUrl` | Text | none | Links that the pages of the application show |
 | `Administration:Audit:KeepFor` | Time | `365.00:00:00` | How long an entry of the audit is kept |
 | `Administration:ApiErrors:KeepFor` | Time | `90.00:00:00` | How long an error of the API is kept |
+| `LoginSettings:Local:AllowRegistration` | Yes or no | `true` | Whether visitors can make an account. Only there when the application has a [password login](sign-in.md#password) |
 | `Serilog:MinimumLevel:Default` | Choice | `Information` | From which level on the log has an entry |
 | `Serilog:MinimumLevel:Override:Microsoft`, `:System` | Choice | the level of `Default` | The same for the libraries of Microsoft and of .NET |
 

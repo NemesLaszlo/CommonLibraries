@@ -37,7 +37,7 @@ public class AppConfigPageTests
         await using var app = await startAsync(new() { ["DeliverySettings:PerDay"] = "7", ["Administration:ServerName"] = "web-1" });
         var page = await app.SettingsAsync(await app.SignInAdministratorAsync(_database));
         Assert.That(page["groups"]!.AsArray().Select(g => (string)g!["name"]!),
-            Is.EqualTo(["Administration:App", "Administration:Audit", "Administration:ApiErrors", "DeliverySettings"]));
+            Is.EqualTo(["Administration:App", "Administration:Audit", "Administration:ApiErrors", "DeliverySettings", "LoginSettings:Local"]));
         Assert.That(((string)page["answeredBy"]!, (long)page["version"]!, (bool)page["useStored"]!, page["unknown"]!.AsArray().Count),
             Is.EqualTo(("web-1", 0L, true, 0)));
         Assert.That(page.Field("PerDay").ToJsonString(), Is.EqualTo("""{"name":"DeliverySettings:PerDay","type":"Number","value":7,"default":7,"stored":false""" +

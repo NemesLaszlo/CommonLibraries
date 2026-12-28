@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 namespace CommonLibraries.Accounts.Services;
 
 /// <summary>Stops the start when a step was forgotten, and writes into the log what is switched on.</summary>
-internal sealed class AccountsStart(IOptions<LoginSettings> settings, ILogger<AccountsStart> log) : IHostedLifecycleService
+internal sealed class AccountsStart(IOptions<LoginSettings> settings, IOptionsMonitor<LocalLoginSettings> local, ILogger<AccountsStart> log) : IHostedLifecycleService
 {
     /// <summary>Set by <c>UseAccounts</c>.</summary>
     public bool IsUsed { get; set; }
@@ -19,9 +19,10 @@ internal sealed class AccountsStart(IOptions<LoginSettings> settings, ILogger<Ac
         if (!IsInitialized)
             throw new InvalidOperationException("Accounts are not prepared: call app.Services.InitializeAccountsAsync() after the migration " +
                 "and before the application runs.");
-        // Settings with a wrong name are not refused, but here somebody can see that they do nothing.
+        // Settings with a wrong name are not refused, but here somebody can see that they do nothing. An administrator may have closed the
+        // registration while the application ran, and only the monitor knows that.
         log.LogInformation("Login methods: {Methods}. Registration is {Registration}", string.Join(", ", settings.Value.EnabledMethods),
-            settings.Value.Local is { Enabled: true, AllowRegistration: true } ? "open" : "closed");
+            local.CurrentValue is { Enabled: true, AllowRegistration: true } ? "open" : "closed");
         return Task.CompletedTask;
     }
 

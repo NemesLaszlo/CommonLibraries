@@ -79,7 +79,8 @@ Somebody has to be the first one. Who that is depends on the logins:
 
 It is on by default. People register with a user name, an email address and a password.
 
-- `Local:AllowRegistration` set to false closes the registration.
+- `Local:AllowRegistration` set to false closes the registration. With the administration, `SuperAdmin` can also close and open it on the
+  [app configuration page](administration-app-configuration.md) while the application runs.
 - `Local:RequireConfirmedEmail` set to true asks people to open a link in an email before the first sign-in. That needs
   `SendMailWith` and `HttpSettings:PublicUrl`, because the links are made from this address.
 - Somebody who forgot the password gets a link by email. In an application without emails, an administrator makes the link on the

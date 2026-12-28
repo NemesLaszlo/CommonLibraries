@@ -1,8 +1,9 @@
 using System.Linq.Expressions;
 using System.Reflection;
+using CommonLibraries.Accounts.Settings;
 using CommonLibraries.Administration.Models.AppConfig;
-using CommonLibraries.Administration.Services.AppConfig.Logo;
 using CommonLibraries.Administration.Services.AppConfig.LogLevels;
+using CommonLibraries.Administration.Services.AppConfig.Logo;
 using CommonLibraries.AspNetCore.Filters;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -60,6 +61,10 @@ internal sealed class SettingFields(IServiceCollection services, IConfiguration 
         _groups.Add(group);
         services.AddChecked<TSettings>(configuration, group);
     }
+
+    /// <summary>Puts on the page whether visitors can make an account. The accounts bind the class themselves.</summary>
+    public void AddRegistration() => _groups.Add(new SettingGroup(LocalLoginSettings.Section, typeof(LocalLoginSettings),
+        [new SettingField(LocalLoginSettings.Section, typeof(LocalLoginSettings).GetProperty(nameof(LocalLoginSettings.AllowRegistration))!)]));
 
     /// <summary>Puts the levels of the log on the page. The logger reads them itself, so there is nothing to bind.</summary>
     public void AddLogLevels() => _groups.Add(new LogLevelGroup());

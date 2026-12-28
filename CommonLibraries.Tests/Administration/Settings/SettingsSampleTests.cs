@@ -66,12 +66,13 @@ public class SettingsSampleTests
     }
 
     [Test]
-    public async Task The_file_says_which_settings_the_page_changes()
+    public async Task The_files_say_which_settings_the_page_changes()
     {
         await using var app = await AdministrationTestApp.StartAsync(_database);
         var fields = app.Services.GetRequiredService<SettingFields>().Groups.SelectMany(g => g.Fields).Select(f => f.Name);
-        Assert.That(sample.Keys.Where(key => sample.CommentsOf(key).Any(line => line.Contains("NOTE: administrators can change this on the app configuration page"))),
-            Is.EquivalentTo(fields));
+        SettingsSample[] samples = [sample, SettingsSample.Of("CommonLibraries.Accounts")];
+        Assert.That(samples.SelectMany(s => s.Keys.Where(key => s.CommentsOf(key).Any(line => line.Contains("administrators can change this on the app " +
+            "configuration page")))), Is.EquivalentTo(fields));
     }
 
     [Test]
