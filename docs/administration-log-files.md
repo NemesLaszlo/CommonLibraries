@@ -86,7 +86,8 @@ Nobody can change or delete a file on the page.
 | In the brackets | The id of the request, the name of a job, or nothing |
 | Further lines | Start with two spaces. So a line that starts with a time is always a new entry, and nobody can fake one with a line break in a name |
 
-While a server runs, there is also an empty file `Shop-web-1.lock`. It keeps the name of the server for one process.
+While a server runs, there is also an empty file `Shop-web-1.lock`. It keeps the name of the server for one process. After a crash it
+stays, and the clean-up deletes it when no log file of this server is left.
 
 ## Read them
 
@@ -132,7 +133,7 @@ All in `Args` of the entry `File`. These are settings of Serilog, and its defaul
 | `fileSizeLimitBytes` | Number | 1 GB | How large a file may get, in bytes |
 | `rollOnFileSizeLimit` | Yes or no | `false` | `true`: another file begins at this size. `false`: nothing more is written until the next day |
 | `retainedFileCountLimit` | Number | `31` | The most files of one server. The oldest go first |
-| `retainedFileTimeLimit` | Time | no limit | How long a file is kept |
+| `retainedFileTimeLimit` | Time | no limit | How long a file is kept. Also counts for the files of servers that are gone |
 
 And one of the administration:
 
@@ -147,8 +148,10 @@ All need a restart. 30 files of 50 MB are at most 1.5 GB for each server. As an 
   name.
 - **A relative path** starts at the folder in which the application was started. For a Windows service that is the system folder of
   Windows, so write the full path there.
-- **Each server deletes only its own old files**, when it begins a new one. Those of a server that no longer exists stay until somebody
-  deletes them. In containers without a fixed name, that is the case after every update.
+- **Old files go by themselves.** Each server deletes its own when it begins a new one. Those of servers that are gone, such as containers
+  from before an update, are deleted by the job `Administration clean-up`, once a day on every node. They go after
+  `retainedFileTimeLimit`, counted from their last line, and never within two days. Without this limit, or when the job is switched off in
+  [`Administration:CleanUp`](administration-audit.md#settings), they stay until somebody deletes them.
 
 What is logged at all is the matter of `Serilog:MinimumLevel`, as for the console. Administrators change it on the
 [app configuration page](administration-app-configuration.md).
@@ -171,6 +174,7 @@ What is logged at all is the matter of `Serilog:MinimumLevel`, as for the consol
 | `reason` is `NoStandardLogging` | The application does not call `ConfigureStandardLogging()` |
 | A file that was there is "not found" | Another server answered. The `details` name both. Share the folder |
 | Files are in the folder but not on the page | Their names have another form than `path` and `rollingInterval` say now, for example from before a change |
+| Old files of other servers stay | The name of a file has no time (`rollingInterval` is `Infinite`), `retainedFileTimeLimit` is missing, or the application may not delete them. A warning in the log then says so |
 | The search finds nothing | `serverNotHere` names another server, or `searchedBackTo` says that the time was over: give `at` |
 
 ## In detail

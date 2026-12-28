@@ -30,6 +30,8 @@ internal static class AdministrationTestApp
         TestLog? log = null, string environment = "Production", bool initialize = true) =>
         TestApp.StartAsync(app =>
         {
+            // Many tests have old rows and files, which have to stay.
+            app.Configuration.AddInMemoryCollection([KeyValuePair.Create("Administration:CleanUp:Enabled", (string?)"false")]);
             app.Configuration.AddInMemoryCollection(settings ?? []);
             app.AddTestControllers();
             // In Development, ASP.NET Core checks at the start that every service can be made, and one of the base services needs views.

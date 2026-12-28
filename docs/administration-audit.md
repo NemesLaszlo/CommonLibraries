@@ -176,6 +176,15 @@ All below `api/administration/audit`, for signed-in users with `AuditReader`:
 
 As an environment variable: `Administration__Audit__KeepFor=730.00:00:00`.
 
+The job `Administration clean-up` deletes what is older, at the start of the application and then once a day, on every node. It also deletes old
+[errors of the API](administration-api-errors.md) and old [log files](administration-log-files.md#settings) of servers that are gone. When a
+part fails, the others are done all the same, and the log has the reason. It has settings of its own, which need no restart:
+
+| Setting | Type | Default | Description |
+|---|---|---|---|
+| `Administration:CleanUp:Enabled` | Yes or no | `true` | `false`: nothing is deleted, and the tables grow for ever |
+| `Administration:CleanUp:IntervalSettings` | Block | at the start, then daily | When it runs, for example only at night with `FirstRunAt`: see [scheduled jobs](jobs.md) |
+
 ## Check that it works
 
 1. Start the application and sign in as an administrator.

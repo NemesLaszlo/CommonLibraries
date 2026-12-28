@@ -103,7 +103,7 @@ All below `api/administration/api-errors`, for signed-in users with `ErrorAuditR
 
 | Setting | Type | Default | Description |
 |---|---|---|---|
-| `Administration:ApiErrors:KeepFor` | Time | `90.00:00:00` | How long an error is kept: 1 to 365 days. A change needs no restart |
+| `Administration:ApiErrors:KeepFor` | Time | `90.00:00:00` | How long an error is kept: 1 to 365 days. The [clean-up](administration-audit.md#settings) deletes older ones. A change needs no restart |
 | `Administration:ApiErrors:MaxPerMinute` | Number | `60` | The most errors that a server stores in a minute: 1 to 10000. One account gets a third of it. Needs a restart |
 | `Administration:ServerName` | Text | the name of the computer | The name of this server in its errors. Needs a restart |
 

@@ -3,11 +3,11 @@ using CommonLibraries.Accounts.Authorization;
 using CommonLibraries.Administration;
 using CommonLibraries.Administration.Authorization;
 using CommonLibraries.Administration.Controllers;
-using CommonLibraries.Administration.Jobs;
 using CommonLibraries.Administration.Services;
 using CommonLibraries.Administration.Services.ApiErrors;
 using CommonLibraries.Administration.Services.AppConfig;
 using CommonLibraries.Administration.Services.Audit;
+using CommonLibraries.Administration.Services.CleanUp;
 using CommonLibraries.Administration.Services.LogFiles;
 using CommonLibraries.Administration.Services.Status;
 using CommonLibraries.Administration.Settings;
@@ -63,7 +63,7 @@ public static class AdministrationStartup
         services.AddApiErrors(fields);
         services.AddLogFiles();
         services.AddStatus();
-        builder.AddCleanUp(configuration);
+        services.AddCleanUp(configuration);
         configure?.Invoke(new AdministrationBuilder(services, kinds, fields));
     }
 

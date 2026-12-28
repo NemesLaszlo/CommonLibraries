@@ -17,6 +17,9 @@ internal static class LogFilesStartupExtensions
         services.AddSingleton<LogFileTarget>();
         services.AddSingleton<LogFileCheck>();
 
+        // Those of servers that are gone
+        services.AddSingleton<LogFileCleaner>();
+
         // The page
         services.AddSingleton<LogFileStore>();
         services.AddScoped<ILogFileService, LogFileService>();
