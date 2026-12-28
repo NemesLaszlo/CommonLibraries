@@ -19,13 +19,13 @@ internal sealed class GivenPermissionService(IAccountsDbContext db, IAccountEven
             return;
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
-        // First of all: of two servers that take away an administrator, the second waits here, and counts again afterwards.
-        var now = clock.GetUtcNow().UtcDateTime;
-        await db.AccountStates.Where(s => s.Name == AccountState.Administrators)
-            .ExecuteUpdateAsync(set => set.SetProperty(s => s.Changed, now), cancelToken);
+        await db.LockAdministratorsAsync(clock, cancelToken);
+        // In the same order as an administrator who changes this account, or each could wait for the other. It can be deleted by now.
+        if (await db.LockAccountAsync(accountId, cancelToken) == null)
+            return;
         var stored = await ofAccount(accountId).ToArrayAsync(cancelToken);
         var removed = stored.Where(p => isGiven(p) && !given.Contains(formOf(p))).ToArray();
-        if (losesAdministrator(stored, removed, given) && !await isAnotherAdministratorAsync(accountId, cancelToken))
+        if (losesAdministrator(stored, removed, given) && !await db.HasOtherAdministratorAsync(accountId, cancelToken))
         {
             removed = [.. removed.Where(p => p.Permission != AppPermissions.SuperAdmin)];
             log.LogWarning("The settings and the directory do not make account {Account} an administrator any more, but it is the last one, so " +
@@ -62,9 +62,6 @@ internal sealed class GivenPermissionService(IAccountsDbContext db, IAccountEven
     private static bool losesAdministrator(AccountPermission[] stored, AccountPermission[] removed, IReadOnlyCollection<DirectoryPermission> given) =>
         removed.Any(p => p.Permission == AppPermissions.SuperAdmin) && !stored.Except(removed).Any(p => p.Permission == AppPermissions.SuperAdmin)
         && !given.Any(p => p.Permission == AppPermissions.SuperAdmin);
-
-    private Task<bool> isAnotherAdministratorAsync(Guid accountId, CancellationToken cancelToken) => db.AccountPermissions.AnyAsync(p =>
-        p.Permission == AppPermissions.SuperAdmin && p.AccountId != accountId && db.Accounts.Any(a => a.Id == p.AccountId && !a.Disabled), cancelToken);
 
     private IQueryable<AccountPermission> ofAccount(Guid accountId) => db.AccountPermissions.Where(p => p.AccountId == accountId);
 

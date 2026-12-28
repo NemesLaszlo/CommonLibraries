@@ -82,7 +82,8 @@ The page of the users needs these requests:
 - An account of the list has `permissions`, which administrators gave, and `permissionsFromDirectory`, which come from the
   settings or a group of the company directory. The second ones can only be changed there.
 - There is always an administrator who can sign in. Whoever takes the permission from the last one, or disables that account,
-  gets `AccountError.LastAdministrator` (409). Of two administrators who remove each other at the same moment, one stays.
+  gets `AccountError.LastAdministrator` (409). Of two administrators who remove each other at the same moment, one stays. When the
+  settings or the directory would take it from the last one, the account keeps it until there is another, and the log warns.
 - Each change raises an `AccountEvent` with the administrator who made it, for listeners such as an audit.
 
 ## Add a permission

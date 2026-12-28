@@ -8,7 +8,7 @@ namespace CommonLibraries.Accounts.Services.Accounts;
 internal interface IGivenPermissionService
 {
     /// <summary>Changes only what differs. The last administrator stays one, and the log warns.</summary>
-    /// <param name="accountId">An account of the directory.</param>
+    /// <param name="accountId">An account of the directory. When it has just been deleted, nothing happens.</param>
     /// <param name="given">All that the settings and the directory give now.</param>
     /// <param name="cancelToken">Cancels the work.</param>
     Task UpdateAsync(Guid accountId, IReadOnlyCollection<DirectoryPermission> given, CancellationToken cancelToken);

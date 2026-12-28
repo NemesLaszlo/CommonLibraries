@@ -3,6 +3,7 @@ using CommonLibraries.Accounts.Models.Accounts;
 using CommonLibraries.Accounts.Services.Accounts;
 using CommonLibraries.Accounts.Services.Login.Directory;
 using CommonLibraries.Tests.Infrastructure;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using static CommonLibraries.Tests.Accounts.Login.Directory.DirectoryTestApp;
 
@@ -163,6 +164,64 @@ public class DirectoryAccountsTests(DatabaseEngine engine)
     }
 
     [Test]
+    public async Task When_an_administrator_and_the_directory_change_the_same_account_at_once_both_count([Values] bool directoryFirst)
+    {
+        _test.Directory.Set("1", "ada", null, null, AdminByGroup);
+        _test.Directory.Set("2", "ben", null, null, ReaderByGroup);
+        await using var first = await _test.StartAsync(race: true);
+        await using var second = await _test.StartAsync();
+        var (adas, _) = await EnterAsync(first, "ada");
+        await EnterAsync(first, "ben");
+        _test.Directory.Set("2", "ben");
+        await atOnceAsync(directoryFirst, first, second, app => EnterAsync(app, "ben"), async app =>
+            Assert.That(await changeAsync(app, adas, "ben", "permissions", new { permissions = new[] { "AuditReader" } }), Is.EqualTo(HttpStatusCode.OK)));
+        Assert.That(await _test.PermissionsOfAsync("ben"), Is.EqualTo(["AuditReader by Administrator"]));
+    }
+
+    [Test]
+    public async Task When_an_administrator_and_the_directory_take_away_the_last_two_at_once_one_stays([Values] bool directoryFirst,
+        [Values] bool byDisabling)
+    {
+        _test.Directory.Set("1", "ada", null, null, AdminByGroup);
+        _test.Directory.Set("2", "ben", null, null, ReaderByGroup);
+        await using var first = await _test.StartAsync(race: true);
+        await using var second = await _test.StartAsync();
+        var (adas, _) = await EnterAsync(first, "ada");
+        await EnterAsync(first, "ben");
+        Assert.That(await changeAsync(first, adas, "ben", "permissions", new { permissions = new[] { "SuperAdmin" } }), Is.EqualTo(HttpStatusCode.OK));
+        _test.Directory.Set("1", "ada");
+        var answer = default(HttpStatusCode);
+        await atOnceAsync(directoryFirst, first, second, app => EnterAsync(app, "ada"), async app => answer = byDisabling
+            ? await changeAsync(app, adas, "ben", "disabled", new { disabled = true })
+            : await changeAsync(app, adas, "ben", "permissions", new { permissions = Array.Empty<string>() }));
+
+        // Whoever comes second sees what the first one left: ada is no administrator any more, or the last one.
+        Assert.That(answer, Is.EqualTo(directoryFirst ? HttpStatusCode.Forbidden : HttpStatusCode.OK));
+        Assert.That(await _test.PermissionsOfAsync("ada"), Is.EqualTo(directoryFirst ? Array.Empty<string>() : ["SuperAdmin by Directory"]));
+        await using var db = _test.Database.Open();
+        Assert.That(await db.Accounts.AnyAsync(a => a.Disabled), Is.EqualTo(!directoryFirst && byDisabling));
+    }
+
+    [Test]
+    public async Task Somebody_whose_account_is_deleted_at_this_moment_does_not_get_in()
+    {
+        _test.Directory.Set("1", "ada", null, null, AdminByGroup);
+        _test.Directory.Set("2", "ben");
+        await using var app = await _test.StartAsync(race: true);
+        await EnterAsync(app, "ada");
+        await EnterAsync(app, "ben");
+        _test.Directory.Set("2", "ben", null, null, ReaderByGroup);
+        _test.Race.Action = async () =>
+        {
+            await using var db = _test.Database.Open();
+            await db.Accounts.Where(a => a.UserName == "ben").ExecuteDeleteAsync();
+        };
+        using var refused = await SignInAsync(app, "ben");
+        Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden), await refused.Content.ReadAsStringAsync());
+        Assert.That(await _test.PermissionsOfAsync("ben"), Is.Empty);
+    }
+
+    [Test]
     public async Task Whoever_cannot_sign_in_does_not_learn_why()
     {
         _test.Directory.Set("1", "ada");
@@ -300,6 +359,30 @@ public class DirectoryAccountsTests(DatabaseEngine engine)
     {
         await using var db = _test.Database.Open();
         return await db.Accounts.Where(a => a.UserName == name).Select(a => a.Id).SingleAsync();
+    }
+
+    /// <summary>Begins one of the two on the second server right before the other one is committed on the first. It has to wait for that.</summary>
+    private async Task atOnceAsync(bool directoryFirst, WebApplication first, WebApplication second, Func<WebApplication, Task> directory,
+        Func<WebApplication, Task> administrator)
+    {
+        var (early, other) = directoryFirst ? (directory, administrator) : (administrator, directory);
+        Task? late = null;
+        _test.Race.AtCommit = async () =>
+        {
+            late = Task.Run(() => other(second));
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            Assert.That(late.IsCompleted, Is.False, "It has to wait, or it would decide by what is just changing.");
+        };
+        await early(first);
+        await late!;
+    }
+
+    private async Task<HttpStatusCode> changeAsync(WebApplication app, string cookie, string userName, string what, object body)
+    {
+        await using var db = _test.Database.Open();
+        var id = await db.Accounts.Where(a => a.UserName == userName).Select(a => a.Id).SingleAsync();
+        using var answer = await app.SendJsonAsync(HttpMethod.Put, $"api/account/users/{id}/{what}", body, cookie);
+        return answer.StatusCode;
     }
 
     private async Task disableAsync(string name, bool disabled)
