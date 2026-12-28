@@ -8,6 +8,8 @@ endpoint names the one it needs.
 - Everybody who is signed in has `Public`. `SuperAdmin` includes all others; in texts for people, somebody who has it is an
   administrator.
 
+How people sign in, and who becomes the first administrator, is in [Sign-in](sign-in.md).
+
 ## Set them up
 
 An enum, and next to it a tree that says for each permission which ones it includes directly:
@@ -84,6 +86,7 @@ The page of the users needs these requests:
   settings or a group of the company directory. The second ones can only be changed there.
 - There is always an administrator who can sign in. Whoever takes the permission from the last one, or disables or deletes
   that account, gets `AccountError.LastAdministrator` (409). Of two administrators who remove each other at the same moment, one stays.
+  When the settings or the directory would take it from the last one, the account keeps it until there is another, and the log warns.
 - Each change raises an `AccountEvent` with the administrator who made it, for listeners such as an audit.
 - When no administrator can sign in any more, [a command](accounts.md#make-an-administrator-from-the-command-line) on the
   server makes one.

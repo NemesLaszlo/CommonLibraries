@@ -18,25 +18,36 @@ internal sealed class DirectoryService(IOptions<LoginSettings> options, Director
 
     private readonly DirectoryLoginSettings _settings = options.Value.Directory;
     private readonly DirectoryNames _names = DirectoryNames.Of(options.Value.Directory);
-    private readonly HashSet<string> _administrators = [.. options.Value.Directory.FilledAdminUsers.Select(ComparisonForm.Of)];
+    private readonly string _windowsDomain = options.Value.Windows.Domain?.Trim() ?? "";
     private readonly SemaphoreSlim _places = new(MostAtOnce);
 
-    public Task<DirectoryResult> SignInAsync(string userName, string password, CancellationToken cancelToken = default)
+    public async Task<DirectoryResult> SignInAsync(string userName, string password, CancellationToken cancelToken = default)
     {
         if (string.IsNullOrWhiteSpace(userName))
-            return Task.FromResult(new DirectoryResult(DirectoryAnswer.NotFound));
+            return new DirectoryResult(DirectoryAnswer.NotFound);
         // The connection refuses them too; here it is an answer.
         if (password.Length == 0 || password.Contains('\0'))
-            return Task.FromResult(new DirectoryResult(DirectoryAnswer.WrongPassword));
-        return ask(search => signIn(search, userName, password), cancelToken);
+            return new DirectoryResult(DirectoryAnswer.WrongPassword);
+        var once = new PasswordPermit();
+        var result = await ask(search => signIn(search, userName, password, once), cancelToken);
+        return result.Answer == DirectoryAnswer.NoAnswer ? result with { MayHavePassword = !once.Withdraw() } : result;
     }
 
     public Task<DirectoryResult> FindAsync(string id, CancellationToken cancelToken = default) =>
         ask(search => search.PersonWithId(id) is { } person ? resultFor(search, person) : new DirectoryResult(DirectoryAnswer.NotFound), cancelToken);
 
+    public Task<DirectoryResult> FindBySidAsync(string sid, CancellationToken cancelToken = default) =>
+        ask(search => windowsUser(search, search.PersonWithSid(sid)), cancelToken);
+
+    public Task<DirectoryResult> FindByPrincipalAsync(string principal, CancellationToken cancelToken = default) =>
+        // A name with a / is that of a service.
+        principal.Split('@') is [{ Length: > 0 } name, var realm] && name.IndexOfAny(['/', '\\']) < 0 && DomainName.IsSame(realm, _windowsDomain)
+            ? ask(search => windowsUser(search, onlyOneWithPrincipal(search, name)), cancelToken)
+            : Task.FromResult(new DirectoryResult(DirectoryAnswer.NotFound));
+
     public void Dispose() => _places.Dispose();
 
-    private DirectoryResult signIn(DirectorySearch search, string userName, string password)
+    private DirectoryResult signIn(DirectorySearch search, string userName, string password, PasswordPermit once)
     {
         var people = search.PeopleNamed(userName);
         if (people.Count > 1)
@@ -46,10 +57,32 @@ internal sealed class DirectoryService(IOptions<LoginSettings> options, Director
             return new DirectoryResult(DirectoryAnswer.NotFound);
         if (isDisabled(person))
             return new DirectoryResult(DirectoryAnswer.Disabled);
+        if (!once.Use())
+            return new DirectoryResult(DirectoryAnswer.NoAnswer);
         if (connector.AcceptsPassword(person.DistinguishedName, password, out var reason))
             return resultFor(search, person);
         log.LogInformation("The directory refuses the password of {UserName}: {Reason}", person.TextOf(_names.UserName), reason);
-        return new DirectoryResult(DirectoryAnswer.WrongPassword);
+        return new DirectoryResult(DirectoryAnswer.WrongPassword) { PersonId = _names.IdOf(person) };
+    }
+
+    // Below LdapRoot can be several domains, when Port is that of a global catalog.
+    private DirectoryResult windowsUser(DirectorySearch search, SearchResultEntry? person) =>
+        person != null && DomainName.IsSame(DomainName.Of(person.DistinguishedName), _windowsDomain)
+            ? resultFor(search, person)
+            : new DirectoryResult(DirectoryAnswer.NotFound);
+
+    /// <summary>
+    /// A ticket has only a name in it. Somebody else could have got it, with an entry that has this name as its principal name. So the name
+    /// counts only when it can mean nobody else.
+    /// </summary>
+    private SearchResultEntry? onlyOneWithPrincipal(DirectorySearch search, string name)
+    {
+        var entries = search.EntriesWithPrincipal(name, _windowsDomain);
+        if (entries.Count > 1)
+            log.LogWarning("Several entries of the directory have the name {Name} as sAMAccountName or userPrincipalName, so none of them can sign " +
+                "in with a Windows account. Find out who gave it to the second one: it lets one person look like the other", name);
+        // Without an id the entry stays as it is, and the check for missing attributes tells what is wrong.
+        return entries is not [var only] ? null : _names.IdOf(only) is { } id ? search.PersonWithId(id) : only;
     }
 
     private DirectoryResult resultFor(DirectorySearch search, SearchResultEntry person) => isDisabled(person)
@@ -68,12 +101,29 @@ internal sealed class DirectoryService(IOptions<LoginSettings> options, Director
     private List<DirectoryPermission> permissionsOf(DirectorySearch search, SearchResultEntry person)
     {
         var groupsOf = permissions.All.ToDictionary(p => p, p => _settings.GroupsOf(p).ToArray());
-        var groups = search.GroupsOf(person, groupsOf.Values.SelectMany(g => g).ToHashSet());
+        var named = groupsOf.Values.SelectMany(g => g).ToHashSet();
+        var userName = person.TextOf(_names.UserName)!;
+        var groups = search.GroupsOf(person, named.Count > 0 && _names.HasMembersByName && isOnlyNameOf(search, userName, person) ? userName : null, named);
         var found = groupsOf.Where(p => p.Value.Any(groups.Contains))
             .Select(p => new DirectoryPermission(p.Key, AccountPermissionSource.Directory)).ToList();
-        if (person.TextsOf(_names.UserName).Any(n => _administrators.Contains(ComparisonForm.Of(n))))
+        var own = person.TextsOf(_names.UserName).Select(ComparisonForm.Of).ToHashSet();
+        if (_settings.FilledAdminUsers.Any(name => own.Contains(ComparisonForm.Of(name)) && isOnlyNameOf(search, name, person)))
             found.Add(new DirectoryPermission(AppPermissions.SuperAdmin, AccountPermissionSource.Settings));
         return found;
+    }
+
+    /// <summary>
+    /// False, with a warning, when somebody else has this login name of the person too. In LDAP an entry can have several, and people who
+    /// may write their own entry could add that of an administrator.
+    /// </summary>
+    private bool isOnlyNameOf(DirectorySearch search, string userName, SearchResultEntry person)
+    {
+        if (search.IsOnlyNameOf(userName, person))
+            return true;
+        log.LogWarning("{Person} has the login name {UserName}, but is not the only one in the directory. So this person does not get what " +
+            "LoginSettings:Directory:AdminUsers or a group in LoginSettings:Directory:PermissionGroups gives to the name. Find out who added it to an entry",
+            person.DistinguishedName, userName);
+        return false;
     }
 
     private async Task<DirectoryResult> ask(Func<DirectorySearch, DirectoryResult> question, CancellationToken cancelToken)
@@ -115,5 +165,20 @@ internal sealed class DirectoryService(IOptions<LoginSettings> options, Director
         {
             _places.Release();
         }
+    }
+
+    /// <summary>
+    /// Lets the password go to the directory, until nobody waits for the answer any more. The directory counts wrong passwords and
+    /// locks people, so none may arrive after the login was told that none has.
+    /// </summary>
+    private sealed class PasswordPermit
+    {
+        private int _isGone;
+
+        /// <summary>True when the password may be sent now.</summary>
+        public bool Use() => Interlocked.Exchange(ref _isGone, 1) == 0;
+
+        /// <summary>True when the password was not sent, and will not be.</summary>
+        public bool Withdraw() => Use();
     }
 }

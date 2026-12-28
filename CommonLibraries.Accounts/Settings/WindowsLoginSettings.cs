@@ -1,6 +1,9 @@
 namespace CommonLibraries.Accounts.Settings;
 
-/// <summary>The login with the Windows account of the computer. The users come from the Active Directory in <c>Directory</c>.</summary>
+/// <summary>
+/// The login with the Windows account of the computer. The users come from the Active Directory in <c>Directory</c>. The settings sample
+/// says how to prepare the server and the browsers. Kerberos, IIS and a real domain were not tried yet.
+/// </summary>
 internal class WindowsLoginSettings
 {
     /// <summary>True to accept this login; false by default.</summary>

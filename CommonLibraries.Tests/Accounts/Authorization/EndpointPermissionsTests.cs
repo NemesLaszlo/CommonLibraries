@@ -10,10 +10,15 @@ public class EndpointPermissionsTests
 {
     // What each endpoint needs. "everybody": also somebody who is not signed in.
     private const string Expected = """
+        DELETE api/account/logins/{provider}: signed in
         DELETE api/account/me: signed in
         DELETE api/account/sessions/{id:guid}: signed in
         DELETE api/account/sessions: signed in
         DELETE api/account/users/{id:guid}: UserReader UserAdmin
+        GET api/account/callback/{provider}: everybody
+        GET api/account/login/windows: everybody
+        GET api/account/login/{provider}: everybody
+        GET api/account/logins: signed in
         GET api/account/me: signed in
         GET api/account/methods: everybody
         GET api/account/permissions: UserReader
@@ -21,7 +26,9 @@ public class EndpointPermissionsTests
         GET api/account/users: UserReader
         POST api/account/email/confirm: everybody
         POST api/account/email/resend: everybody
+        POST api/account/login/directory: everybody
         POST api/account/login: everybody
+        POST api/account/logins/{provider}: signed in
         POST api/account/logout: signed in
         POST api/account/password/forgot: everybody
         POST api/account/password/reset: everybody

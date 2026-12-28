@@ -51,8 +51,9 @@ internal class DirectoryLoginSettings
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(10);
 
     /// <summary>
-    /// The login names of people who are always administrators, such as <c>ada</c>; nobody by default. A name that the directory
-    /// does not have stops the start.
+    /// The login names of people who are always administrators, such as <c>ada</c>; nobody by default. A name that nobody or several
+    /// people have in the directory gives nothing, and the log warns; the start stops when nobody could become an administrator then.
+    /// Remove the name of somebody who leaves: whoever gets it in the directory would be an administrator.
     /// </summary>
     public string[]? AdminUsers { get; set; }
 

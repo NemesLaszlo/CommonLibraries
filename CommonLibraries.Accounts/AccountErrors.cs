@@ -35,6 +35,7 @@ internal sealed class AccountErrors<TError> : IAccountErrors where TError : stru
         AccountError.UserNameTaken or AccountError.EmailTaken or AccountError.LastAdministrator
             or AccountError.DeletionBusy => StatusCodes.Status409Conflict,
         AccountError.TooManyRequests => StatusCodes.Status429TooManyRequests,
+        AccountError.DirectoryUnavailable => StatusCodes.Status503ServiceUnavailable,
         _ => throw new ArgumentOutOfRangeException(nameof(error), error, "This error has no status code.")
     };
 }

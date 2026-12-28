@@ -14,4 +14,16 @@ internal interface IDirectoryService
     /// <see cref="DirectoryAnswer.WrongPassword"/>.
     /// </summary>
     Task<DirectoryResult> FindAsync(string id, CancellationToken cancelToken = default);
+
+    /// <summary>
+    /// Looks somebody up by the security identifier of their Windows account, which no other account ever has. Whoever is not in the domain
+    /// of <c>LoginSettings:Windows</c> is not found. Never <see cref="DirectoryAnswer.WrongPassword"/>.
+    /// </summary>
+    Task<DirectoryResult> FindBySidAsync(string sid, CancellationToken cancelToken = default);
+
+    /// <summary>
+    /// The same by the name in a Kerberos ticket, such as <c>ada@CORP.EXAMPLE.COM</c>. When it can mean more than one entry of the domain,
+    /// nobody is found.
+    /// </summary>
+    Task<DirectoryResult> FindByPrincipalAsync(string principal, CancellationToken cancelToken = default);
 }

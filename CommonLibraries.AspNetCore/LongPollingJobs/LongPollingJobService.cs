@@ -103,8 +103,8 @@ internal sealed class LongPollingJobService<TError, TDb>(
 
     public async Task<CancelRequestResult> RequestCancelAsync(Guid jobId, string? expectedJobName = null, CancellationToken cancelToken = default)
     {
-        if (running.TryCancel(jobId, expectedJobName))
-            return CancelRequestResult.CanceledOnThisNode;
+        if (running.Cancel(jobId, expectedJobName) is { } result)
+            return result;
         if (CancelWatchInterval == null)
             return CancelRequestResult.NotRunning;
         DateTime? ended = DateTime.UtcNow;
@@ -156,6 +156,8 @@ internal sealed class LongPollingJobService<TError, TDb>(
             var jobDb = scope.ServiceProvider.GetRequiredService<TDb>();
             var cache = _settings.CacheOptions == null ? null : scope.ServiceProvider.GetRequiredService<ICache>();
             var (status, content) = await workAsync();
+            running.End(id);
+            // Another server can still have marked the job as cancelled. The end replaces that, because the job was faster.
             await store(info =>
             {
                 info.Status = status;

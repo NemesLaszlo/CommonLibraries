@@ -1,4 +1,4 @@
-# The databases and directories of the tests in Live/ and Accounts/Login/Directory/:
+# The databases, directories and login provider of the tests in Live/ and Accounts/Login/:
 #   docker compose -f CommonLibraries.Tests/compose.yaml up -d --wait
 #   COMMONLIBRARIES_LIVE_TESTS=1 dotnet test
 # The password protects nothing: the containers hold no data and listen on this machine only.
@@ -103,6 +103,28 @@ services:
       interval: 2s
       retries: 60
 
+  # An OpenID Connect server that lets everybody in without asking. Each first part of its addresses is a provider of its own. It has
+  # nothing to check its health with, so the tests wait for it.
+  openid:
+    image: ghcr.io/navikt/mock-oauth2-server:8.1.0@sha256:67da92438a93d4a79d5b7104c3bca6c150a12c21d8f5de154269bec741a2d531
+    environment:
+      JSON_CONFIG: |
+        {
+          "interactiveLogin": false,
+          "tokenCallbacks": [
+            { "issuerId": "google", "requestMappings": [{ "requestParam": "code", "match": "*", "claims": {
+              "sub": "ada-1", "aud": ["$${clientId}"], "name": "Ada Lovelace", "email": "ada@gmail.com", "email_verified": true } }] },
+            { "issuerId": "11111111-2222-3333-4444-555555555555", "requestMappings": [{ "requestParam": "code", "match": "*", "claims": {
+              "sub": "ada-2", "aud": ["$${clientId}"], "tid": "11111111-2222-3333-4444-555555555555",
+              "oid": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "name": "Ada Lovelace",
+              "preferred_username": "ada.l@example.com", "email": "ada@example.com" } }] },
+            { "issuerId": "okta", "requestMappings": [{ "requestParam": "code", "match": "*", "claims": {
+              "sub": "ada-3", "aud": ["$${clientId}"], "name": "Ada Lovelace", "preferred_username": "ada.l@example.com",
+              "email": "ada@example.com", "email_verified": true } }] }
+          ]
+        }
+    ports: ["127.0.0.1:34520:8080"]
+
 volumes:
   certificates:
 
@@ -113,6 +135,9 @@ configs:
       include /etc/openldap/schema/cosine.schema
       include /etc/openldap/schema/inetorgperson.schema
       include /etc/openldap/schema/nis.schema
+      # The two names of Windows accounts, for a test that Samba cannot be used for.
+      attributetype ( 1.2.840.113556.1.4.221 NAME 'sAMAccountName' EQUALITY caseIgnoreMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.15 SINGLE-VALUE )
+      attributetype ( 1.2.840.113556.1.4.656 NAME 'userPrincipalName' EQUALITY caseIgnoreMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.15 SINGLE-VALUE )
       modulepath /usr/lib/openldap
       moduleload back_mdb.so
       moduleload ppolicy.so

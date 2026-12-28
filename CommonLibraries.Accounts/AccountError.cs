@@ -53,5 +53,8 @@ public enum AccountError
     /// <summary>
     /// The account was not deleted, because others changed what belongs to it at the same moment (409). Nothing is lost, and a new try can work.
     /// </summary>
-    DeletionBusy
+    DeletionBusy,
+
+    /// <summary>The LDAP server or Active Directory does not answer (503). Other logins work.</summary>
+    DirectoryUnavailable
 }

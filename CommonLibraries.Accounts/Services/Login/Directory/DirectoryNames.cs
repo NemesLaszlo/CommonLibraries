@@ -50,9 +50,20 @@ internal sealed record DirectoryNames(string UserFilter, string UserName, string
         return Guid.TryParse(id, out var guid) ? LdapFilter.All(UserFilter, LdapFilter.IsEqual(Id, guid.ToByteArray())) : null;
     }
 
-    /// <summary>Matches a group that lists the person as a member.</summary>
-    public string GroupOf(string distinguishedName, string userName) =>
-        LdapFilter.Any(GroupMembers.Select(m => LdapFilter.IsEqual(m, isSame(m, MemberUid) ? userName : distinguishedName)));
+    /// <summary>True when groups can list their members by login name.</summary>
+    public bool HasMembersByName => GroupMembers.Any(m => isSame(m, MemberUid));
+
+    /// <summary>
+    /// Matches a group that lists the person as a member. Without a login name, only one that lists the entry; null when no group does that.
+    /// </summary>
+    public string? GroupOf(string distinguishedName, string? userName)
+    {
+        var filters = new List<string>();
+        foreach (var attribute in GroupMembers)
+            if ((isSame(attribute, MemberUid) ? userName : distinguishedName) is { } member)
+                filters.Add(LdapFilter.IsEqual(attribute, member));
+        return filters.Count == 0 ? null : LdapFilter.Any(filters);
+    }
 
     /// <summary>
     /// The attribute that every person has but this entry does not show; null when all is well. The service account may not

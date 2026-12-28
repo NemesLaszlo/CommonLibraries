@@ -23,6 +23,9 @@ internal interface IAttemptLimitService
     /// <summary>The password was right. Earlier typing errors of this client for this name are forgotten.</summary>
     Task SucceedAsync(AccountAttempt attempt, CancellationToken cancelToken);
 
+    /// <summary>The attempt does not count, because nobody has checked the password.</summary>
+    Task TakeBackAsync(AccountAttempt attempt, CancellationToken cancelToken);
+
     /// <summary>Lets this client try this name again at once.</summary>
     Task ForgetAsync(AccountAttemptKind kind, string nameKey, string? client, CancellationToken cancelToken);
 

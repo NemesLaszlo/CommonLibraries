@@ -23,7 +23,7 @@ internal class DirectoryNameSettings
     /// <summary>The attribute with the name to show: <c>displayName</c> or <c>cn</c>.</summary>
     public string? DisplayName { get; set; }
 
-    /// <summary>The attribute with the email address: <c>mail</c> in both.</summary>
+    /// <summary>The attribute with the email address: <c>mail</c> in both. What it says counts as confirmed.</summary>
     public string? Email { get; set; }
 
     /// <summary>

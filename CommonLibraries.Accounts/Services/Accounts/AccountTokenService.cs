@@ -24,9 +24,9 @@ internal sealed class AccountTokenService(IAccountsDbContext db, TimeProvider cl
         return token;
     }
 
-    public async Task<Guid> AccountOfAsync(string token, AccountTokenPurpose purpose, CancellationToken cancelToken) =>
-        await working(Sha256Hex.Of(token), purpose, clock.GetUtcNow().UtcDateTime).Select(t => (Guid?)t.AccountId)
-            .SingleOrDefaultAsync(cancelToken) ?? throw errors.InvalidToken();
+    public async Task<AccountToken> FindAsync(string token, AccountTokenPurpose purpose, CancellationToken cancelToken) =>
+        await working(Sha256Hex.Of(token), purpose, clock.GetUtcNow().UtcDateTime).AsNoTracking().SingleOrDefaultAsync(cancelToken)
+            ?? throw errors.InvalidToken();
 
     public async Task<AccountToken> UseAsync(string token, AccountTokenPurpose purpose, CancellationToken cancelToken)
     {

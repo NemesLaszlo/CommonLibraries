@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using CommonLibraries.Accounts;
 using CommonLibraries.Accounts.Authorization;
 using CommonLibraries.Accounts.Authorization.Handlers;
@@ -10,12 +11,15 @@ using CommonLibraries.Accounts.Services.Accounts;
 using CommonLibraries.Accounts.Services.Login;
 using CommonLibraries.Accounts.Services.Login.Directory;
 using CommonLibraries.Accounts.Services.Login.Local;
+using CommonLibraries.Accounts.Services.Login.OAuth;
+using CommonLibraries.Accounts.Services.Login.Windows;
 using CommonLibraries.Accounts.Services.Mail;
 using CommonLibraries.Accounts.Services.Sessions;
 using CommonLibraries.Accounts.Settings;
 using CommonLibraries.AspNetCore.HostedJobs.Infra;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Http;
@@ -79,6 +83,8 @@ public static class AccountsStartup
         services.AddControllers().ConfigureApplicationPartManager(parts => parts.FeatureProviders.Add(new AccountControllerProvider(accounts)));
         addAccounts(services);
         services.AddDirectoryLogin();
+        services.AddProviderLogins();
+        services.AddWindowsLogin();
         addRequestChecks(services);
         addSessions(services);
         addProtectionKeys(services, configuration, applicationName);
@@ -92,13 +98,13 @@ public static class AccountsStartup
     /// first request. Several servers may do it at the same time.
     /// </summary>
     /// <exception cref="OptionsValidationException">
-    /// Settings are missing or contradict each other, or the directory does not know a name in them.
+    /// Settings are missing or contradict each other, or the directory does not have what they name.
     /// </exception>
     /// <exception cref="InvalidOperationException">A key in the database cannot be read with the certificate of the settings.</exception>
     public static async Task InitializeAccountsAsync(this IServiceProvider services, CancellationToken cancelToken = default)
     {
         checkSettings(services);
-        await services.GetRequiredService<DirectoryStartCheck>().RunAsync();
+        await services.GetRequiredService<DirectoryStartCheck>().RunAsync(cancelToken);
         await using (var scope = services.CreateAsyncScope())
             await addAdministratorsRowAsync(scope.ServiceProvider.GetRequiredService<IAccountsDbContext>(),
                 services.GetRequiredService<TimeProvider>(), cancelToken);
@@ -120,6 +126,13 @@ public static class AccountsStartup
     {
         var services = builder.Application.ApplicationServices;
         checkSettings(services);
+        // IIS can name the Windows account of a caller as the user of the request. An endpoint that only wants somebody who is signed in would
+        // let everybody in who has one, also without an account here. Only the session cookie says who is signed in.
+        builder.Application.Use((context, next) =>
+        {
+            context.User = new ClaimsPrincipal(new ClaimsIdentity());
+            return next(context);
+        });
         services.GetRequiredService<ForwardedRequests>().Use(builder.Application);
         services.GetRequiredService<OriginCheck>().Use(builder.Application);
         services.GetRequiredService<AccountsStart>().IsUsed = true;
@@ -133,6 +146,10 @@ public static class AccountsStartup
         services.AddSingleton<IAttemptLimitService, AttemptLimitService>();
         services.AddScoped<IAccountEventService, AccountEventService>();
         services.AddScoped<IAccountCreationService, AccountCreationService>();
+        services.AddScoped<IExternalAccountService, ExternalAccountService>();
+        services.AddScoped<IExternalSignInService, ExternalSignInService>();
+        services.AddSingleton<ReturnAddresses>();
+        services.AddScoped<IGivenPermissionService, GivenPermissionService>();
         services.AddScoped<IAccountTokenService, AccountTokenService>();
         services.AddScoped<IAccountQueryService, AccountQueryService>();
         services.AddScoped<IAccountAdministrationService, AccountAdministrationService>();

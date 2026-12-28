@@ -21,4 +21,10 @@ public sealed record AccountEvent(AccountEventKind Kind, Guid AccountId)
 
     /// <summary>For <see cref="AccountEventKind.PermissionsChanged"/>: who gave or took them.</summary>
     public AccountPermissionSource? PermissionSource { get; init; }
+
+    /// <summary>
+    /// For <see cref="AccountEventKind.LoginLinked"/> and <see cref="AccountEventKind.LoginUnlinked"/>: where the login is,
+    /// <c>microsoft</c>, <c>google</c> or <c>okta</c>.
+    /// </summary>
+    public string? Provider { get; init; }
 }

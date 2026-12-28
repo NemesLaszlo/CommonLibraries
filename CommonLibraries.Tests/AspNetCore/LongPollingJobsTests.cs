@@ -3,6 +3,7 @@ using CommonLibraries.AspNetCore.LongPollingJobs;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -57,6 +58,31 @@ public class LongPollingJobsTests(bool useCache)
         private sealed class Text
         {
             public string Json { get; set; } = "";
+        }
+    }
+
+    /// <summary>Does something right before or right after the end of a job is stored.</summary>
+    private sealed class AtTheEnd(bool isStored, Func<Guid, Task> action) : SaveChangesInterceptor
+    {
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (!isStored)
+                await actAsync(eventData);
+            return result;
+        }
+
+        public override async ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+        {
+            if (isStored)
+                await actAsync(eventData);
+            return result;
+        }
+
+        private async Task actAsync(DbContextEventData eventData)
+        {
+            if (eventData.Context!.ChangeTracker.Entries<LongPollingJobInfo>().SingleOrDefault()?.Entity is { Ended: not null } job)
+                await action(job.Id);
         }
     }
 
@@ -154,6 +180,37 @@ public class LongPollingJobsTests(bool useCache)
     }
 
     [Test]
+    public async Task A_job_that_has_ended_cannot_be_canceled([Values] bool isStored, [Values] bool otherServersCanCancel)
+    {
+        WebApplication app = null!;
+        var answer = new TaskCompletionSource<CancelRequestResult>();
+        app = await start(otherServersCanCancel ? TimeSpan.FromMinutes(1) : null, atTheEnd: new AtTheEnd(isStored, async id =>
+        {
+            await using var scope = app.Services.CreateAsyncScope();
+            answer.SetResult(await jobs(scope).RequestCancelAsync(id));
+        }));
+        await using var _ = app;
+        var info = await run(app, (n, _) => Task.FromResult(n));
+        Assert.That(await answer.Task.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(CancelRequestResult.NotRunning));
+        Assert.That((info.Status, info.Result), Is.EqualTo((LongPollingJobStatus.Success, 1)));
+    }
+
+    [Test]
+    public async Task A_job_that_ends_before_it_hears_of_another_server_keeps_its_result()
+    {
+        await using var other = await start(TimeSpan.FromMinutes(1));
+        var answer = new TaskCompletionSource<CancelRequestResult>();
+        await using var app = await start(TimeSpan.FromMinutes(1), atTheEnd: new AtTheEnd(isStored: false, async id =>
+        {
+            await using var scope = other.Services.CreateAsyncScope();
+            answer.SetResult(await jobs(scope).RequestCancelAsync(id));
+        }));
+        await run(app, (n, _) => Task.FromResult(n));
+        Assert.That(await answer.Task.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(CancelRequestResult.Requested));
+        Assert.That(() => statusInDatabase(), Is.EqualTo(LongPollingJobStatus.Success).After(5000, 20));
+    }
+
+    [Test]
     public async Task Another_server_can_cancel_a_job()
     {
         using var log = new TestLog();
@@ -207,6 +264,12 @@ public class LongPollingJobsTests(bool useCache)
         Assert.That(await jobs(scope).GetJobInfo<int, string, int>(Guid.NewGuid()), Is.Null);
     }
 
+    private LongPollingJobStatus statusInDatabase()
+    {
+        using var db = _library.CreateContext();
+        return db.LongPollingJobs.Single().Status;
+    }
+
     private static ILongPollingJobService<TestError> jobs(AsyncServiceScope scope) =>
         scope.ServiceProvider.GetRequiredService<ILongPollingJobService<TestError>>();
 
@@ -224,13 +287,15 @@ public class LongPollingJobsTests(bool useCache)
             return n;
         }, customJobHoldbackTime: TimeSpan.Zero);
 
-    private Task<WebApplication> start(TimeSpan? cancelWatch = null, TestLog? log = null, ICache? cache = null) => TestApp.StartAsync(b =>
+    private Task<WebApplication> start(TimeSpan? cancelWatch = null, TestLog? log = null, ICache? cache = null, AtTheEnd? atTheEnd = null) => TestApp.StartAsync(b =>
     {
         b.AddTestControllers();
         b.Services.AddDbContext<LibraryDbContext>(o =>
         {
             o.UseSqlite(_library.ConnectionString);
             LibraryDbContext.Configure(o);
+            if (atTheEnd != null)
+                o.AddInterceptors(atTheEnd);
         });
         b.Services.Common().Cache.AddMemoryCache();
         if (cache != null)

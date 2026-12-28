@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using CommonLibraries.Accounts.Authorization;
 using CommonLibraries.Accounts.Database;
 using CommonLibraries.Accounts.Models.Sessions;
+using CommonLibraries.Accounts.Services.Login.Directory;
 using CommonLibraries.Accounts.Settings;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -21,7 +22,8 @@ namespace CommonLibraries.Accounts.Services.Sessions;
 /// its hash. What was read counts for <see cref="LoginSettings.SessionCheckInterval"/>, except the permissions: every request reads them
 /// again, so a change counts at the next one.
 /// </summary>
-internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSettings> settings, HeldPermissions held, TimeProvider clock)
+internal sealed class SessionStore(IServiceScopeFactory scopes, DirectoryRecheck directory, IOptions<LoginSettings> settings, HeldPermissions held,
+    TimeProvider clock)
     : ITicketStore, IDisposable
 {
     private static readonly object newSession = new();
@@ -171,8 +173,11 @@ internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSe
         var now = clock.GetUtcNow().UtcDateTime;
         var sessions = await db.AccountSessions.Where(which).Where(s => s.Revoked == null && s.Ends > now)
             .Join(db.Accounts.Where(a => !a.Disabled), s => s.AccountId, a => a.Id,
-                (s, a) => new { s.Id, s.AccountId, a.UserName, s.Created, s.LastSeen, s.Ends, s.Slides })
+                (s, a) => new { s.Id, s.AccountId, a.UserName, a.Source, a.LastDirectoryCheck, s.Created, s.LastSeen, s.Ends, s.Slides })
             .ToArrayAsync(cancelToken);
+        // Before the permissions are read, because the directory can change them.
+        var gone = await directory.FindGoneAsync(sessions.Select(s => (s.AccountId, s.Source, s.LastDirectoryCheck)), cancelToken);
+        sessions = [.. sessions.Where(s => !gone.Contains(s.AccountId))];
         if (sessions.Length == 0)
             return [];
 

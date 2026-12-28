@@ -10,7 +10,7 @@ public class LoginSettingsTests
 {
     private const string Google = "OAuthSettings:Google:Enabled=true;OAuthSettings:Google:AppId=id;OAuthSettings:Google:AppSecret=hidden";
     private const string Okta = "OAuthSettings:Okta:Enabled=true;OAuthSettings:Okta:AppId=id;OAuthSettings:Okta:AppSecret=hidden;OAuthSettings:Okta:OktaDomain=https://example.okta.com";
-    private const string Directory = "Directory:Host=dc.example.com;Directory:LdapRoot=DC=example;Directory:User=reader;Directory:Password=hidden";
+    private const string Directory = "Directory:Host=dc.example.com;Directory:LdapRoot=OU=Staff,DC=example,DC=com;Directory:User=reader;Directory:Password=hidden";
     private const string Windows = "Windows:Enabled=true;Windows:Domain=example.com;" + Directory;
     private const string NoAdministrator = "Local:Enabled=false;Directory:Enabled=true;" + Directory;
 
@@ -33,6 +33,7 @@ public class LoginSettingsTests
     [TestCase("Directory:PermissionGroups:SUPERADMIN:0=CN=Admins,DC=example;" + NoAdministrator)]
     [TestCase(NoAdministrator + ";" + Google)]
     [TestCase("HttpSettings:TrustedProxies:0=10.1.2.3;Windows:ProxyKeepsConnections=true;" + Windows)]
+    [TestCase("Windows:Enabled=true;Windows:Domain=Corp.Example.com ;" + Directory)]
     [TestCase(Okta)]
     public void Complete_settings_start_in_production(string settings) => Assert.That(() => start(settings), Throws.Nothing);
 
@@ -54,6 +55,7 @@ public class LoginSettingsTests
     [TestCase("Directory:Enabled=true;Directory:OfflineLimit=00:01:00;" + Directory, "LoginSettings:Directory:OfflineLimit")]
     [TestCase("Windows:Enabled=true", "LoginSettings:Windows:Domain is missing", "LoginSettings:Directory:Host is missing")]
     [TestCase("Directory:Type=OpenLdap;" + Windows, "LoginSettings:Directory:Type")]
+    [TestCase("Windows:Enabled=true;Windows:Domain=corp.example.org;" + Directory, "LoginSettings:Windows:Domain is 'corp.example.org'", "'example.com'")]
     [TestCase("HttpSettings:TrustedProxies:0=10.1.2.3;" + Windows, "HttpSettings:TrustedProxies", "LoginSettings:Windows:ProxyKeepsConnections")]
     [TestCase("OAuthSettings:Microsoft:Enabled=true", "LoginSettings:OAuthSettings:Microsoft:AppId is missing", "LoginSettings:OAuthSettings:Microsoft:AppSecret is missing",
         "LoginSettings:OAuthSettings:Microsoft:TenantId is missing")]
@@ -171,7 +173,7 @@ public class LoginSettingsTests
     public void Every_error_has_a_status_code()
     {
         var errors = new AccountErrors<TestError>(AccountsTestApp.MapError);
-        Assert.That(Enum.GetValues<AccountError>().Select(e => errors.Create(e, "").StatusCode), Is.EqualTo([401, 403, 403, 404, 400, 400, 400, 403, 409, 409, 429, 409, 403, 409]));
+        Assert.That(Enum.GetValues<AccountError>().Select(e => errors.Create(e, "").StatusCode), Is.EqualTo([401, 403, 403, 404, 400, 400, 400, 403, 409, 409, 429, 409, 403, 409, 503]));
     }
 
     [TestCase("")]

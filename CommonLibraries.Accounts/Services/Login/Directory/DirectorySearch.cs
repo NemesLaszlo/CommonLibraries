@@ -22,9 +22,36 @@ internal sealed class DirectorySearch(DirectoryConnection connection, DirectoryL
         return [.. people(names.ByUserName(userName.Trim())).Where(p => p.TextsOf(names.UserName).Any(n => ComparisonForm.Of(n) == form))];
     }
 
+    /// <summary>
+    /// The only entry with a login name, or null. Unlike <see cref="PeopleNamed"/>, it is null also when another entry has a name that the
+    /// directory takes for the same.
+    /// </summary>
+    public SearchResultEntry? PersonNamed(string userName) => people(names.ByUserName(userName.Trim())) is [var only] ? only : null;
+
+    /// <summary>True when this person has the login name, and nobody else in the directory does.</summary>
+    public bool IsOnlyNameOf(string userName, SearchResultEntry person) =>
+        PersonNamed(userName) is { } only && names.IdOf(only) is { } id && id == names.IdOf(person);
+
     /// <summary>The entry with an id, or null.</summary>
     public SearchResultEntry? PersonWithId(string id) =>
         names.ById(id) is { } filter && people(filter) is [var person] && person.TextOf(names.UserName) != null ? person : null;
+
+    /// <summary>The entry with a security identifier of Active Directory, such as <c>S-1-5-21-1-2-3-1104</c>, or null.</summary>
+    public SearchResultEntry? PersonWithSid(string sid) =>
+        people(LdapFilter.All(names.UserFilter, LdapFilter.IsEqual("objectSid", sid))) is [var person] && person.TextOf(names.UserName) != null
+            ? person
+            : null;
+
+    /// <summary>
+    /// Those whom Active Directory can mean by <c>name@domain</c>: it takes a login name and a principal name for it. They are looked for in
+    /// the whole domain, because somebody outside of <c>LdapRoot</c> can have the name too. Not all of them have to be people.
+    /// </summary>
+    public IReadOnlyList<SearchResultEntry> EntriesWithPrincipal(string name, string domain)
+    {
+        const string principal = "userPrincipalName";
+        return connection.Search(DomainName.RootOf(domain), SearchScope.Subtree, LdapFilter.Any(LdapFilter.IsEqual("sAMAccountName", name),
+            LdapFilter.IsEqual(principal, name), LdapFilter.IsEqual(principal, $"{name}@{domain}")), most: 2, names.OfPerson);
+    }
 
     /// <summary>True when there is an entry with this distinguished name.</summary>
     public bool Exists(string distinguishedName) => entry(distinguishedName, Anything) != null;
@@ -33,12 +60,17 @@ internal sealed class DirectorySearch(DirectoryConnection connection, DirectoryL
     public bool HasGroup(string group) => distinguishedNameOf(group) is { } name && Exists(name);
 
     /// <summary>Those of the groups that the person is a member of, as the settings write them.</summary>
-    public IReadOnlyList<string> GroupsOf(SearchResultEntry person, IReadOnlyCollection<string> groups)
+    /// <param name="person">The entry of the person.</param>
+    /// <param name="userName">The login name, for groups that list these; null when it is not only that of this person.</param>
+    /// <param name="groups">Groups from the settings.</param>
+    public IReadOnlyList<string> GroupsOf(SearchResultEntry person, string? userName, IReadOnlyCollection<string> groups)
     {
         if (groups.Count == 0)
             return [];
         if (settings.Type != DirectoryType.ActiveDirectory)
-            return [.. groups.Where(g => entry(distinguishedNameOf(g)!, names.GroupOf(person.DistinguishedName, person.TextOf(names.UserName)!)) != null)];
+            return names.GroupOf(person.DistinguishedName, userName) is { } filter
+                ? [.. groups.Where(g => entry(distinguishedNameOf(g)!, filter) != null)]
+                : [];
         string[] members = primaryGroupOf(person) is { } primary ? [person.DistinguishedName, primary] : [person.DistinguishedName];
         return [.. groups.Where(g => distinguishedNameOf(g) is { } group && members.Any(m => entry(m,
             LdapFilter.Any(LdapFilter.IsEqual("distinguishedName", group), LdapFilter.IsEqual(MemberOfInChain, group))) != null))];

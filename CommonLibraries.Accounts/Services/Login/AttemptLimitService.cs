@@ -23,6 +23,12 @@ internal sealed class AttemptLimitService(IServiceScopeFactory scopes, IOptions<
     public Task SucceedAsync(AccountAttempt attempt, CancellationToken cancelToken) =>
         ForgetAsync(attempt.Kind, attempt.NameKey!, attempt.ClientHash, cancelToken);
 
+    public async Task TakeBackAsync(AccountAttempt attempt, CancellationToken cancelToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        await attemptsOf(scope).Where(a => a.Id == attempt.Id).ExecuteDeleteAsync(cancelToken);
+    }
+
     public async Task ForgetAsync(AccountAttemptKind kind, string nameKey, string? client, CancellationToken cancelToken)
     {
         await using var scope = scopes.CreateAsyncScope();

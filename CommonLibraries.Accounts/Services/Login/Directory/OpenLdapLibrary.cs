@@ -35,7 +35,8 @@ internal static class OpenLdapLibrary
             if (NativeLibrary.TryLoad(name, out var library))
                 return Marshal.GetDelegateForFunctionPointer<SetOption>(NativeLibrary.GetExport(library, "ldap_set_option"));
         throw new DirectoryFailureException("LoginSettings:Directory needs the library libldap, which is not installed. Its package is libldap2 or " +
-            "libldap-2.5-0 on Debian and Ubuntu, and libldap on Alpine.", settingsAreWrong: true);
+            "libldap-2.5-0 on Debian and Ubuntu, libldap on Alpine, openldap on Red Hat and Fedora, and libldap2 or libldap-2 on openSUSE.",
+            settingsAreWrong: true);
     }
 
     private delegate int SetOption(IntPtr connection, int option, in Time value);
