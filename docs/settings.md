@@ -52,7 +52,7 @@ the installation becomes the template with the old values filled in:
 - A setting that changed its kind, such as a text that became an object, gets the new default.
 - The old file is copied to `appsettings.json.backup.<time>` first. It holds the same secrets as the original.
 - During development this also changes the file in your project. Add `appsettings.json.backup.*` to `.gitignore`.
-- Without a template nothing happens, except for an entry in the list below.
+- Without a template, as usual during development, nothing happens. The list below says so.
 - If the file cannot be written, for example in a container, the application uses the new settings from memory.
 - If the result would not be a valid configuration, nothing is changed and the application starts with what it has.
 

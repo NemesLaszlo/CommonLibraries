@@ -7,13 +7,19 @@ using Microsoft.AspNetCore.Mvc.Razor;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CommonLibraries.AspNetCore.Services.ViewRender;
 
-internal sealed class ViewRenderService(IRazorViewEngine viewEngine, ITempDataProvider tempData, IServiceProvider services) : IViewRenderService
+// The two services of Razor are not in the constructor. In Development, ASP.NET Core checks at the start that every service can be made, and
+// an application without views could not start then.
+internal sealed class ViewRenderService(IServiceProvider services) : IViewRenderService
 {
     public async Task<string> RenderView(string viewName, object model, Action<dynamic>? fillViewBag = null)
     {
+        var viewEngine = services.GetService<IRazorViewEngine>()
+            ?? throw new InvalidOperationException("Views need builder.Services.AddControllersWithViews().");
+        var tempData = services.GetRequiredService<ITempDataProvider>();
         // A context of its own, so views can be rendered outside a request too, such as in a job.
         var http = new DefaultHttpContext { RequestServices = services };
         var action = new ActionContext(http, new RouteData(), new ActionDescriptor());

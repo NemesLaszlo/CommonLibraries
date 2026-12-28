@@ -66,6 +66,20 @@ public class BaseServicesTests
         Assert.That(async () => await views.RenderView("Nothing", new object()), Throws.InvalidOperationException.With.Message.Contains("Nothing"));
     }
 
+    // In Development, ASP.NET Core checks at the start that every service can be made.
+    [Test]
+    public async Task An_application_without_views_starts_and_hears_what_it_needs_for_one()
+    {
+        await using var app = await TestApp.StartAsync(b =>
+        {
+            b.Services.AddControllers();
+            b.Services.Common().AddBaseServices();
+        }, _ => { }, new WebApplicationOptions { EnvironmentName = "Development" });
+        var views = app.Services.GetRequiredService<IViewRenderService>();
+        Assert.That(async () => await views.RenderView("Mail", new object()),
+            Throws.InvalidOperationException.With.Message.Contains("AddControllersWithViews"));
+    }
+
     [Test]
     public void Controllers_are_sorted_into_documents()
     {

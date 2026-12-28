@@ -46,8 +46,6 @@ internal static class AccountsTestApp
         {
             app.Configuration.AddInMemoryCollection((settings ?? []).ToDictionary(s => s.Key.StartsWith("HttpSettings:", StringComparison.Ordinal) ? s.Key : $"LoginSettings:{s.Key}", s => s.Value));
             app.AddTestControllers();
-            // In Development, ASP.NET Core checks at the start that every service can be made, and one of the base services needs views.
-            app.Services.AddControllersWithViews();
             app.Services.AddSignalR();
             app.Services.AddDbContext<AccountsTestDbContext>(database.Configure);
             builder?.Invoke(app);

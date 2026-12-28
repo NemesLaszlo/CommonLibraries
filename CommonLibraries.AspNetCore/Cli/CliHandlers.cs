@@ -75,7 +75,7 @@ public abstract class CliVerbHandler<TVerb> : ICliHandler<TVerb>, IVerbCliHandle
     public CliParseResult Run(ParseArgumentsOptions options, string[] args, object? verb)
     {
         RegisterHandlers(options, this);
-        var result = options.Parser.ParseArguments(args, [.. _handlers.Keys]);
+        var result = options.Parser.ParseArguments(ForeignSettings.Remove(args, _handlers.Keys, options.Parser.Settings), [.. _handlers.Keys]);
         if (result.Value == null)
             return new CliParseResult(CliParseResultType.CliError, errors: [.. result.Errors]);
         // The default command may be left out, so its first argument is not always its name.
