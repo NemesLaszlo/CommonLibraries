@@ -33,7 +33,7 @@ public class DirectoryAccountsTests(DatabaseEngine engine)
         _test.Directory.Set("1", "Ada", "ada@example.com", "Ada Lovelace", ReaderByGroup);
         await using var app = await _test.StartAsync();
         var (cookie, first) = await EnterAsync(app, "ada");
-        Assert.That(first.ToJsonString(), Does.Contain("\"userName\":\"Ada\",\"displayName\":\"Ada Lovelace\",\"email\":\"ada@example.com\",\"emailConfirmed\":false")
+        Assert.That(first.ToJsonString(), Does.Contain("\"userName\":\"Ada\",\"displayName\":\"Ada Lovelace\",\"email\":\"ada@example.com\",\"emailConfirmed\":true")
             .And.Contain("\"permissions\":[\"Public\",\"StockReader\"]"));
         Assert.That(await app.StatusOfAsync("test/member", cookie), Is.EqualTo(HttpStatusCode.OK));
 
@@ -41,7 +41,7 @@ public class DirectoryAccountsTests(DatabaseEngine engine)
         _test.Directory.Set("1", "ada.king", "king@example.com", "Ada King", ReaderByGroup);
         var (_, later) = await EnterAsync(app, "ada.king");
         Assert.That(later["id"]!.ToString(), Is.EqualTo(first["id"]!.ToString()));
-        Assert.That(later.ToJsonString(), Does.Contain("\"userName\":\"Ada\",\"displayName\":\"Ada Lovelace\",\"email\":\"king@example.com\""));
+        Assert.That(later.ToJsonString(), Does.Contain("\"userName\":\"Ada\",\"displayName\":\"Ada Lovelace\",\"email\":\"king@example.com\",\"emailConfirmed\":true"));
         Assert.That(await _test.EventsAsync(), Is.EqualTo(["Created self +StockReader"]));
         await using var db = _test.Database.Open();
         var account = await db.Accounts.SingleAsync();

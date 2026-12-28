@@ -12,7 +12,7 @@ namespace CommonLibraries.Accounts.Services.Login.Directory;
 
 /// <summary>
 /// Asks the directory again about people who are signed in, every <see cref="DirectoryLoginSettings.RecheckInterval"/>. Whoever is
-/// disabled or gone there loses all sessions, also those from another login, and changed groups count here too.
+/// disabled or gone there loses all sessions, also those from another login. Changed groups and a new email address count here too.
 /// </summary>
 internal sealed class DirectoryRecheck(IServiceScopeFactory scopes, IDirectoryService directory, DirectoryStatus status,
     IOptions<LoginSettings> login, TimeProvider clock, ILogger<DirectoryRecheck> log)
@@ -91,11 +91,11 @@ internal sealed class DirectoryRecheck(IServiceScopeFactory scopes, IDirectorySe
         var id = await db.AccountLogins.Where(l => l.AccountId == accountId && l.Provider == ExternalIdentity.Directory).Select(l => l.Subject)
             .SingleOrDefaultAsync();
         var result = id == null ? new DirectoryResult(DirectoryAnswer.NotFound) : await directory.FindAsync(id);
-        if (!result.IsFound)
-            return result.Answer;
-        await scope.ServiceProvider.GetRequiredService<IGivenPermissionService>().UpdateAsync(accountId, result.User.Permissions, CancellationToken.None);
-        var checkedAt = now;
-        await db.Accounts.Where(a => a.Id == accountId).ExecuteUpdateAsync(set => set.SetProperty(a => a.LastDirectoryCheck, checkedAt));
+        var updates = scope.ServiceProvider.GetRequiredService<IDirectoryUpdateService>();
+        if (result.IsFound)
+            await updates.UpdateAsync(accountId, result.User, CancellationToken.None);
+        else if (result.Answer == DirectoryAnswer.NotFound)
+            await updates.RemoveAddressAsync(accountId, CancellationToken.None);
         return result.Answer;
     }
 

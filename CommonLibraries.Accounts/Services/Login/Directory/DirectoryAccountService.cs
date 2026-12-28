@@ -4,15 +4,13 @@ using CommonLibraries.Accounts.Models.Login;
 using CommonLibraries.Accounts.Services.Accounts;
 using CommonLibraries.Accounts.Settings;
 using Microsoft.AspNetCore.Http;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace CommonLibraries.Accounts.Services.Login.Directory;
 
-internal sealed class DirectoryAccountService(IAccountsDbContext db, IDirectoryService directory, IAttemptLimitService limits,
-    IExternalAccountService accounts, IAccountCreationService creation, IAccountEmailService emails, IGivenPermissionService permissions,
-    IExternalSignInService signIn, IAccountEventService events, IOptions<LoginSettings> login, IAccountErrors errors, TimeProvider clock)
-    : IDirectoryAccountService
+internal sealed class DirectoryAccountService(IDirectoryService directory, IAttemptLimitService limits, IExternalAccountService accounts,
+    IAccountCreationService creation, IDirectoryUpdateService updates, IExternalSignInService signIn, IAccountEventService events,
+    IOptions<LoginSettings> login, IAccountErrors errors) : IDirectoryAccountService
 {
     public async Task<Guid> SignInAsync(HttpContext context, string userName, string password)
     {
@@ -56,7 +54,6 @@ internal sealed class DirectoryAccountService(IAccountsDbContext db, IDirectoryS
     private async Task<(Guid? Id, ProviderLoginError? Error)> accountOfAsync(DirectoryUser user, CancellationToken cancelToken)
     {
         var identity = ExternalIdentity.OfDirectory(user.Id);
-        var email = ExternalAccountService.EmailOf(user.Email);
         var account = await accounts.FindAsync(identity, cancelToken);
         if (account?.Disabled == true)
             return (null, ProviderLoginError.AccountDisabled);
@@ -67,16 +64,11 @@ internal sealed class DirectoryAccountService(IAccountsDbContext db, IDirectoryS
         {
             Source = AccountSource.Directory,
             DisplayName = ExternalAccountService.DisplayNameOf(user.DisplayName),
-            Email = email,
             Permissions = user.Permissions
         }, first.Value, isEmailConfirmed: false, cancelToken);
 
-        // These people cannot change the address here, so it follows the directory. The names stay: others know them by these.
-        if (account != null && email != null && ComparisonForm.Of(email) != account.EmailKey)
-            await emails.ChangeAsync(id, email, cancelToken);
-        await permissions.UpdateAsync(id, user.Permissions, cancelToken);
-        var now = clock.GetUtcNow().UtcDateTime;
-        await db.Accounts.Where(a => a.Id == id).ExecuteUpdateAsync(set => set.SetProperty(a => a.LastDirectoryCheck, now), cancelToken);
+        // A new account gets its address here too. The names stay as they are: others know the person by these.
+        await updates.UpdateAsync(id, user, cancelToken);
         return (id, null);
     }
 

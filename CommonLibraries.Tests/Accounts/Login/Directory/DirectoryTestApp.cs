@@ -39,8 +39,9 @@ internal sealed class DirectoryTestApp(DatabaseEngine engine = DatabaseEngine.Sq
     /// <param name="sender">The address that requests come from.</param>
     /// <param name="directory">The settings of a real directory, to ask that one and not <see cref="Directory"/>.</param>
     /// <param name="more">Registrations after those of the library, so these count.</param>
+    /// <param name="mail">Where emails go. Without it the application sends none.</param>
     public async Task<WebApplication> StartAsync(Dictionary<string, string?>? settings = null, bool done = true, bool race = false, string? sender = null,
-        DirectoryLoginSettings? directory = null, Action<IServiceCollection>? more = null)
+        DirectoryLoginSettings? directory = null, Action<IServiceCollection>? more = null, TestMailServer? mail = null)
     {
         var values = new Dictionary<string, string?>
         {
@@ -55,7 +56,7 @@ internal sealed class DirectoryTestApp(DatabaseEngine engine = DatabaseEngine.Sq
         foreach (var (name, value) in settings ?? [])
             values[name] = value;
         IServiceCollection services = null!;
-        var app = await AccountsTestApp.StartAsync(Database, values, sender, log: Log, accounts: accounts =>
+        var app = await AccountsTestApp.StartAsync(Database, values, sender, mail, log: Log, accounts: accounts =>
         {
             accounts.AllowCompanyLogins();
             // After those of the library, so these count.

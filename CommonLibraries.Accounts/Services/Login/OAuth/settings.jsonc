@@ -84,13 +84,14 @@
         "AllowNewUsers": false
       },
 
-      // Accounts of Okta. In the Okta Admin Console, which is behind "Admin" at the top of your Okta page:
-      // 1. Open Applications, Applications, "Create App Integration"
+      // Accounts of Okta. In the Okta Admin Console, signed in as an administrator:
+      // 1. Open Applications, in newer consoles below "Applications and Resources", and select "Create App Integration". If it asks, take the
+      //    "Classic experience"
       // 2. "Sign-in method" is "OIDC - OpenID Connect", "Application type" is "Web Application"
       // 3. Under "Sign-in redirect URIs", enter
       //    https://app.example.com/api/account/callback/okta
       //    "Sign-out redirect URIs" can be empty. As the grant type, "Authorization Code" is enough
-      // 4. Under "Controlled access", choose who may sign in: everybody in your organization, or groups. Others get an error
+      // 4. Under "Assignments", choose who may sign in: everybody in your organization, or groups. Others get an error
       // 5. Select "Save". The tab "General" shows the client ID and the client secret, also later
       // NOTE: only for applications that support the logins of a company. In others, the start stops when it is on
       // NOTE: the secret does not expire. When somebody makes a new one, set AppSecret before the old one is deactivated
@@ -103,7 +104,7 @@
         // (Required) when Enabled is true. On the tab General: "Client ID"
         "AppId": "",
 
-        // (Required) when Enabled is true. On the tab General, under "Client secrets"
+        // (Required) when Enabled is true. On the tab General, under "Client Credentials"
         // WARNING: a secret. Better set it with the environment variable LoginSettings__OAuthSettings__Okta__AppSecret
         "AppSecret": "",
 

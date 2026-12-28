@@ -115,13 +115,17 @@ password.
 
 Everybody below `LdapRoot` can sign in, and gets an account at the first time:
 
-![At the first sign-in a person gets an account. At every sign-in and every 15 minutes, the login name and the groups give permissions, and somebody who is gone loses all sessions](diagrams/sign-in-directory.png)
+![At the first sign-in a person gets an account. At every sign-in and every 15 minutes, the login name and the groups give permissions, the email address is taken over, and somebody who is gone loses all sessions](diagrams/sign-in-directory.png)
 
 - The person is known by an id that never changes. Somebody who marries and gets a new login name keeps the account.
 - When the user name is taken here, the account gets another one, such as `ada-2`. The person still signs in with the name from
   work.
 - Somebody who leaves a group loses the permission, except when they are the last administrator. What an administrator gave on the page
   of the users stays.
+- The email address comes from the directory and counts as confirmed, because the company administers it. The person cannot change it here.
+  When another account has confirmed the same address before, this one has none, and the log says which account it is.
+- Nobody gets a link to a new password here. The page for a forgotten password gives everybody the same answer, so write next to it that
+  people with a password from work change it there.
 - Remove the name of somebody who leaves from `AdminUsers`. Whoever gets this login name next would be an administrator.
 
 ## Windows
@@ -423,13 +427,22 @@ Providers and the domain have limits of their own.
 | Login | The person is known by | Email address counts as confirmed |
 |---|---|---|
 | Password | The user name | After the link in the email |
-| Active Directory | `objectGUID` | No |
-| OpenLDAP | `entryUUID` | No |
-| Windows | The same `objectGUID`. Windows servers look it up with the security identifier, Linux servers with the name in the Kerberos ticket | No |
+| Active Directory | `objectGUID` | Yes, the company administers it |
+| OpenLDAP | `entryUUID` | Yes, for the same reason |
+| Windows | The same `objectGUID`. Windows servers look it up with the security identifier, Linux servers with the name in the Kerberos ticket | Yes, it comes from the directory |
 | Microsoft | `tid` and `oid` | No. The administrator of any tenant can write any address there |
 | Google | `sub` | For `@gmail.com` and Google Workspace |
 | Okta | The issuer and `sub` | When Okta says so |
 
+- An address of the directory is taken over at every sign-in and at every check of somebody who is signed in. Accounts that have it and
+  never confirmed it lose it. So a stranger can register with the address of a colleague, but not keep it.
+- When another account has confirmed it, the person signs in without an address, and the two accounts are not joined. The next check tries
+  again, so the address comes as soon as the other account has another one or is deleted. Of two people with one address in the
+  directory, the first one keeps it.
+- When the directory has no address for somebody any more, or not the person, the account loses it as well. The company may give it to
+  somebody else, who would get the emails. Somebody who is only disabled keeps it. An address that is not valid changes nothing.
+- **Only the company should be able to write the addresses in the directory.** Where people can change their own one, they could take that
+  of somebody else here.
 - The application asks providers for `openid`, `profile` and `email` and nothing else. It keeps no token of theirs.
 - A login at a provider has to end within 15 minutes, in the browser in which it began.
 - Signing out ends the session here. The person stays signed in at the provider.

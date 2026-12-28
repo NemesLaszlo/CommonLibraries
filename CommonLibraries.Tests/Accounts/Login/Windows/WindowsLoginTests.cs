@@ -62,6 +62,7 @@ public class WindowsLoginTests(DatabaseEngine engine)
         var account = await db.Accounts.SingleAsync();
         Assert.That((account.UserName, account.DisplayName, account.Source, account.PasswordHash),
             Is.EqualTo(("ada", "Ada Lovelace", AccountSource.Directory, (string?)null)));
+        Assert.That((account.Email, account.ReservedEmailKey), Is.EqualTo(("ada@example.com", ComparisonForm.Of("ada@example.com"))));
         Assert.That(await db.AccountSessions.CountAsync(), Is.EqualTo(2));
     }
 

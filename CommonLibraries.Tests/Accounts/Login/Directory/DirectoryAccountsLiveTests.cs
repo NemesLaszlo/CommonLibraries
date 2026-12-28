@@ -42,7 +42,7 @@ internal sealed class DirectoryAccountsLiveTests(DirectoryType type) : IAsyncDis
         settings.PermissionGroups["SuperAdmin"] = [group];
         await using var app = await _test.StartAsync(directory: settings);
         var (cookie, user) = await DirectoryTestApp.EnterAsync(app, name, TestDirectory.Password);
-        Assert.That(user.ToJsonString(), Does.Contain($"\"userName\":\"{name}\"").And.Contain("\"email\":\"ada@example.com\"").And.Contain("\"SuperAdmin\"]"));
+        Assert.That(user.ToJsonString(), Does.Contain($"\"userName\":\"{name}\"").And.Contain("\"email\":\"ada@example.com\",\"emailConfirmed\":true").And.Contain("\"SuperAdmin\"]"));
 
         // Not the last administrator, who would stay one.
         await _test.Database.AddAccountAsync("eve", "SuperAdmin");

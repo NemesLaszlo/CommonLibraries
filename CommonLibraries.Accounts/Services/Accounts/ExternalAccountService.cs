@@ -19,14 +19,18 @@ internal sealed class ExternalAccountService(IAccountsDbContext db, IAccountCrea
     public async Task<Guid> CreateAsync(ExternalIdentity identity, NewAccount account, FirstAdministrator first, bool isEmailConfirmed,
         CancellationToken cancelToken)
     {
+        var provenKey = isEmailConfirmed && account.Email != null ? ComparisonForm.Of(account.Email) : null;
+        var claims = await emails.FindClaimsAsync(provenKey, Guid.Empty, cancelToken);
         try
         {
             return await creation.CreateAsync(account with { TakesFreeName = true }, first, async id =>
             {
                 db.AccountLogins.Add(identity.LoginOf(id));
                 await db.SaveChangesAsync(cancelToken);
-                if (isEmailConfirmed && account.Email != null)
-                    await emails.ReserveAsync(id, ComparisonForm.Of(account.Email), cancelToken);
+                if (provenKey == null)
+                    return;
+                await db.LockAccountsAsync(id, claims, cancelToken);
+                await emails.ReserveAsync(id, provenKey, claims, cancelToken);
             }, cancelToken);
         }
         catch (DbUpdateException ex) when (ex.IsUniqueViolation())

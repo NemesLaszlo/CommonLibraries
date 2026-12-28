@@ -28,16 +28,18 @@ internal sealed class LocalPasswordService(IAccountsDbContext db, IPasswordCheck
     public async Task ResetAsync(string token, string password, string? client, CancellationToken cancelToken)
     {
         // First the token: a hash takes time, and strangers should not be able to ask for one.
-        var accountId = await tokens.AccountOfAsync(token, AccountTokenPurpose.ResetPassword, cancelToken);
+        var found = await tokens.FindAsync(token, AccountTokenPurpose.ResetPassword, cancelToken);
+        var claims = await emails.FindClaimsAsync(found.EmailKey, found.AccountId, cancelToken);
+
         await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
-        var account = await db.LockAccountAsync(accountId, cancelToken) ?? throw errors.InvalidToken();
+        var account = await db.LockAccountsAsync(found.AccountId, claims, cancelToken) ?? throw errors.InvalidToken();
         var used = await tokens.UseAsync(token, AccountTokenPurpose.ResetPassword, cancelToken);
         // A link that an administrator made was sent to no address.
         if (account.Source != AccountSource.Local || (used.EmailKey != null && used.EmailKey != account.EmailKey))
             throw errors.InvalidToken();
         await setAsync(account.Id, Passwords.Hash(password), cancelToken);
         if (used.EmailKey != null && account.ReservedEmailKey == null && !await emails.IsTakenAsync(used.EmailKey, account.Id, cancelToken)
-            && await emails.ReserveAsync(account.Id, used.EmailKey, cancelToken))
+            && await emails.ReserveAsync(account.Id, used.EmailKey, claims, cancelToken))
             await removeLoginsAsync(account.Id, cancelToken);
         await transaction.CommitAsync(cancelToken);
         // Whoever forgot the password has often tried some before, and would have to wait now.
