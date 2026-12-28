@@ -160,12 +160,12 @@ public class LogoTests
         var cookie = await app.SignInAdministratorAsync(_database);
         await checkRefusedAsync(app, cookie, "just a text"u8.ToArray(), "PNG, JPEG, WebP and SVG");
         await checkRefusedAsync(app, cookie, [], "PNG, JPEG, WebP and SVG");
-        await checkRefusedAsync(app, cookie, [.. LogoTypeTests.Png, .. new byte[1024 * 1024]], "larger than 1 MB");
+        await checkRefusedAsync(app, cookie, [.. LogoTypeTests.Png, .. new byte[512 * 1024]], "larger than 512 KB");
         Assert.That((_logos.Files.Count, (await auditAsync()).Length), Is.EqualTo((0, 0)));
 
         using var noVersion = await SendFileAsync(app, HttpMethod.Put, cookie, LogoPath, LogoTypeTests.Png);
         Assert.That(noVersion.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-        await uploadAsync(app, cookie, [.. LogoTypeTests.Png, .. new byte[1024 * 1024 - LogoTypeTests.Png.Length]]);
+        await uploadAsync(app, cookie, [.. LogoTypeTests.Png, .. new byte[512 * 1024 - LogoTypeTests.Png.Length]]);
     }
 
     [Test]

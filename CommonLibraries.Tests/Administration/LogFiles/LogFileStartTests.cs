@@ -2,6 +2,7 @@ using CommonLibraries.Administration.Models.LogFiles;
 using CommonLibraries.Administration.Models.Status;
 using CommonLibraries.Administration.Services.LogFiles;
 using CommonLibraries.Administration.Services.Status;
+using CommonLibraries.AspNetCore.Cli;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -45,6 +46,27 @@ public class LogFileStartTests
         Assert.That(_folder.Names, Is.EqualTo(new[] { $"TestShop-web_1-{DateTime.Now:yyyyMMdd}.log" }));
         Assert.That(_folder.Text, Does.Contain($"INF [{await response.Content.ReadAsStringAsync()}] In the request\n"));
         Assert.That(_log.Text, Does.Not.Contain("log files"));
+    }
+
+    [Test]
+    public async Task A_command_does_not_write_into_the_file_of_the_application()
+    {
+        await using var app = await startAsync(server: "web-1");
+        var command = CliHelper.Parse(["database", "help-me"], o => o.AddDatabaseCliOptions<DatabaseEngine>((_, _) => null!));
+        Assert.That(command.Result, Is.EqualTo(CliParseResultType.CliError));
+        await using (await startAsync(server: "web-1-again"))
+            Assert.That(_folder.Names, Has.None.Contains("command"), "a mistyped command");
+
+        command = CliHelper.Parse(["database", "migrations", "list"], o => o.AddDatabaseCliOptions<DatabaseEngine>((_, _) => null!));
+        Assert.That(command.Result, Is.EqualTo(CliParseResultType.CliAction));
+        await using var other = await startAsync(server: "web-1");
+        var longName = new string('a', 64);
+        await using var third = await startAsync(server: longName);
+        Assert.That(_folder.Names.Select(n => n[..n.LastIndexOf('-')]), Is.EquivalentTo(new[]
+        {
+            "TestShop-web-1", "TestShop-web-1-again", "TestShop-web-1-command", $"TestShop-{longName[..56]}-command"
+        }));
+        Assert.That(app.Services.GetRequiredService<LogFileStore>().All().Select(f => f.Server), Does.Contain("web-1-command"));
     }
 
     [Test]

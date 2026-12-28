@@ -13,7 +13,8 @@ internal sealed class LogoService(IAdministrationDbContext db, AppConfigLoader l
     /// <summary>Where everybody can open the logo.</summary>
     public const string Path = "api/administration/logo";
 
-    private const int MaxSize = 1024 * 1024;
+    // Many web servers in front of an application refuse a request above 1 MB unless somebody changes that.
+    private const int MaxSize = 512 * 1024;
 
     public string? Url => UrlOf(loader.Logo);
 
@@ -81,7 +82,7 @@ internal sealed class LogoService(IAdministrationDbContext db, AppConfigLoader l
         var content = new byte[MaxSize + 1];
         var length = await file.ReadAtLeastAsync(content, content.Length, throwOnEndOfStream: false, cancelToken);
         if (length > MaxSize)
-            throw errors.Create(AdministrationError.InvalidInput, "The logo is larger than 1 MB");
+            throw errors.Create(AdministrationError.InvalidInput, "The logo is larger than 512 KB");
         return content[..length];
     }
 

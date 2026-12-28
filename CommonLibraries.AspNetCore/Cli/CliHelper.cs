@@ -6,12 +6,20 @@ namespace CommonLibraries.AspNetCore.Cli;
 /// <summary>Reads the command line of an application that also has commands, such as <c>app database migrate</c>.</summary>
 public static class CliHelper
 {
+    // Not a plain static field, because a process can have several applications, as in tests. What is set here also counts for the code
+    // that runs after Parse, up to the end of the command.
+    private static readonly AsyncLocal<bool> isCommand = new();
+
+    /// <summary>True when the command line has a command, so that the application does its work and ends.</summary>
+    internal static bool IsCommand => isCommand.Value;
+
     /// <summary>
     /// Finds the command. Nothing runs yet: build the application first, then call <see cref="CliParseResult.CliAction"/> when
     /// there is one, or start the application when the result is <see cref="CliParseResultType.Run"/>.
     /// </summary>
     public static CliParseResult Parse(string[] args, Action<ParseArgumentsOptions> configure)
     {
+        isCommand.Value = false;
         var options = new ParseArgumentsOptions();
         configure(options);
         // Tools that load the application, such as NSwag, pass this argument and no command.
@@ -25,7 +33,9 @@ public static class CliHelper
             Console.Error.WriteLine($"Unknown command: {first}");
             args = ["help"];
         }
-        return new RootCliHandler().Run(options, args, null);
+        var result = new RootCliHandler().Run(options, args, null);
+        isCommand.Value = result.Result == CliParseResultType.CliAction;
+        return result;
     }
 
     private static string? nameOf(Type verb) => verb.GetCustomAttribute<VerbAttribute>()?.Name;

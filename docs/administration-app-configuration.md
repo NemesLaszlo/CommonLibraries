@@ -245,7 +245,7 @@ reset the value on the page, take the variable away, restart.
 - **Log levels.** `Microsoft` and `System` follow `Default` until somebody chooses a level for them. A change is in the log as a
   warning, so that it can be seen with every level but `Error` and `Fatal`. A level that code has set with `ILogHelperService` stays
   until somebody saves another level on the page.
-- **The logo** is at most 1 MB. Its key is the row `Administration:App:Logo` in the same table, and it goes up with `Version` as a setting
+- **The logo** is at most 512 KB, so that a web server in front of the application lets it through. Its key is the row `Administration:App:Logo` in the same table, and it goes up with `Version` as a setting
   does. `resetAll` removes the logo too.
 - **A new logo** has a new address, so browsers may keep each picture for a year. The address of an old logo leads to the one that counts
   now, so an email from last month shows it too. A node that does not know an address looks into the database first: a new logo is

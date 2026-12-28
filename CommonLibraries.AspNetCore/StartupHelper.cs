@@ -42,7 +42,7 @@ public partial class CommonAppBuilder
         builder.Host.UseSerilog((context, services, logger) =>
         {
             // What comes from the services goes first, so that it neither replaces the levels nor adds a value behind the redaction.
-            readSettings(logger, context.Configuration, services.GetService<LogServer>() ?? new LogServer(Environment.MachineName));
+            readSettings(logger, context.Configuration, services.GetService<LogServer>() ?? new LogServer(LogServer.OfProcess(Environment.MachineName)));
             logger.ReadFrom.Services(services)
                 .MinimumLevel.ControlledBy(levels.SwitchOf(LogChannel.Default))
                 .MinimumLevel.Override(nameof(LogChannel.Microsoft), levels.SwitchOf(LogChannel.Microsoft))

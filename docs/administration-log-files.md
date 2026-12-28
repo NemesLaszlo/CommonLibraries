@@ -51,13 +51,10 @@ the platform collects the console anyway, leave the entry `File` out. The page i
 shows all of them. Without a shared folder, each server shows only its own files, and the page says which server answered. Every server
 needs a name of its own, in `Administration:ServerName` or from its host name.
 
-**A command that runs beside the application**, such as one for the database, uses the same settings. Give it another name before
-`AddAdministration`, or it writes into the file of the application:
-
-```csharp
-if (command.CliAction != null)
-    builder.Configuration["Administration:ServerName"] = $"{Environment.MachineName}-command";
-```
+**A command that runs beside the application**, such as `database migrations migrate`, writes files of its own: the name of its server ends
+with `-command`, for example `Shop-web-1-command-20260501.log`. For that, `CliHelper.Parse` has to run before the application is built, as
+the [guide for commands](database.md#commands) shows it. A command that you start in another way needs a name of its own in
+`Administration:ServerName`.
 
 ## What an administrator sees
 

@@ -11,7 +11,7 @@ public interface ILogoStore
     /// The name of the file: 32 digits and small letters from a to f, a dot and <c>png</c>, <c>jpg</c>, <c>webp</c> or <c>svg</c>. No key
     /// comes a second time.
     /// </param>
-    /// <param name="content">The file, at most 1 MB.</param>
+    /// <param name="content">The file, at most 512 KB.</param>
     /// <param name="cancelToken">Ends the call.</param>
     Task SaveAsync(string key, Stream content, CancellationToken cancelToken);
 

@@ -15,7 +15,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `ConfigureStandardLogging` also uses the parts of Serilog that an application registers as services: sinks, enrichers, filters
   and destructuring policies. Credentials are redacted before a sink sees them, and the levels of the settings stay in charge.
 - `ConfigureStandardLogging` sets the environment variable `SERVER_NAME` in its own process to the name of the computer, so that
-  a path in `Serilog:WriteTo` can have it: `logs/app-%SERVER_NAME%-.log`.
+  a path in `Serilog:WriteTo` can have it: `logs/app-%SERVER_NAME%-.log`. For a command, `-command` is added, so that it does not write
+  into the file of the application that runs beside it.
 - A job with an interval below a minute logs "completed successfully" at the level `Debug`, so that it does not fill the log.
 
 ### Fixed
