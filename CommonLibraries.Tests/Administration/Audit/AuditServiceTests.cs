@@ -187,6 +187,6 @@ public class AuditServiceTests
     private async Task<AuditEntry[]> entriesAsync()
     {
         await using var db = _database.Open();
-        return await db.AuditEntries.ToArrayAsync();
+        return await db.AuditEntries.Where(e => e.Kind != nameof(AdministrationAuditKind.ApplicationStarted)).ToArrayAsync();
     }
 }

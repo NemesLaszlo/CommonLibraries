@@ -1,3 +1,4 @@
+using CommonLibraries.Accounts.Services.Accounts;
 using CommonLibraries.Administration.Models.Audit;
 using CommonLibraries.Administration.Services.Settings;
 using CommonLibraries.Administration.Settings;
@@ -14,6 +15,9 @@ internal static class AuditStartup
         services.AddSingleton(kinds);
         services.AddHttpContextAccessor();
         services.AddScoped<IAuditService, AuditService>();
+        services.AddScoped<IAuditQueryService, AuditQueryService>();
+        services.AddScoped<IAccountEvents, AccountAudit>();
+        services.AddHostedService<ApplicationAudit>();
         fields.Add<AuditSettings>(AuditSettings.Section, s => s.KeepFor);
     }
 }

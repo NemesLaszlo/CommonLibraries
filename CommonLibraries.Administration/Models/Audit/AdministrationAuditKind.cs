@@ -39,6 +39,9 @@ public enum AdministrationAuditKind
     /// <summary>The command line made the account an administrator.</summary>
     AccountMadeAdministrator,
 
+    /// <summary>Something else happened to the account, which has no kind of its own here. The field <c>Event</c> names it.</summary>
+    AccountChanged,
+
     /// <summary>Settings were saved.</summary>
     SettingsChanged,
 

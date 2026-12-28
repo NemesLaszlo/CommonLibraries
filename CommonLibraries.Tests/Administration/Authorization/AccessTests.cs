@@ -25,6 +25,10 @@ public partial class AccessTests
     /// <summary>Every endpoint of the library with the permission it needs. A new endpoint fails the test until it is here.</summary>
     private static readonly Dictionary<string, string> endpoints = new()
     {
+        ["GET api/administration/audit"] = "AuditReader",
+        ["GET api/administration/audit/{id:guid}"] = "AuditReader",
+        ["GET api/administration/audit/kinds"] = "AuditReader",
+        ["GET api/administration/audit/export"] = "AuditReader",
         ["GET test/pages/audit"] = "AuditReader",
         ["POST test/pages/audit"] = "AuditReader",
         ["GET test/pages/audit/download"] = "AuditReader",
