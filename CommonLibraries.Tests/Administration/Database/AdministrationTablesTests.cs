@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace CommonLibraries.Tests.Administration;
+namespace CommonLibraries.Tests.Administration.Database;
 
 /// <summary>The tables on each engine. SQLite needs no server; the others run with the live tests.</summary>
 [TestFixture(DatabaseEngine.Sqlite)]

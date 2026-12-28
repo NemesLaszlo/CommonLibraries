@@ -6,6 +6,7 @@ public static class AdministrationTestPermissionTree
     {
         [AdministrationTestPermission.Public] = [],
         [AdministrationTestPermission.Moderator] = [AdministrationTestPermission.Public],
+        [AdministrationTestPermission.ShopManager] = [AdministrationTestPermission.AuditReader, AdministrationTestPermission.StatusReader],
         [AdministrationTestPermission.UserReader] = [AdministrationTestPermission.Public],
         [AdministrationTestPermission.UserAdmin] = [AdministrationTestPermission.UserReader],
         [AdministrationTestPermission.AuditReader] = [AdministrationTestPermission.Public],

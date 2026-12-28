@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http;
 
-namespace CommonLibraries.Administration.Services;
+namespace CommonLibraries.Administration;
 
 internal sealed class AdministrationErrors<TError> : IAdministrationErrors where TError : struct, Enum
 {

@@ -1,12 +1,11 @@
 using CommonLibraries.Accounts.Services.Sessions;
 using CommonLibraries.Administration;
-using CommonLibraries.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace CommonLibraries.Tests.Administration;
+namespace CommonLibraries.Tests.Infrastructure;
 
 /// <summary>Starts an application with accounts and the administration in memory.</summary>
 internal static class AdministrationTestApp

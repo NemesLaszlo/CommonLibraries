@@ -84,9 +84,10 @@ apply.
 | `HttpSettings:Cors` | `AddCors(cors => cors.SetDefault(configuration))`, see [Browser](browser.md) |
 | `HttpSettings:PublicUrl`, `HttpSettings:TrustedProxies` | `AddAccounts(...)`, see [its sample](../CommonLibraries.Accounts/appsettings.sample.json) |
 | `LoginSettings` | `AddAccounts(...)`, see [its sample](../CommonLibraries.Accounts/appsettings.sample.json) |
+| `Administration` | `AddAdministration(...)`, see [its sample](../CommonLibraries.Administration/appsettings.sample.json) |
 | `SecurityHeaders` | `AddSecurityHeaders(configuration)`, see [Browser](browser.md) |
 | `CacheSettings` | `Cache.AddCache(configuration)`, see [Caching](caching.md) |
 | `Serilog` | `ConfigureStandardLogging()`, see [Errors and logging](errors-and-logging.md) |
 | A section of your choice for each job | `AddHostedJob<TJob, TSettings>()`, see [Jobs](jobs.md) |
 
-The sample application has all but those of `AddAccounts` in one [template](../samples/BookStore/appsettings.template.json).
+The sample application has all but those of `AddAccounts` and `AddAdministration` in one [template](../samples/BookStore/appsettings.template.json).

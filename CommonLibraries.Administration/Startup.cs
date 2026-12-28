@@ -1,6 +1,8 @@
 using CommonLibraries.Accounts;
-using CommonLibraries.Accounts.Services.Sessions;
+using CommonLibraries.Accounts.Authorization;
 using CommonLibraries.Administration;
+using CommonLibraries.Administration.Authorization;
+using CommonLibraries.Administration.Controllers;
 using CommonLibraries.Administration.Jobs;
 using CommonLibraries.Administration.Services;
 using CommonLibraries.Administration.Services.ApiErrors;
@@ -24,8 +26,9 @@ public static class AdministrationStartup
     /// <summary>
     /// Registers the audit, the API errors, the log files, the status and the settings that administrators change, with the settings of
     /// the section <c>Administration</c> and endpoints below <c>/api/administration</c>. Goes after <c>AddAccounts</c>. Needs the filters
-    /// of <c>AddMvcFilters</c>, which turn errors into responses, and the tables of <see cref="IAdministrationDbContext"/> in the
-    /// database.
+    /// of <c>AddMvcFilters</c>, which turn errors into responses, the tables of <see cref="IAdministrationDbContext"/> in the
+    /// database, and the permissions <c>AuditReader</c>, <c>ErrorAuditReader</c>, <c>LogFilesReader</c> and <c>StatusReader</c> among
+    /// those given to <c>AddAccounts</c>.
     /// </summary>
     /// <typeparam name="TError">The application's error codes.</typeparam>
     /// <typeparam name="TDbContext">The registered context that stores the accounts and the administration.</typeparam>
@@ -37,15 +40,18 @@ public static class AdministrationStartup
     /// </param>
     /// <param name="mapError">Gives every <see cref="AdministrationError"/> a code of the application.</param>
     /// <param name="configure">Adds the application's own audit kinds, settings, status lines and the store of the logo.</param>
-    /// <exception cref="ArgumentException">Something that the application adds cannot be used; the message says why.</exception>
+    /// <exception cref="ArgumentException">
+    /// A permission is missing, or something that the application adds cannot be used; the message says why.
+    /// </exception>
     /// <exception cref="InvalidOperationException">An error has no code, or <c>AddAccounts</c> was not called before.</exception>
     public static void AddAdministration<TError, TDbContext>(this CommonServicesBuilder builder, IConfigurationManager configuration,
         string? logFolder, Func<AdministrationError, TError> mapError, Action<AdministrationBuilder>? configure = null)
         where TError : struct, Enum where TDbContext : class, IAdministrationDbContext, IAccountsDbContext
     {
         var services = builder.Services;
-        if (services.All(s => s.ServiceType != typeof(ApplicationName)))
-            throw new InvalidOperationException("The administration needs the accounts: call AddAccounts before AddAdministration.");
+        var permissions = services.LastOrDefault(s => s.ServiceType == typeof(AppPermissions))?.ImplementationInstance as AppPermissions
+            ?? throw new InvalidOperationException("The administration needs the accounts: call AddAccounts before AddAdministration.");
+        permissions.Require(AdministrationPermissions.All);
         var kinds = new AuditKinds();
         var fields = new SettingFields(services, configuration);
         services.AddSingleton<IAdministrationErrors>(new AdministrationErrors<TError>(mapError));
@@ -55,7 +61,7 @@ public static class AdministrationStartup
         services.AddSingleton<ServerName>();
         services.AddSingleton<AdministrationStart>();
         services.AddHostedService(provider => provider.GetRequiredService<AdministrationStart>());
-        services.AddControllers().ConfigureApplicationPartManager(parts => parts.FeatureProviders.Add(new AdministrationControllers()));
+        services.AddControllers().ConfigureApplicationPartManager(parts => parts.FeatureProviders.Add(new AdministrationControllerProvider()));
         services.AddSettingsPage(configuration, fields);
         services.AddAudit(kinds, fields);
         ApiErrorsStartup.AddApiErrors(fields);

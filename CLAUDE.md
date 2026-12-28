@@ -24,11 +24,11 @@ paths start at the root of the repository.
 | The `database` commands | `DatabaseCli/`, `Cli/` in `CommonLibraries.AspNetCore/` | `docs/database.md` | `AspNetCore/CliTests`, `DatabaseCopyTests`, `Live/LiveTests` |
 | CORS, headers, hosting a frontend | `Cors/`, `SecurityHeaders/`, `Frontend/` in `CommonLibraries.AspNetCore/` | `docs/browser.md` | `AspNetCore/HeadersTests`, `FrontendTests` |
 | Updating `appsettings.json` | `CommonLibraries.AspNetCore/Services/AppSettingsPatch/` | `docs/settings.md` | `AspNetCore/AppSettingsPatchTests` |
-| Permissions | `Authorization/` in `CommonLibraries.Accounts/` | `docs/permissions.md` | `Accounts/Authorization/` |
+| Permissions | `Authorization/` in `CommonLibraries.Accounts/` and `CommonLibraries.Administration/` | `docs/permissions.md` | `Accounts/Authorization/`, `Administration/Authorization/` |
 | Accounts, login, sessions | `Services/`, `Controllers/`, `Models/` in `CommonLibraries.Accounts/` | `AGENTS.md`, Code | `Accounts/`; tables also `Accounts/Database/AccountTablesTests` with the servers |
 | The logins: password, directory, Windows, providers | `Services/Login/` in `CommonLibraries.Accounts/` | `docs/sign-in.md` | `Accounts/Login/`; directories and a provider in its `*LiveTests` |
 | Settings of accounts and login | `CommonLibraries.Accounts/Settings/`, `appsettings.sample.json` | `docs/settings.md` | `Accounts/Settings/` |
-| Audit, API errors, log files, status, settings for administrators | `Services/`, `Controllers/`, `Models/` in `CommonLibraries.Administration/` | `AGENTS.md`, Code | `Administration/`; tables also `Administration/AdministrationTablesTests` with the servers |
+| Audit, API errors, log files, status, settings for administrators | `Services/`, `Controllers/`, `Models/` in `CommonLibraries.Administration/` | `AGENTS.md`, Code | `Administration/`; tables also `Administration/Database/AdministrationTablesTests` with the servers |
 | Settings of the administration | `CommonLibraries.Administration/Settings/`, `appsettings.sample.json` | `docs/settings.md` | `Administration/Settings/` |
 | Caches | `CommonLibraries.AspNetCore/Cache/`, `CommonLibraries.Caching/` | `docs/caching.md` | `AspNetCore/CacheTests`, `Live/LiveTests` |
 | How it looks to an application | `samples/BookStore/` | `docs/getting-started.md` | CI runs the sample |

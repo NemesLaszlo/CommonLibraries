@@ -91,11 +91,12 @@ docker compose -f CommonLibraries.Tests/compose.yaml down
   `Startup.cs`
   that extends `CommonServicesBuilder` or `CommonInitBuilder`. Methods for the host are in `StartupHelper.cs`, filters and base
   services in `CommonBuilders.cs`, and caches extend `CacheServicesBuilder`. Nothing registers itself or scans assemblies.
-- In `CommonLibraries.Accounts`, a folder says what kind of thing is in it, and below that which area: `Controllers/`,
-  `Models/<Area>/` for tables with `DTOs/` next to them, `Services/<Area>/`, `Authorization/`, `Filters/`, `Middlewares/`,
-  `Settings/`, `Jobs/`, `Database/`. The areas are Accounts, Login, Sessions and Mail. One class in a file, the namespace of the
-  folder, and `I<Name>Service` next to `<Name>Service`. The tests in `CommonLibraries.Tests/Accounts/` have the same areas;
-  helpers that several areas use are in `CommonLibraries.Tests/Infrastructure/`.
+- In `CommonLibraries.Accounts` and `CommonLibraries.Administration`, a folder says what kind of thing is in it, and below that
+  which area: `Controllers/`, `Models/<Area>/` for tables with `DTOs/` next to them, `Services/<Area>/`, `Authorization/`,
+  `Filters/`, `Middlewares/`, `Settings/`, `Jobs/`, `Database/`. The areas of the accounts are Accounts, Login, Sessions and Mail,
+  those of the administration Audit, ApiErrors, LogFiles, Status, Settings and Export. One class in a file, the namespace of the
+  folder, and `I<Name>Service` next to `<Name>Service`. The tests in `CommonLibraries.Tests/Accounts/` and `Administration/` have
+  the same areas; helpers that several areas use are in `CommonLibraries.Tests/Infrastructure/`.
 - File-scoped namespaces, and an XML comment on every public member of the libraries: a warning of the build, an error in CI.
   Aim for lines up to 140 characters; nothing checks that. Private names are written in more than one way: follow the file you are in.
 - Package versions are in `Directory.Packages.props` only. Those raised because of a vulnerability are in

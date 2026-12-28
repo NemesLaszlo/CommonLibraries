@@ -1,7 +1,7 @@
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
-namespace CommonLibraries.Tests.Administration;
+namespace CommonLibraries.Tests.Administration.Database;
 
 public class AdministrationTablesScriptTests
 {

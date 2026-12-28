@@ -1,4 +1,4 @@
-namespace CommonLibraries.Administration.Services;
+namespace CommonLibraries.Administration;
 
 /// <summary>Builds errors with the application's own codes, for code that does not know the type of these codes.</summary>
 internal interface IAdministrationErrors

@@ -49,6 +49,25 @@ builder.Services.Common().AddAccounts<ErrorCode, AppDb, Permission>(builder.Conf
 The four names above have to be there, because the library uses them. `SuperAdmin` has no line: it includes all others by
 itself, also those that come later.
 
+An application with **CommonLibraries.Administration** needs four more. Each opens one page of the administration; its settings
+page is for `SuperAdmin`.
+
+| Permission | Opens |
+|---|---|
+| `AuditReader` | The audit: who changed what |
+| `ErrorAuditReader` | The errors of the API |
+| `LogFilesReader` | The log files |
+| `StatusReader` | The status of the application and its servers |
+
+```csharp
+[Permission.AuditReader] = [Permission.Public],
+[Permission.ErrorAuditReader] = [Permission.Public],
+[Permission.LogFilesReader] = [Permission.Public],
+[Permission.StatusReader] = [Permission.Public]
+```
+
+A permission of the application can include them: `[Permission.ShopManager] = [Permission.AuditReader, Permission.StatusReader]`.
+
 ## Use them
 
 ```csharp
@@ -119,7 +138,7 @@ directory. No migration is needed.
 
 Each with a sentence that says what to do:
 
-- `Public`, `UserReader`, `UserAdmin` or `SuperAdmin` is missing.
+- `Public`, `UserReader`, `UserAdmin` or `SuperAdmin` is missing, or one of the four that the administration needs.
 - A permission has no line in the tree, or the tree has one that the enum does not have.
 - Permissions include each other in a circle.
 - `SuperAdmin` has a line or is included by another one, or `Public` includes something.

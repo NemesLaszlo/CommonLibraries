@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using CommonLibraries.Administration;
 using CommonLibraries.Administration.Services;
 using CommonLibraries.Administration.Services.Audit;
@@ -73,6 +74,20 @@ public class AdministrationStartTests
     [Test]
     public void It_needs_the_accounts() => Assert.That(() => new ServiceCollection().Common().AddAdministration<TestError, AdministrationTestDbContext>(
         new ConfigurationManager(), null, AdministrationTestApp.MapError), Throws.InvalidOperationException.With.Message.Contains("AddAccounts"));
+
+    [Test]
+    public void It_needs_its_permissions()
+    {
+        var services = new ServiceCollection();
+        var configuration = new ConfigurationManager();
+        services.Common().AddAccounts<TestError, AdministrationTestDbContext, TestPermission>(configuration, AccountsTestApp.Name,
+            AccountsTestApp.MapError, TestPermissionTree.Tree);
+        var error = Assert.Throws<ArgumentException>(() => services.Common().AddAdministration<TestError, AdministrationTestDbContext>(
+            configuration, null, AdministrationTestApp.MapError));
+        // These permissions have AuditReader and SuperAdmin.
+        Assert.That(Regex.Matches(error!.Message, @"The permission (\w+) is missing").Select(m => m.Groups[1].Value),
+            Is.EqualTo(["ErrorAuditReader", "LogFilesReader", "StatusReader"]));
+    }
 
     [Test]
     public void Every_error_needs_a_code() => Assert.That(() => new AdministrationErrors<TestError>(error => error switch

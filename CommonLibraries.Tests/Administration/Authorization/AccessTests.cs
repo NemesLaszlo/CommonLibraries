@@ -82,6 +82,15 @@ public partial class AccessTests
     }
 
     [Test]
+    public async Task A_permission_of_the_application_opens_the_pages_it_includes()
+    {
+        await using var app = await startAsync();
+        var cookie = await app.SignInWithAsync(_database, nameof(AdministrationTestPermission.ShopManager));
+        foreach (var (endpoint, needed) in endpoints)
+            Assert.That(await opensAsync(app, endpoint, cookie), Is.EqualTo(needed is Everybody or "AuditReader" or "StatusReader"), endpoint);
+    }
+
+    [Test]
     public async Task Without_a_permission_nothing_opens()
     {
         await using var app = await startAsync();
