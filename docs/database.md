@@ -45,6 +45,95 @@ public partial class AddView(IDbContextSchema schema) : Migration
 
 `schema.Schema` is null when none is set. The context must then always call `UseSchema`, also when the setting is empty.
 
+## An engine chosen by the installation
+
+An application that runs on a small machine and in a data center can leave the choice to the installation:
+
+```json
+"ConnectionStrings": {
+  "InternalDbType": "Postgres",
+  "InternalDb": "Host=localhost;Database=store;Username=store;Password=...",
+  "Schema": "",
+  "MySqlServerVersion": ""
+}
+```
+
+| Setting | Meaning |
+|---|---|
+| `InternalDbType` | `Sqlite`, `MsSql`, `Postgres` or `MySql`. `Sqlite` by default |
+| `InternalDb` | The connection string. For SQLite, `Data Source=database.db` by default. A relative path starts at the working folder |
+| `Schema` | The schema of the tables, for PostgreSQL and SQL Server. The default one when it is empty |
+| `MySqlServerVersion` | The version of the MySQL server, such as `8.4.0`, for `UseMySql` |
+
+The migrations differ between the engines, so each one has a context of its own. The rest of the application uses the base class.
+The application adds the engines it supports, with the providers it references:
+
+```csharp
+using CommonLibraries.AspNetCore.Database;
+
+public abstract class StoreDbContext(DbContextOptions options) : AppDbContext(options)
+{
+    public static readonly AppDbFactory<StoreDbContext> Factory = new AppDbFactory<StoreDbContext>()
+        .AddEngine<SqliteStoreDb>(InternalDbType.Sqlite, (options, database) => options.UseSqlite(database.ConnectionString))
+        .AddEngine<PostgresStoreDb>(InternalDbType.Postgres, (options, database) => options.UseNpgsql(database.ConnectionString));
+}
+
+public class SqliteStoreDb(DbContextOptions<SqliteStoreDb> options) : StoreDbContext(options);
+
+public class PostgresStoreDb(DbContextOptions<PostgresStoreDb> options) : StoreDbContext(options);
+```
+
+```csharp
+var database = builder.Services.Common().AddDatabase(builder.Configuration, StoreDbContext.Factory);
+// ... build the application ...
+app.Logger.LogInformation("Database: {Type} {Server} {Name}", database.Type, database.Server, database.Name);
+await app.Common().MigrateDatabaseAsync<StoreDbContext>();
+```
+
+- Wrong settings stop `AddDatabase` with a message that names all of them. An application that
+  [checks its settings](settings.md#find-every-mistake-at-once) before that calls `Factory.ReadSettings(settings)`.
+- `MigrateDatabaseAsync` migrates as described below, and fails at once when the server is away.
+- `Factory.Create(new DatabaseConnection(...))` makes a context for tests and for `IDesignTimeDbContextFactory`.
+- `Factory.CreateForCommand` is the function for [the commands](#commands):
+  `options.AddDatabaseCliOptions<InternalDbType>(StoreDbContext.Factory.CreateForCommand)`.
+- EF Core logs every failed statement as an error, also one that the application expects. The factory lowers these lines to `Debug`,
+  because the same error arrives as an exception. `ConfigureWarnings` in `AddEngine` can choose another level.
+
+## Times in UTC
+
+PostgreSQL takes only times in UTC, and the other engines forget the zone. With this in the context, every `DateTime` is stored and
+read in UTC:
+
+```csharp
+using CommonLibraries.Core.Database;
+
+protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+    configurationBuilder.Properties<DateTime>().HaveConversion<UtcConverter>();
+```
+
+A time without a zone counts as UTC. Times are cut to microseconds, which all engines keep.
+
+## Changes at the same moment
+
+```csharp
+await using var transaction = await db.BeginAsync(cancelToken);
+// ... lock a row, read, change ...
+await transaction.CommitAsync(cancelToken);
+```
+
+`BeginAsync` begins a transaction in which each statement sees what others have committed by then. MySQL alone would go on with the
+rows as they were at the first read, also after it waited for a lock.
+
+For a row of which there can be only one, let the database decide, and ask what became of it:
+
+```csharp
+db.Brands.Add(new Brand { Name = name }); // with a unique index on the name
+if (!await db.TrySaveUniqueAsync(cancelToken))
+    throw new AppException<ErrorCode>(ErrorCode.NameTaken, "There is a brand with this name.", 409);
+```
+
+It repeats the attempt after a deadlock. Call it outside a transaction. Both methods are for a context with the interface `IDbContext`.
+
 ## Migrations when several servers start
 
 ```csharp
@@ -120,3 +209,18 @@ await db.Populate(recordsPerTable: 10_000, uniqueRecords: 500, logger);
 Tables are filled in the order of their references. Keys and unique columns are different for each row, references are
 picked at random, and the other values are used again after 500 rows, which keeps it fast. It works with any `DbContext` through
 `PopulateWithRandomData`.
+
+Random values know nothing of check constraints. For columns that one compares or limits, the entity gives values of its own,
+next to the constraint. Here the total of an order is a sum:
+
+```csharp
+builder.ToTable(t => t.HasCheckConstraint("CK_Orders_Total", "Total > 0 AND Total = Subtotal + DeliveryPrice"));
+builder.CorrectInPopulate(order =>
+{
+    order.Subtotal = Math.Max(order.Subtotal, 1);
+    order.Total = order.Subtotal + order.DeliveryPrice;
+});
+```
+
+It changes each random row before it is saved. Keys, references and unique columns have to stay as they are. A table for
+which random rows make no sense, such as one of keys, stays empty with `builder.LeaveOutOfPopulate()`.

@@ -52,6 +52,7 @@ public Task<PaginationDTO<BookDTO>> Get([FromQuery] SimpleQueryInputDTO<BookOrde
 | Safe defaults for browsers | Security headers with a nonce for each request, CORS, hosting of a built frontend | [Browser](docs/browser.md) |
 | People to sign in | Passwords, the directory of a company, Windows, Microsoft, Google and Okta, switched on in the settings | [Sign-in](docs/sign-in.md) |
 | To say who may do what | Permissions of your own that include others, one for each endpoint | [Permissions](docs/permissions.md) |
+| Accounts that people can delete | With the data of the application in one transaction, and a stop when a table was forgotten | [Accounts](docs/accounts.md) |
 | Settings files that keep up | New settings are added to the `appsettings.json` of an installation, with their comments | [Settings](docs/settings.md) |
 
 ## How it fits together

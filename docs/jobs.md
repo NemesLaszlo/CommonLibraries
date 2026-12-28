@@ -53,7 +53,35 @@ app.Common().InitializeHostedJobs();
 - A job never runs twice at the same time on one server. A run that is due while the last one still works is skipped.
 - A run that fails is logged, and the schedule goes on. Runs missed while the application was down are not made up for.
 - A daily job runs once on the days when the clock changes.
-- **Every server runs its own schedule.** With several servers, enable a job on one of them, or make it safe to run on all.
+- **Every server runs its own schedule.** With several servers, let [one of them do the work](#one-server-for-each-run), or make the
+  job safe to run on all.
+
+## One server for each run
+
+Let your context implement `IJobRunDbContext`, add a migration for its table, and register it:
+
+```csharp
+builder.Services.Common().AddJobRuns<StoreDbContext>();
+```
+
+The job then asks before it works:
+
+```csharp
+using CommonLibraries.AspNetCore.HostedJobs.Runs;
+
+public async Task Run(CleanupSettings settings, IServiceProvider services, CancellationToken cancelToken)
+{
+    if (!await jobRuns.TryClaimAsync(Name, settings, cancelToken)) // an IJobRunService from the constructor
+        return;
+    // ...
+}
+```
+
+- The first server takes the run, and the others skip it. They get true again when nine tenths of the interval are over.
+- The interval must be the same on every server. With `FirstRunAt` it has to divide a day evenly:
+  `settings.ReadJob<CleanupSettings>("Jobs:Cleanup")` [finds such a mistake](settings.md#find-every-mistake-at-once) at the start.
+- When the work fails or its server dies, no other server takes it over. The next run has to find what is left.
+- A server that starts more often than the interval does not repeat a job without `FirstRunAt`.
 
 ## Longer than a request
 

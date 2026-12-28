@@ -53,7 +53,8 @@ internal sealed class Populator(long recordsPerTable, int uniqueRecords, ILogger
             }
             catch (DbUpdateException ex)
             {
-                throw new InvalidOperationException($"Failed to insert the generated records into {entity.GetTableName()}.", ex);
+                throw new InvalidOperationException($"Failed to insert the generated records into {entity.GetTableName()}. When a check " +
+                    $"constraint refused them, give its columns fitting values with {nameof(PopulateExtensions.CorrectInPopulate)}() in the model.", ex);
             }
             keepAsParents(entity, entries);
             inserted += entries.Count;
@@ -68,6 +69,7 @@ internal sealed class Populator(long recordsPerTable, int uniqueRecords, ILogger
         var entry = context.Entry(Activator.CreateInstance(entity.ClrType, nonPublic: true)!);
         foreach (var (property, value) in values)
             entry.Property(property.Name).CurrentValue = value;
+        entity.CorrectInPopulate(entry.Entity);
         entry.State = EntityState.Added;
         return entry;
     }

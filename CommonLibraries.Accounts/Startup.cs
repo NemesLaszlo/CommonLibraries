@@ -153,9 +153,11 @@ public static class AccountsStartup
         services.AddScoped<IAccountTokenService, AccountTokenService>();
         services.AddScoped<IAccountQueryService, AccountQueryService>();
         services.AddScoped<IAccountAdministrationService, AccountAdministrationService>();
+        services.AddScoped<IAccountDeletionService, AccountDeletionService>();
+        services.AddScoped<IAdministratorCommandService, AdministratorCommandService>();
         services.AddScoped<IAccountEmailService, AccountEmailService>();
-        services.AddScoped<IPasswordCheckService, PasswordCheckService>();
         services.AddScoped<IOwnerCheckService, OwnerCheckService>();
+        services.AddScoped<IPasswordCheckService, PasswordCheckService>();
         services.AddScoped<ILocalAccountService, LocalAccountService>();
         services.AddScoped<ILocalPasswordService, LocalPasswordService>();
         services.AddScoped<ISignedInUserService, SignedInUserService>();

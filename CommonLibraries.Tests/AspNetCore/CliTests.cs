@@ -64,6 +64,20 @@ public class CliTests
     [TestCase(CliParseResultType.Run, "--environment=Development")]
     [TestCase(CliParseResultType.Tool, "--applicationName=App")]
     [TestCase(CliParseResultType.Run, "urls=http://localhost:5000")]
+    [TestCase(CliParseResultType.Run, "--Name=")]
+    [TestCase(CliParseResultType.Run, "--Name= value")]
+    [TestCase(CliParseResultType.Run, "--Name=two\nlines")]
+    [TestCase(CliParseResultType.Run, "--Section:Name=a=b;c=d")]
+    [TestCase(CliParseResultType.Run, "--A=1", "--B=2")]
+    [TestCase(CliParseResultType.Run, "run", "--Name=")]
+    [TestCase(CliParseResultType.CliAction, "database", "migrations", "list", "--Name=")]
+    [TestCase(CliParseResultType.CliAction, "greet", "--NAME=Ada", "--Other=")]
+    [TestCase(CliParseResultType.Run, "--Other=value", "database", "clear", "--accept-data-loss")]
+    [TestCase(CliParseResultType.Run, "--Other=", "database", "clear", "--accept-data-loss")]
+    [TestCase(CliParseResultType.CliError, "greet", "--name=")]
+    [TestCase(CliParseResultType.CliError, "database", "--db-connection-string=", "clear", "--accept-data-loss")]
+    [TestCase(CliParseResultType.CliError, "database", "clear", "--accept-data-loss", "--db-connection-string=")]
+    [TestCase(CliParseResultType.CliError, "database", "clear", "--accept-data-loss=")]
     [TestCase(CliParseResultType.CliError, "unknown")]
     [TestCase(CliParseResultType.CliError, "help")]
     [TestCase(CliParseResultType.CliError, "greet")]
@@ -72,6 +86,14 @@ public class CliTests
     [TestCase(CliParseResultType.CliError, "database", "migrations", "unknown")]
     public void The_command_line_is_understood(CliParseResultType expected, params string[] args) =>
         Assert.That(parse(args).Result, Is.EqualTo(expected));
+
+    [Test]
+    public void A_stricter_parser_still_sees_every_argument()
+    {
+        using var strict = new Parser(settings => settings.IgnoreUnknownArguments = false);
+        var result = CliHelper.Parse(["greet", "--name=Ada", "--Other=value"], o => o.UseParser(strict).RegisterRootHandler(new GreetHandler()));
+        Assert.That(result.Result, Is.EqualTo(CliParseResultType.CliError));
+    }
 
     [Test]
     public async Task A_command_of_the_application_runs()

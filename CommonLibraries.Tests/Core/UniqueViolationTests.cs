@@ -16,6 +16,8 @@ public class UniqueViolationTests(DatabaseEngine engine)
         public string Name { get; set; } = "";
 
         public Guid? OwnerId { get; set; }
+
+        public Guid? KeeperId { get; set; }
     }
 
     private sealed class ThingContext(DbContextOptions options) : DbContext(options)
@@ -25,6 +27,7 @@ public class UniqueViolationTests(DatabaseEngine engine)
             thing.Property(t => t.Name).HasMaxLength(50);
             thing.HasIndex(t => t.Name).IsUnique();
             thing.HasOne<Thing>().WithMany().HasForeignKey(t => t.OwnerId);
+            thing.HasOne<Thing>().WithMany().HasForeignKey(t => t.KeeperId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 
@@ -56,14 +59,36 @@ public class UniqueViolationTests(DatabaseEngine engine)
     public async Task A_primary_key_counts() => Assert.That(await isUniqueViolation(new Thing { Id = _first.Id, Name = "other" }), Is.True);
 
     [Test]
-    public async Task A_foreign_key_does_not_count() =>
-        Assert.That(await isUniqueViolation(new Thing { Name = "orphan", OwnerId = Guid.NewGuid() }), Is.False);
+    public async Task A_foreign_key_is_something_else()
+    {
+        var orphan = await errorOf(new Thing { Name = "orphan", OwnerId = Guid.NewGuid() });
+        Assert.That((orphan.IsUniqueViolation(), orphan.IsForeignKeyViolation(), orphan.IsDeadlock()), Is.EqualTo((false, true, false)));
+        Assert.That((await errorOf(new Thing { Name = _first.Name })).IsForeignKeyViolation(), Is.False);
+    }
 
-    private async Task<bool> isUniqueViolation(Thing thing)
+    [Test]
+    public async Task A_row_that_others_need_cannot_be_deleted([Values] bool restrict)
+    {
+        var owner = new Thing { Name = $"owner {restrict}" };
+        await using var db = open();
+        db.AddRange(owner, new Thing
+        {
+            Name = $"owned {restrict}",
+            OwnerId = restrict ? null : owner.Id,
+            KeeperId = restrict ? owner.Id : null
+        });
+        await db.SaveChangesAsync();
+        var refused = await Assert.CatchAsync(() => db.Set<Thing>().Where(t => t.Id == owner.Id).ExecuteDeleteAsync());
+        Assert.That(refused!.IsForeignKeyViolation(), Is.True);
+    }
+
+    private async Task<bool> isUniqueViolation(Thing thing) => (await errorOf(thing)).IsUniqueViolation();
+
+    private async Task<Exception> errorOf(Thing thing)
     {
         await using var db = open();
         db.Add(thing);
-        return (await Assert.CatchAsync<DbUpdateException>(() => db.SaveChangesAsync()))!.IsUniqueViolation();
+        return (await Assert.CatchAsync<DbUpdateException>(() => db.SaveChangesAsync()))!;
     }
 
     private ThingContext open()

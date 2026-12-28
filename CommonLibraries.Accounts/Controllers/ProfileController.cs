@@ -24,7 +24,7 @@ namespace CommonLibraries.Accounts.Controllers;
 [CheckInput]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 internal sealed class ProfileController<TFields>(IAccountsDbContext db, ILocalAccountService accounts, ISignedInUserService users,
-    IAccountMailService mails, IOptions<LoginSettings> settings, IAccountProfile<TFields>? profile = null)
+    IAccountMailService mails, IOptions<LoginSettings> settings, IAccountErrors errors, IAccountProfile<TFields>? profile = null)
     : ControllerBase where TFields : class
 {
     /// <summary>
@@ -51,6 +51,9 @@ internal sealed class ProfileController<TFields>(IAccountsDbContext db, ILocalAc
     {
         var id = SignedInUser.AccountOf(User)!.Value;
         await using var transaction = await db.Database.BeginTransactionAsync(cancelToken);
+        // It can have been deleted since the request began. While it is locked, nobody deletes it.
+        if (await db.LockAccountAsync(id, cancelToken) == null)
+            throw errors.Create(AccountError.NotSignedIn, "Sign in first");
         if (changes.DisplayName?.Trim() is { } name)
             await db.Accounts.Where(a => a.Id == id).ExecuteUpdateAsync(set => set.SetProperty(a => a.DisplayName, name), cancelToken);
         await saveAsync(id, changes.Profile, cancelToken);

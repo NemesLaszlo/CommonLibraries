@@ -20,11 +20,19 @@ internal sealed class AppSettingsPatchService : IAppSettingsPatchService
     public (bool Saved, string? Content) Patch(string folder, PatchAppSettingsConfig config)
     {
         var path = Path.Combine(folder, config.SettingsFile);
+        var templatePath = Path.Combine(folder, config.TemplateFile);
+        // Usual during development, where the project has only the settings.
+        if (!File.Exists(templatePath))
+        {
+            add(LogLevel.Information, null, $"{config.SettingsFile} was not updated, because there is no {config.TemplateFile}");
+            return (false, null);
+        }
+
         string original, patched;
         try
         {
             original = File.ReadAllText(path);
-            patched = createContent(original, File.ReadAllText(Path.Combine(folder, config.TemplateFile)), config.RemoveUnknownSettings);
+            patched = createContent(original, File.ReadAllText(templatePath), config.RemoveUnknownSettings);
         }
         catch (Exception ex)
         {

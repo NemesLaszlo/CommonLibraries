@@ -85,7 +85,8 @@ samples in the guides show it.
 `AddBaseServices` registers what other features use, and what you may use too:
 
 - `IRequestIdService`: the id that connects a response with its log lines.
-- `IViewRenderService`: renders a Razor view to text, for example for an e-mail. It needs `AddControllersWithViews`.
+- `IViewRenderService`: renders a Razor view to text, for example for an e-mail. It needs `AddControllersWithViews`;
+  an application without views can leave that out.
 - `ILifeTimeEvents`: actions for when the application has started, begins to stop, and has stopped.
 
 ```csharp

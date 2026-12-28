@@ -22,4 +22,13 @@ internal static class AdministratorLock
     public static Task<bool> HasOtherAdministratorAsync(this IAccountsDbContext db, Guid accountId, CancellationToken cancelToken) =>
         db.AccountPermissions.AnyAsync(p => p.Permission == AppPermissions.SuperAdmin && p.AccountId != accountId
             && db.Accounts.Any(a => a.Id == p.AccountId && !a.Disabled), cancelToken);
+
+    /// <summary>Call it before an administrator goes, after <see cref="LockAdministratorsAsync"/>.</summary>
+    /// <exception cref="AppException"><see cref="AccountError.LastAdministrator"/>: nobody else is one and can sign in.</exception>
+    public static async Task KeepOneAdministratorAsync(this IAccountsDbContext db, Guid accountId, IAccountErrors errors,
+        CancellationToken cancelToken)
+    {
+        if (!await db.HasOtherAdministratorAsync(accountId, cancelToken))
+            throw errors.Create(AccountError.LastAdministrator, "This is the last administrator. Make somebody else one first");
+    }
 }

@@ -92,7 +92,7 @@ docker compose -f CommonLibraries.Tests/compose.yaml down
   services in `CommonBuilders.cs`, and caches extend `CacheServicesBuilder`. Nothing registers itself or scans assemblies.
 - In `CommonLibraries.Accounts`, a folder says what kind of thing is in it, and below that which area: `Controllers/`,
   `Models/<Area>/` for tables with `DTOs/` next to them, `Services/<Area>/`, `Authorization/`, `Filters/`, `Middlewares/`,
-  `Settings/`, `Jobs/`, `Database/`. The areas are Accounts, Login, Sessions and Mail. One class in a file, the namespace of the
+  `Settings/`, `Jobs/`, `Cli/`, `Database/`. The areas are Accounts, Login, Sessions and Mail. One class in a file, the namespace of the
   folder, and `I<Name>Service` next to `<Name>Service`. The tests in `CommonLibraries.Tests/Accounts/` have the same areas;
   helpers that several areas use are in `CommonLibraries.Tests/Infrastructure/`.
 - File-scoped namespaces, and an XML comment on every public member of the libraries: a warning of the build, an error in CI.

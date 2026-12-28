@@ -77,16 +77,19 @@ The page of the users needs these requests:
 | `GET api/account/users` | `UserReader` | One page of the accounts. `search` looks at the user name, the display name and the email address; `orderBy` is `UserName`, `DisplayName` or `Created`, with `orderByAsc`; `offset` and `count` (50 without it, at most 200) |
 | `PUT api/account/users/{id}/permissions` | `SuperAdmin` | Replaces the permissions that administrators gave: `{ "permissions": ["StockAdmin"] }`. What another one of the list includes is not stored |
 | `PUT api/account/users/{id}/disabled` | `UserAdmin` | `{ "disabled": true }` signs the user out everywhere and ends all links that were sent. `false` lets them sign in again |
+| `DELETE api/account/users/{id}` | `UserAdmin` | [Deletes the account](accounts.md) with everything that belongs to it |
 | `POST api/account/users/{id}/reset-link` | `UserAdmin` | Makes a link to a new password that works once, for one hour. For somebody who gets no emails: the administrator hands it over |
 
 - An account that holds more than `Public` can only be changed with `SuperAdmin`. Otherwise somebody with `UserAdmin` could make a
   link to a new password for an administrator, and become one.
 - An account of the list has `permissions`, which administrators gave, and `permissionsFromDirectory`, which come from the
   settings or a group of the company directory. The second ones can only be changed there.
-- There is always an administrator who can sign in. Whoever takes the permission from the last one, or disables that account,
-  gets `AccountError.LastAdministrator` (409). Of two administrators who remove each other at the same moment, one stays. When the
-  settings or the directory would take it from the last one, the account keeps it until there is another, and the log warns.
+- There is always an administrator who can sign in. Whoever takes the permission from the last one, or disables or deletes
+  that account, gets `AccountError.LastAdministrator` (409). Of two administrators who remove each other at the same moment, one stays.
+  When the settings or the directory would take it from the last one, the account keeps it until there is another, and the log warns.
 - Each change raises an `AccountEvent` with the administrator who made it, for listeners such as an audit.
+- When no administrator can sign in any more, [a command](accounts.md#make-an-administrator-from-the-command-line) on the
+  server makes one.
 
 ## Add a permission
 

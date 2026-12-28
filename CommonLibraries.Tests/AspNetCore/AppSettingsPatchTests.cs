@@ -141,6 +141,21 @@ public class AppSettingsPatchTests
     }
 
     [Test]
+    public async Task Without_a_template_the_application_starts_with_the_settings_it_has()
+    {
+        const string settings = """{ "Name": "mine" }""";
+        File.WriteAllText(SettingsPath, settings);
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ContentRootPath = _folder });
+        builder.Common().ConfigureAppSettingsPatch();
+        await using var app = builder.Build();
+        using var log = new TestLog();
+        app.Services.GetRequiredService<IAppSettingsPatchService>().LogEntries(log);
+        Assert.That(log.Text.TrimEnd(), Is.EqualTo("Information: appsettings.json was not updated, because there is no appsettings.template.json"));
+        Assert.That((app.Configuration["Name"], File.ReadAllText(SettingsPath)), Is.EqualTo(("mine", settings)));
+        Assert.That(Directory.GetFiles(_folder), Has.Length.EqualTo(1));
+    }
+
+    [Test]
     public async Task The_application_starts_with_the_updated_settings()
     {
         File.WriteAllText(Path.Combine(_folder, "appsettings.template.json"), Template);

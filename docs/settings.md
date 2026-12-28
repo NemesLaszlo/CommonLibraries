@@ -52,7 +52,7 @@ the installation becomes the template with the old values filled in:
 - A setting that changed its kind, such as a text that became an object, gets the new default.
 - The old file is copied to `appsettings.json.backup.<time>` first. It holds the same secrets as the original.
 - During development this also changes the file in your project. Add `appsettings.json.backup.*` to `.gitignore`.
-- Without a template nothing happens, except for an entry in the list below.
+- Without a template, as usual during development, nothing happens. The list below says so.
 - If the file cannot be written, for example in a container, the application uses the new settings from memory.
 - If the result would not be a valid configuration, nothing is changed and the application starts with what it has.
 
@@ -63,6 +63,41 @@ using CommonLibraries.AspNetCore.Services.AppSettingsPatch;
 
 app.Services.GetRequiredService<IAppSettingsPatchService>().LogEntries(app.Logger);
 ```
+
+## Find every mistake at once
+
+.NET stops at the first setting that it cannot read, and some it ignores: with `"DayFilter": [ "Tusday" ]`, a job runs every day.
+`SettingsReader` reads the settings before anything uses them, and collects all mistakes:
+
+```csharp
+using CommonLibraries.Core.Settings;
+
+var settings = new SettingsReader(builder.Configuration);
+var mail = settings.ReadSection<EmailSettings>("EmailSettings");
+if (mail.Enabled)
+    settings.Require("EmailSettings:Enabled is true", "EmailSettings:SmtpHost", "EmailSettings:FromEmail");
+if (settings.ReadChoice<StoreType>("FileStorage:Type") == StoreType.S3)
+    settings.Require("FileStorage:Type is \"S3\"", "FileStorage:S3:Bucket");
+
+foreach (var problem in settings.Problems)
+    Console.Error.WriteLine($"The application cannot start: {problem}");
+if (settings.Problems.Count > 0)
+    return 1;
+```
+
+```
+The application cannot start: EmailSettings:SmtpPort has to be a whole number.
+The application cannot start: FileStorage:Type is "S3", but FileStorage:S3:Bucket is empty.
+```
+
+- `ReadSection` compares each value with the type of its property, also in lists and in classes inside the class. The sentence never has
+  the value, because that can be a password. Settings that the class does not have are fine.
+- An enum is read by name. A number is a mistake, because nobody can see what it means.
+- A property that is not nullable may not be `null` in the file.
+- `ReadChoice` is for one setting, and its sentence has the wrong text.
+- `AddProblem` adds what only the application can find.
+- The section of the [database](database.md#an-engine-chosen-by-the-installation) and the
+  [scheduled jobs](jobs.md#one-server-for-each-run) have a check of their own.
 
 ## URLs
 
@@ -77,6 +112,7 @@ apply.
 
 | Section | Read by |
 |---|---|
+| `ConnectionStrings` | `AddDatabase(...)`, see [Database](database.md#an-engine-chosen-by-the-installation) |
 | `HttpSettings:Urls` | `ConfigureListenUrls()` |
 | `HttpSettings:Cors` | `AddCors(cors => cors.SetDefault(configuration))`, see [Browser](browser.md) |
 | `HttpSettings:PublicUrl`, `HttpSettings:TrustedProxies` | `AddAccounts(...)`, see [its sample](../CommonLibraries.Accounts/appsettings.sample.json) |

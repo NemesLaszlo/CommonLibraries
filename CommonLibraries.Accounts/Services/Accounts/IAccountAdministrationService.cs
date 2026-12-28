@@ -27,4 +27,8 @@ internal interface IAccountAdministrationService
     /// Makes the token of a link to a new password, for the administrator to hand over. It goes to no address, so it proves none.
     /// </summary>
     Task<string> CreateResetTokenAsync(Guid actorId, Guid accountId, CancellationToken cancelToken);
+
+    /// <summary>Deletes the account of somebody else, as <see cref="IAccountDeletionService"/> does it.</summary>
+    /// <exception cref="AppException"><see cref="AccountError.DeletionBusy"/>: others write at the same moment.</exception>
+    Task DeleteAsync(Guid actorId, Guid accountId, CancellationToken cancelToken);
 }

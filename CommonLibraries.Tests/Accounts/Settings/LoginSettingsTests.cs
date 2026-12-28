@@ -173,7 +173,7 @@ public class LoginSettingsTests
     public void Every_error_has_a_status_code()
     {
         var errors = new AccountErrors<TestError>(AccountsTestApp.MapError);
-        Assert.That(Enum.GetValues<AccountError>().Select(e => errors.Create(e, "").StatusCode), Is.EqualTo([401, 403, 403, 404, 400, 400, 400, 403, 409, 409, 429, 409, 403, 503]));
+        Assert.That(Enum.GetValues<AccountError>().Select(e => errors.Create(e, "").StatusCode), Is.EqualTo([401, 403, 403, 404, 400, 400, 400, 403, 409, 409, 429, 409, 403, 409, 503]));
     }
 
     [TestCase("")]
