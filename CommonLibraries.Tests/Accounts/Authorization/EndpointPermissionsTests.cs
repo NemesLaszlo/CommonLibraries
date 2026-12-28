@@ -10,8 +10,10 @@ public class EndpointPermissionsTests
 {
     // What each endpoint needs. "everybody": also somebody who is not signed in.
     private const string Expected = """
+        DELETE api/account/me: signed in
         DELETE api/account/sessions/{id:guid}: signed in
         DELETE api/account/sessions: signed in
+        DELETE api/account/users/{id:guid}: UserReader UserAdmin
         GET api/account/me: signed in
         GET api/account/methods: everybody
         GET api/account/permissions: UserReader

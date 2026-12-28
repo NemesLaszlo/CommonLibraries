@@ -8,8 +8,8 @@ using Microsoft.Extensions.Options;
 namespace CommonLibraries.Accounts.Services.Accounts;
 
 internal sealed class AccountAdministrationService(IAccountsDbContext db, AppPermissions permissions, HeldPermissions held,
-    ISessionService sessions, IAccountTokenService tokens, IAccountEventService events, IOptions<LoginSettings> login, IAccountErrors errors,
-    TimeProvider clock) : IAccountAdministrationService
+    ISessionService sessions, IAccountTokenService tokens, IAccountEventService events, IAccountDeletionService deletion,
+    IOptions<LoginSettings> login, IAccountErrors errors, TimeProvider clock) : IAccountAdministrationService
 {
     // Some databases do not tell upper and lower case apart, so two names that differ only in that are one row.
     private static readonly StringComparer sameName = StringComparer.OrdinalIgnoreCase;
@@ -27,7 +27,7 @@ internal sealed class AccountAdministrationService(IAccountsDbContext db, AppPer
         var others = stored.Except(given).Select(p => p.Permission).ToArray();
         var (got, lost) = (added.Except(others, sameName).ToArray(), removed.Select(p => p.Permission).Except(others, sameName).ToArray());
         if (lost.Contains(AppPermissions.SuperAdmin, sameName))
-            await keepOneAdministratorAsync(accountId, cancelToken);
+            await db.KeepOneAdministratorAsync(accountId, errors, cancelToken);
 
         db.AccountPermissions.RemoveRange(removed);
         db.AccountPermissions.AddRange(added.Select(p => new AccountPermission { AccountId = accountId, Permission = p }));
@@ -53,7 +53,7 @@ internal sealed class AccountAdministrationService(IAccountsDbContext db, AppPer
         if (disabled)
         {
             if ((await heldByAsync(accountId, cancelToken)).Contains(AppPermissions.SuperAdmin))
-                await keepOneAdministratorAsync(accountId, cancelToken);
+                await db.KeepOneAdministratorAsync(accountId, errors, cancelToken);
             await sessions.EndAllAsync(accountId, cancelToken);
             await tokens.EndAsync(t => t.AccountId == accountId, cancelToken);
         }
@@ -77,11 +77,21 @@ internal sealed class AccountAdministrationService(IAccountsDbContext db, AppPer
         return token;
     }
 
+    public Task DeleteAsync(Guid actorId, Guid accountId, CancellationToken cancelToken) => actorId == accountId
+        ? throw errors.Create(AccountError.NotAllowed, "Delete your own account on its own page, where you are asked for the password")
+        : deletion.DeleteAsync(accountId, actorId, () => checkActorAsync(actorId, accountId, AppPermissions.UserAdmin, cancelToken), cancelToken);
+
     /// <summary>Lets one change of an administrator at a time in, and checks that the actor may make it. Goes first in the transaction.</summary>
     private async Task<Account> lockAsync(Guid actorId, Guid accountId, string needed, CancellationToken cancelToken)
     {
         await db.LockAdministratorsAsync(clock, cancelToken);
         var account = await db.LockAccountAsync(accountId, cancelToken) ?? throw errors.Create(AccountError.NotFound, "There is no such account");
+        await checkActorAsync(actorId, accountId, needed, cancelToken);
+        return account;
+    }
+
+    private async Task checkActorAsync(Guid actorId, Guid accountId, string needed, CancellationToken cancelToken)
+    {
         // Otherwise a link to a new password would be a way to get the permissions of this account.
         if ((await heldByAsync(accountId, cancelToken)).Any(p => p != AppPermissions.Public))
             needed = AppPermissions.SuperAdmin;
@@ -90,17 +100,10 @@ internal sealed class AccountAdministrationService(IAccountsDbContext db, AppPer
             throw errors.Create(AccountError.NotAllowed, needed == AppPermissions.SuperAdmin
                 ? "Only an administrator can do this"
                 : "This is not allowed");
-        return account;
     }
 
     private async Task<string[]> heldByAsync(Guid accountId, CancellationToken cancelToken) =>
         held.Of(await db.AccountPermissions.Where(p => p.AccountId == accountId).Select(p => p.Permission).ToArrayAsync(cancelToken));
-
-    private async Task keepOneAdministratorAsync(Guid accountId, CancellationToken cancelToken)
-    {
-        if (!await db.HasOtherAdministratorAsync(accountId, cancelToken))
-            throw errors.Create(AccountError.LastAdministrator, "This is the last administrator. Make somebody else one first");
-    }
 
     /// <summary>The names as the application writes them, without those that another one includes.</summary>
     private string[] toStore(IEnumerable<string> names)

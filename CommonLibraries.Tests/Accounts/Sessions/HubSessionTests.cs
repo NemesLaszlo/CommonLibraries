@@ -43,6 +43,21 @@ public class HubSessionTests(HttpTransportType transport)
     }
 
     [Test]
+    public async Task A_connection_ends_when_the_account_is_deleted_on_another_server()
+    {
+        await using var first = await start("00:00:03");
+        await using var second = await start("00:00:03");
+        var cookie = await second.SignInAsync((await _database.AddAccountAsync()).Id);
+        await using var connection = connect(first, cookie);
+        var closed = closeOf(connection);
+        await connection.StartAsync();
+        using var deleted = await second.SendAsync(HttpMethod.Delete, "api/account/me", cookie);
+        Assert.That(deleted.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        await closed.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.That(await first.StatusOfAsync("test/member", cookie), Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
     public async Task After_the_end_the_filter_refuses_calls_over_a_WebSocket_and_the_login_those_that_are_requests()
     {
         using var log = new TestLog();

@@ -10,6 +10,14 @@ public class AccountsTestDbContext(DbContextOptions<AccountsTestDbContext> optio
 {
     public DbSet<Member> Members => Set<Member>();
 
+    public DbSet<Post> Posts => Set<Post>();
+
+    public DbSet<PostComment> PostComments => Set<PostComment>();
+
+    public DbSet<ShopOrder> ShopOrders => Set<ShopOrder>();
+
+    public DbSet<AuditLine> AuditLines => Set<AuditLine>();
+
     public DbSet<Account> Accounts => Set<Account>();
 
     public DbSet<AccountLogin> AccountLogins => Set<AccountLogin>();

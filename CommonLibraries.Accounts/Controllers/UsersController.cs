@@ -54,4 +54,13 @@ internal sealed class UsersController(IAccountQueryService accounts, IAccountAdm
         // Without PublicUrl the address is that of the request. The administrator made it, so nobody can put another site into the link.
         return new ResetLinkDTO { Link = $"{address.Of(Request)}{IAccountMailSender.ResetPasswordPage}?token={token}" };
     }
+
+    /// <summary>Deletes an account, with everything that belongs to it. Nobody can bring it back.</summary>
+    [HttpDelete("{id:guid}")]
+    [Authorize(AppPermissions.UserAdmin)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancelToken)
+    {
+        await administration.DeleteAsync(actorId, id, cancelToken);
+        return NoContent();
+    }
 }

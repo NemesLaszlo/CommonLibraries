@@ -40,6 +40,16 @@ public class AccountsBuilder
     }
 
     /// <summary>
+    /// Removes what the application has of an account, when the account is deleted. An application without it can delete only accounts of
+    /// which its own tables have no rows.
+    /// </summary>
+    public AccountsBuilder DeleteDataWith<TEraser>() where TEraser : class, IAccountDataEraser
+    {
+        _services.AddScoped<IAccountDataEraser, TEraser>();
+        return this;
+    }
+
+    /// <summary>
     /// Sends the emails that confirm an address or reset a password. While <see cref="IAccountMailSender.CanSend"/> is true, the
     /// setting <c>HttpSettings:PublicUrl</c> is needed, except in Development.
     /// </summary>

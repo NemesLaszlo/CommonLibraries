@@ -43,5 +43,15 @@ public enum AccountError
     TooManyRequests,
 
     /// <summary>This is the last administrator, and there has to be one (409).</summary>
-    LastAdministrator
+    LastAdministrator,
+
+    /// <summary>
+    /// The account has no password here, and the user signed in more than five minutes ago (403). After a new sign-in it works.
+    /// </summary>
+    SignInAgain,
+
+    /// <summary>
+    /// The account was not deleted, because others changed what belongs to it at the same moment (409). Nothing is lost, and a new try can work.
+    /// </summary>
+    DeletionBusy
 }

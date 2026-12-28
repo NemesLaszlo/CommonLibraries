@@ -97,13 +97,15 @@ public class AccountTablesScriptTests
         CREATE INDEX [IX_AccountTokens_Ends] ON [AccountTokens] ([Ends]);
         """;
 
+    private static readonly string[] applicationTables = ["[Member", "[Post", "[ShopOrder", "[AuditLine", "_Post"];
+
     [Test]
     public void The_tables_never_change_by_accident()
     {
         // The script of SQL Server, because it shows lengths and types; that of SQLite does not.
         using var db = AccountsDatabase.ModelOnly(DatabaseEngine.SqlServer);
         var script = db.Database.GenerateCreateScript().ReplaceLineEndings("\n").Split("GO\n")
-            .Select(part => part.Trim()).Where(part => part.Length > 0 && !part.Contains("[Member"));
+            .Select(part => part.Trim()).Where(part => part.Length > 0 && !applicationTables.Any(part.Contains));
         Assert.That(string.Join("\n", script), Is.EqualTo(Tables.ReplaceLineEndings("\n")));
     }
 
