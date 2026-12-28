@@ -1,3 +1,4 @@
+using CommonLibraries.Accounts.Models.Accounts;
 using Microsoft.EntityFrameworkCore;
 
 namespace CommonLibraries.Accounts.Database;
@@ -11,8 +12,8 @@ public interface IAccountsDbContext : IDbContext
     /// <summary>Who the users are in a directory or at a provider.</summary>
     DbSet<AccountLogin> AccountLogins { get; }
 
-    /// <summary>The roles of the users.</summary>
-    DbSet<AccountRole> AccountRoles { get; }
+    /// <summary>The permissions that were given to the users.</summary>
+    DbSet<AccountPermission> AccountPermissions { get; }
 
     /// <summary>Who is signed in.</summary>
     DbSet<AccountSession> AccountSessions { get; }

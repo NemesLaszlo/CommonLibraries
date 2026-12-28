@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using CommonLibraries.Accounts;
 using CommonLibraries.Accounts.Database;
 using CommonLibraries.Accounts.Login.Local;
+using CommonLibraries.Accounts.Models.Accounts;
 using CommonLibraries.Accounts.Users;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
@@ -29,7 +30,7 @@ public class TestAudit(AccountsTestDbContext db, BrokenAudit broken) : IAccountE
         if (accountEvent.Kind == broken.Kind)
             throw new IOException("The audit is full.");
         var actor = accountEvent.ActorId == null ? "nobody" : accountEvent.ActorId == accountEvent.AccountId ? "self" : "other";
-        db.Members.Add(new Member { AccountId = accountEvent.AccountId, City = $"{accountEvent.Kind} {actor} [{string.Join(',', accountEvent.RolesAdded)}]" });
+        db.Members.Add(new Member { AccountId = accountEvent.AccountId, City = $"{accountEvent.Kind} {actor} [{string.Join(',', accountEvent.PermissionsAdded)}]" });
         return Task.CompletedTask;
     }
 }
@@ -72,14 +73,14 @@ public class LocalLoginTests(DatabaseEngine engine)
         using var setup = await app.PostAsync("api/account/setup", new { userName = "Ada", password = Password });
         Assert.That(setup.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var ada = (await setup.Content.ReadFromJsonAsync<JsonObject>())!;
-        Assert.That(ada.ToJsonString(), Does.Contain("\"userName\":\"Ada\"").And.Contain("\"email\":null").And.Contain("\"roles\":[\"Admin\"]"));
+        Assert.That(ada.ToJsonString(), Does.Contain("\"userName\":\"Ada\"").And.Contain("\"email\":null").And.Contain("\"permissions\":[\"Public\",\"StockAdmin\",\"StockReader\",\"UserReader\",\"UserAdmin\",\"AuditReader\",\"SuperAdmin\"]"));
         Assert.That(await app.StatusOfAsync("test/admin", AccountsTestApp.CookieOf(setup)), Is.EqualTo(HttpStatusCode.OK));
 
         using var again = await app.PostAsync("api/account/setup", new { userName = "ben", password = Password });
         Assert.That(again.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         // Also when nobody is left.
         await using var db = _database.Open();
-        Assert.That(await eventsOf(db), Is.EqualTo(["FirstAdministrator self [Admin]"]));
+        Assert.That(await eventsOf(db), Is.EqualTo(["FirstAdministrator self [SuperAdmin]"]));
         await db.Accounts.ExecuteDeleteAsync();
         using var later = await app.PostAsync("api/account/setup", new { userName = "ben", password = Password });
         Assert.That(later.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
@@ -95,7 +96,7 @@ public class LocalLoginTests(DatabaseEngine engine)
         Assert.That(late.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         await using var db = _database.Open();
         Assert.That(await db.Accounts.Select(a => a.UserName).ToArrayAsync(), Is.EqualTo(["ben"]));
-        Assert.That(await eventsOf(db), Is.EqualTo(["FirstAdministrator self [Admin]"]));
+        Assert.That(await eventsOf(db), Is.EqualTo(["FirstAdministrator self [SuperAdmin]"]));
     }
 
     [Test]
@@ -107,7 +108,7 @@ public class LocalLoginTests(DatabaseEngine engine)
             (i % 2 == 0 ? first : second).PostAsync("api/account/setup", new { userName = $"user{i}", password = Password })));
         Assert.That(answers.Select(a => (int)a.StatusCode).Order(), Is.EqualTo([200, .. Enumerable.Repeat(403, 7)]));
         await using var db = _database.Open();
-        Assert.That(await db.AccountRoles.CountAsync(r => r.Role == "Admin"), Is.EqualTo(1));
+        Assert.That(await db.AccountPermissions.CountAsync(p => p.Permission == "SuperAdmin"), Is.EqualTo(1));
     }
 
     [Test]
@@ -119,8 +120,8 @@ public class LocalLoginTests(DatabaseEngine engine)
         _race.Action = () => create(second, "ben");
         await create(first, "ada");
         await using var db = _database.Open();
-        Assert.That(await db.Accounts.Where(a => db.AccountRoles.Any(r => r.AccountId == a.Id)).Select(a => a.UserName).ToArrayAsync(), Is.EqualTo(["ben"]));
-        Assert.That(await eventsOf(db), Is.EqualTo(["Created self []", "FirstAdministrator self [Admin]"]));
+        Assert.That(await db.Accounts.Where(a => db.AccountPermissions.Any(r => r.AccountId == a.Id)).Select(a => a.UserName).ToArrayAsync(), Is.EqualTo(["ben"]));
+        Assert.That(await eventsOf(db), Is.EqualTo(["Created self []", "FirstAdministrator self [SuperAdmin]"]));
 
         static async Task create(WebApplication app, string name)
         {
@@ -136,7 +137,7 @@ public class LocalLoginTests(DatabaseEngine engine)
         await using var app = await start(done: true);
         using var ada = await register(app, "Ada");
         Assert.That(ada.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        Assert.That(await ada.Content.ReadAsStringAsync(), Does.Contain("\"email\":\"Ada@example.com\",\"emailConfirmed\":false,\"roles\":[]"));
+        Assert.That(await ada.Content.ReadAsStringAsync(), Does.Contain("\"email\":\"Ada@example.com\",\"emailConfirmed\":false,\"permissions\":[\"Public\"]"));
         Assert.That(await app.StatusOfAsync("test/member", AccountsTestApp.CookieOf(ada)), Is.EqualTo(HttpStatusCode.OK));
         using var taken = await register(app, "ADA");
         Assert.That(taken.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
@@ -326,7 +327,7 @@ public class LocalLoginTests(DatabaseEngine engine)
         using var unconfirmed = await signIn(app, "ada", Password);
         Assert.That(unconfirmed.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         Assert.That(await AccountsTestApp.ErrorOfAsync(unconfirmed), Does.Contain("Confirm the email address first"));
-        await _database.AddAsync(new AccountRole { AccountId = ada.Id, Role = "Admin" });
+        await _database.AddAsync(new AccountPermission { AccountId = ada.Id, Permission = "SuperAdmin" });
         using var administrator = await signIn(app, "ada", Password);
         Assert.That(administrator.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 

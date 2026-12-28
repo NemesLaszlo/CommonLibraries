@@ -17,6 +17,33 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CommonLibraries.Tests.Accounts;
 
+#pragma warning disable CA1711 // The suffix is from permissions of the .NET Framework, which do not exist here.
+/// <summary>The permissions of an application that has two of its own.</summary>
+public enum TestPermission
+{
+    Public,
+    StockAdmin,
+    StockReader,
+    UserReader,
+    UserAdmin,
+    AuditReader,
+    SuperAdmin
+}
+#pragma warning restore CA1711
+
+public static class TestPermissionTree
+{
+    public static readonly Dictionary<TestPermission, TestPermission[]> Tree = new()
+    {
+        [TestPermission.Public] = [],
+        [TestPermission.StockAdmin] = [TestPermission.StockReader, TestPermission.AuditReader],
+        [TestPermission.StockReader] = [TestPermission.Public],
+        [TestPermission.UserReader] = [TestPermission.Public],
+        [TestPermission.UserAdmin] = [TestPermission.UserReader],
+        [TestPermission.AuditReader] = [TestPermission.Public]
+    };
+}
+
 /// <summary>Keeps the emails, and says whether some can be sent now.</summary>
 public class TestMailServer
 {
@@ -49,7 +76,7 @@ public class TestHub : Hub
 {
     public string Echo(string text) => text;
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(nameof(TestPermission.SuperAdmin))]
     public string ForAdministrators() => "in";
 }
 
@@ -76,8 +103,6 @@ internal static class AccountsTestApp
 {
     public const string Name = "TestShop";
     public const string Cookie = "testshop-session";
-
-    public static ApplicationRoles Roles => new(administrator: "Admin", others: ["Member"]);
 
     /// <summary>The application's own codes. Two of them would not be enough to tell the errors apart in a real one.</summary>
     public static TestError MapError(AccountError error) => error switch
@@ -108,7 +133,7 @@ internal static class AccountsTestApp
             app.Services.AddSignalR();
             app.Services.AddDbContext<AccountsTestDbContext>(database.Configure);
             builder?.Invoke(app);
-            app.Services.Common().AddAccounts<TestError, AccountsTestDbContext>(app.Configuration, Name, MapError, Roles, added =>
+            app.Services.Common().AddAccounts<TestError, AccountsTestDbContext, TestPermission>(app.Configuration, Name, MapError, TestPermissionTree.Tree, added =>
             {
                 if (mail != null)
                 {
@@ -213,7 +238,10 @@ internal static class AccountsTestApp
             await transaction.CommitAsync();
         });
         app.MapGet("/test/member", () => "in").RequireAuthorization();
-        app.MapGet("/test/admin", () => "in").RequireAuthorization(policy => policy.RequireRole("Admin"));
+        app.MapGet("/test/admin", () => "in").RequireAuthorization(nameof(TestPermission.SuperAdmin));
+        foreach (var permission in Enum.GetNames<TestPermission>())
+            app.MapGet($"/test/needs/{permission}", () => "in").RequireAuthorization(permission);
+        app.MapGet("/test/asks", (HttpContext context) => context.User.HasPermission(TestPermission.StockReader));
         app.MapGet("/test/profile", () => "in").RequireAuthorization().WithMetadata(new AllowIncompleteProfileAttribute());
         app.MapGet("/test/public", () => "in");
         app.MapPost("/test/webhook", () => "in");

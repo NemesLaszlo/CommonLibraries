@@ -13,7 +13,8 @@ internal sealed class SignedInUserDTO
 
     public bool EmailConfirmed { get; set; }
 
-    public string[] Roles { get; set; } = [];
+    /// <summary>All permissions of the user, also those that another one includes.</summary>
+    public string[] Permissions { get; set; } = [];
 
     /// <summary>False when the application has to ask for its own fields first.</summary>
     public bool ProfileComplete { get; set; }

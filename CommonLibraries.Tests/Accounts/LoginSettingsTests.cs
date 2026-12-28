@@ -29,8 +29,8 @@ public class LoginSettingsTests
     [TestCase("HttpSettings:TrustedProxies:0=10.1.2.3;HttpSettings:TrustedProxies:1=10.0.0.0/8;HttpSettings:TrustedProxies:2=fd00::/8;HttpSettings:TrustedProxies:3=::1")]
     [TestCase("Directory:Enabled=true;" + Directory)]
     [TestCase("Directory:AdminUsers:0=ada;" + NoAdministrator)]
-    [TestCase("Directory:RoleGroups:Admin:0=CN=Admins,DC=example;" + NoAdministrator)]
-    [TestCase("Directory:RoleGroups:ADMIN:0=CN=Admins,DC=example;" + NoAdministrator)]
+    [TestCase("Directory:PermissionGroups:SuperAdmin:0=CN=Admins,DC=example;" + NoAdministrator)]
+    [TestCase("Directory:PermissionGroups:SUPERADMIN:0=CN=Admins,DC=example;" + NoAdministrator)]
     [TestCase(NoAdministrator + ";" + Google)]
     [TestCase("HttpSettings:TrustedProxies:0=10.1.2.3;Windows:ProxyKeepsConnections=true;" + Windows)]
     [TestCase(Okta)]
@@ -40,15 +40,16 @@ public class LoginSettingsTests
     [TestCase("Local:RequireConfirmedEmail=true", "LoginSettings:Local:RequireConfirmedEmail")]
     [TestCase("Directory:Enabled=true", "LoginSettings:Directory:Host is missing", "LoginSettings:Directory:LdapRoot is missing",
         "LoginSettings:Directory:User is missing", "LoginSettings:Directory:Password is missing")]
-    [TestCase(NoAdministrator, "LoginSettings:Directory:AdminUsers", "LoginSettings:Directory:RoleGroups:Admin")]
-    [TestCase("Directory:AdminUsers:0=;Directory:RoleGroups:Member:0=CN=Staff;" + NoAdministrator, "LoginSettings:Directory:AdminUsers")]
+    [TestCase(NoAdministrator, "LoginSettings:Directory:AdminUsers", "LoginSettings:Directory:PermissionGroups:SuperAdmin")]
+    [TestCase("Directory:AdminUsers:0=;Directory:PermissionGroups:StockReader:0=CN=Staff;" + NoAdministrator, "LoginSettings:Directory:AdminUsers")]
     [TestCase("Local:Enabled=false;" + Windows, "LoginSettings:Directory:AdminUsers")]
     [TestCase("Directory:Enabled=true;Directory:Port=70000;" + Directory, "LoginSettings:Directory:Port")]
     [TestCase("Directory:Enabled=true;Directory:Encryption=Tls;" + Directory, "LoginSettings:Directory:Encryption")]
     [TestCase("Directory:Enabled=true;Directory:Names:UserFilter=objectClass:person;" + Directory, "LoginSettings:Directory:Names:UserFilter")]
     [TestCase("Directory:Enabled=true;Directory:CaCertificatesPath=missing.pem;" + Directory, "LoginSettings:Directory:CaCertificatesPath")]
     [TestCase("Directory:Enabled=true;Directory:Timeout=00:00:00;" + Directory, "LoginSettings:Directory:Timeout")]
-    [TestCase("Directory:Enabled=true;Directory:RoleGroups:Boss:0=CN=Bosses;" + Directory, "LoginSettings:Directory:RoleGroups", "'Boss'", "Admin, Member")]
+    [TestCase("Directory:Enabled=true;Directory:PermissionGroups:Boss:0=CN=Bosses;" + Directory, "LoginSettings:Directory:PermissionGroups", "'Boss'", "StockAdmin, StockReader")]
+    [TestCase("Directory:Enabled=true;Directory:PermissionGroups:Public:0=CN=Staff;" + Directory, "PermissionGroups names Public, which everybody who is signed in has")]
     [TestCase("Directory:Enabled=true;Directory:RecheckInterval=00:00:00;" + Directory, "LoginSettings:Directory:RecheckInterval")]
     [TestCase("Directory:Enabled=true;Directory:OfflineLimit=00:01:00;" + Directory, "LoginSettings:Directory:OfflineLimit")]
     [TestCase("Windows:Enabled=true", "LoginSettings:Windows:Domain is missing", "LoginSettings:Directory:Host is missing")]
@@ -180,15 +181,8 @@ public class LoginSettingsTests
     public void The_name_of_the_application_has_to_fit_into_a_cookie(string name) =>
         Assert.That(() => add(new ServiceCollection(), new ConfigurationBuilder().Build(), name), Throws.ArgumentException.With.Message.Contains($"'{name}'"));
 
-    [TestCase("needs another name", " ")]
-    [TestCase("needs another name", "Admin", "Member,Guest")]
-    [TestCase("needs another name", "Admin", " Member")]
-    [TestCase("Two roles have the same name", "admin", "Admin")]
-    public void Roles_need_names_that_differ(string expected, string administrator, params string[] others) =>
-        Assert.That(() => new ApplicationRoles(administrator, others), Throws.ArgumentException.With.Message.Contains(expected));
-
     private static void add(IServiceCollection services, IConfiguration configuration, string name = AccountsTestApp.Name, Func<AccountError, TestError>? mapError = null) =>
-        services.Common().AddAccounts<TestError, AccountsTestDbContext>(configuration, name, mapError ?? AccountsTestApp.MapError, AccountsTestApp.Roles);
+        services.Common().AddAccounts<TestError, AccountsTestDbContext, TestPermission>(configuration, name, mapError ?? AccountsTestApp.MapError, TestPermissionTree.Tree);
 
     private async Task start(string settings, bool companyLogins = true)
     {

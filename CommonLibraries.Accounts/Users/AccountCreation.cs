@@ -1,4 +1,6 @@
+using CommonLibraries.Accounts.Authorization;
 using CommonLibraries.Accounts.Database;
+using CommonLibraries.Accounts.Models.Accounts;
 using Microsoft.EntityFrameworkCore;
 
 namespace CommonLibraries.Accounts.Users;
@@ -34,8 +36,7 @@ internal enum FirstAdministrator
 }
 
 /// <summary>Creates accounts, for every way to get one.</summary>
-internal sealed class AccountCreation(IAccountsDbContext db, ApplicationRoles roles, AccountEventSender events, IAccountErrors errors,
-    TimeProvider clock)
+internal sealed class AccountCreation(IAccountsDbContext db, AccountEventSender events, IAccountErrors errors, TimeProvider clock)
 {
     /// <summary>True once the first administrator was created. It never becomes false again.</summary>
     public Task<bool> IsSetupDoneAsync(CancellationToken cancelToken) =>
@@ -97,7 +98,12 @@ internal sealed class AccountCreation(IAccountsDbContext db, ApplicationRoles ro
             PasswordHash = account.PasswordHash
         });
         if (isFirst)
-            db.AccountRoles.Add(new AccountRole { AccountId = id, Role = roles.Administrator, Source = AccountRoleSource.Administrator });
+            db.AccountPermissions.Add(new AccountPermission
+            {
+                AccountId = id,
+                Permission = AppPermissions.SuperAdmin,
+                Source = AccountPermissionSource.Administrator
+            });
         await db.SaveChangesAsync(cancelToken);
         if (saveMore != null)
             await saveMore(id);
@@ -105,7 +111,7 @@ internal sealed class AccountCreation(IAccountsDbContext db, ApplicationRoles ro
         await events.RaiseAsync(new AccountEvent(isFirst ? AccountEventKind.FirstAdministrator : AccountEventKind.Created, id)
         {
             ActorId = id,
-            RolesAdded = isFirst ? [roles.Administrator] : []
+            PermissionsAdded = isFirst ? [AppPermissions.SuperAdmin] : []
         }, cancelToken);
         await db.SaveChangesAsync(cancelToken);
         await transaction.CommitAsync(cancelToken);

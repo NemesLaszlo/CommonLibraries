@@ -1,4 +1,5 @@
 using System.Text;
+using CommonLibraries.Accounts.Authorization;
 using CommonLibraries.Accounts.Mail;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,7 +11,7 @@ namespace CommonLibraries.Accounts.Settings;
 /// Stops the start when settings are missing or contradict each other, those of <see cref="HttpSettings"/> included. Each problem
 /// is a sentence that names the setting; the value of a secret is never in it.
 /// </summary>
-internal sealed class LoginSettingsValidator(ApplicationRoles roles, IOptions<HttpSettings> http, IConfiguration configuration,
+internal sealed class LoginSettingsValidator(AppPermissions permissions, IOptions<HttpSettings> http, IConfiguration configuration,
     IServiceScopeFactory scopes, CompanyLogins? companyLogins = null) : IValidateOptions<LoginSettings>
 {
     public ValidateOptionsResult Validate(string? name, LoginSettings options)
@@ -65,11 +66,10 @@ internal sealed class LoginSettingsValidator(ApplicationRoles roles, IOptions<Ht
             (nameof(directory.LdapRoot), directory.LdapRoot), (nameof(directory.User), directory.User),
             (nameof(directory.Password), directory.Password)))
             yield return missing;
-        var administrators = roles.Administrator;
         if (!settings.Local.Enabled && !settings.OAuthSettings.EnabledProviders.Any() && !directory.FilledAdminUsers.Any()
-            && !directory.GroupsOf(administrators).Any())
+            && !directory.GroupsOf(AppPermissions.SuperAdmin).Any())
             yield return "Nobody could become an administrator, because all users come from the directory: name some in " +
-                $"LoginSettings:Directory:AdminUsers, or a group in LoginSettings:Directory:RoleGroups:{administrators}.";
+                $"LoginSettings:Directory:AdminUsers, or a group in LoginSettings:Directory:PermissionGroups:{AppPermissions.SuperAdmin}.";
         if (directory.Port is < 1 or > 65535)
             yield return "LoginSettings:Directory:Port has to be between 1 and 65535.";
         if (!string.IsNullOrEmpty(directory.CaCertificatesPath) && !Path.Exists(directory.CaCertificatesPath))
@@ -78,9 +78,12 @@ internal sealed class LoginSettingsValidator(ApplicationRoles roles, IOptions<Ht
             yield return "LoginSettings:Directory:Timeout has to be longer than zero.";
         if (directory.Names.UserFilter?.Trim() is { Length: > 0 } filter && !(filter.StartsWith('(') && filter.EndsWith(')')))
             yield return "LoginSettings:Directory:Names:UserFilter has to be a filter in parentheses, such as (objectClass=person).";
-        foreach (var role in directory.RoleGroups.Keys.Except(roles.All, StringComparer.OrdinalIgnoreCase))
-            yield return $"LoginSettings:Directory:RoleGroups names the role '{role}', which the application does not have. " +
-                $"Its roles are {string.Join(", ", roles.All)}.";
+        var others = permissions.All.Where(p => p != AppPermissions.Public).ToArray();
+        foreach (var name in directory.PermissionGroups.Keys.Except(others, StringComparer.OrdinalIgnoreCase))
+            yield return permissions.Find(name) == AppPermissions.Public
+                ? $"LoginSettings:Directory:PermissionGroups names {AppPermissions.Public}, which everybody who is signed in has. Remove it."
+                : $"LoginSettings:Directory:PermissionGroups names the permission '{name}', which the application does not have. " +
+                    $"It has {string.Join(", ", others)}.";
         if (directory.RecheckInterval <= TimeSpan.Zero)
             yield return "LoginSettings:Directory:RecheckInterval has to be longer than zero.";
         if (directory.OfflineLimit < directory.RecheckInterval)

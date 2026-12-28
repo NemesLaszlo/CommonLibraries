@@ -1,4 +1,6 @@
 using CommonLibraries.Accounts;
+using CommonLibraries.Accounts.Authorization;
+using CommonLibraries.Accounts.Authorization.Handlers;
 using CommonLibraries.Accounts.Database;
 using CommonLibraries.Accounts.Endpoints;
 using CommonLibraries.Accounts.Login;
@@ -35,6 +37,10 @@ public static class AccountsStartup
     /// </summary>
     /// <typeparam name="TError">The application's error codes.</typeparam>
     /// <typeparam name="TDbContext">The registered context that stores the accounts.</typeparam>
+    /// <typeparam name="TPermission">
+    /// The application's permissions. The library needs <c>Public</c>, <c>UserReader</c>, <c>UserAdmin</c> and <c>SuperAdmin</c>; all others
+    /// are the application's own. An endpoint names the one it needs: <c>[Authorize(nameof(Permission.UserReader))]</c>.
+    /// </typeparam>
     /// <param name="builder">The builder.</param>
     /// <param name="configuration">The configuration of the application.</param>
     /// <param name="applicationName">
@@ -42,18 +48,22 @@ public static class AccountsStartup
     /// this name can read the cookie: another name signs everybody out.
     /// </param>
     /// <param name="mapError">Gives every <see cref="AccountError"/> a code of the application.</param>
-    /// <param name="roles">The roles of the application.</param>
+    /// <param name="permissionTree">
+    /// For each permission, those that it includes directly; an empty list when there are none. What these include follows by itself.
+    /// <c>SuperAdmin</c> includes all others and has no line.
+    /// </param>
     /// <param name="configure">Adds what not every application has: its own fields, emails, the logins of a company.</param>
-    /// <exception cref="ArgumentException">The name cannot be used.</exception>
+    /// <exception cref="ArgumentException">The name cannot be used, or the permissions have a mistake, such as a circle.</exception>
     /// <exception cref="InvalidOperationException">An error has no code, or the certificate for the keys cannot be used.</exception>
-    public static void AddAccounts<TError, TDbContext>(this CommonServicesBuilder builder, IConfiguration configuration, string applicationName,
-        Func<AccountError, TError> mapError, ApplicationRoles roles, Action<AccountsBuilder>? configure = null)
-        where TError : struct, Enum where TDbContext : class, IAccountsDbContext
+    public static void AddAccounts<TError, TDbContext, TPermission>(this CommonServicesBuilder builder, IConfiguration configuration,
+        string applicationName, Func<AccountError, TError> mapError, IReadOnlyDictionary<TPermission, TPermission[]> permissionTree,
+        Action<AccountsBuilder>? configure = null)
+        where TError : struct, Enum where TDbContext : class, IAccountsDbContext where TPermission : struct, Enum
     {
         var services = builder.Services;
         services.AddSingleton(new ApplicationName(applicationName));
         services.AddSingleton<IAccountErrors>(new AccountErrors<TError>(mapError));
-        services.AddSingleton(roles);
+        addPermissions(services, AppPermissions.Of(permissionTree));
         services.AddScoped<IAccountsDbContext>(provider => provider.GetRequiredService<TDbContext>());
         services.AddScoped<IAccountService, AccountService>();
         services.AddSingleton<AccountsStart>();
@@ -131,6 +141,18 @@ public static class AccountsStartup
         services.AddScoped<AccountMails>();
         services.AddSingleton<MailQueue>();
         services.AddHostedService(provider => provider.GetRequiredService<MailQueue>());
+    }
+
+    private static void addPermissions(IServiceCollection services, AppPermissions permissions)
+    {
+        services.AddSingleton(permissions);
+        services.AddSingleton<HeldPermissions>();
+        services.AddSingleton<IAuthorizationHandler, PermissionHandler>();
+        services.AddAuthorization(options =>
+        {
+            foreach (var permission in permissions.All)
+                options.AddPolicy(permission, policy => policy.AddRequirements(new PermissionRequirement(permission)));
+        });
     }
 
     private static void addRequestChecks(IServiceCollection services)

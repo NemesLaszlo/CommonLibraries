@@ -1,3 +1,4 @@
+using CommonLibraries.Accounts.Models.Accounts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -18,5 +19,5 @@ internal static class AccountTables
 
     /// <summary>Rows of this table go away with their account.</summary>
     public static void BelongsToAccount<TEntity>(this EntityTypeBuilder<TEntity> builder) where TEntity : class =>
-        builder.HasOne<Account>().WithMany().HasForeignKey(nameof(AccountRole.AccountId)).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Account>().WithMany().HasForeignKey(nameof(AccountPermission.AccountId)).OnDelete(DeleteBehavior.Cascade);
 }

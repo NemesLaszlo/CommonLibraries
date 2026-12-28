@@ -1,3 +1,4 @@
+using CommonLibraries.Accounts.Authorization;
 using CommonLibraries.Accounts.Database;
 using CommonLibraries.Accounts.Settings;
 using CommonLibraries.Accounts.Users;
@@ -8,7 +9,7 @@ namespace CommonLibraries.Accounts.Login.Local;
 
 /// <summary>Creates accounts with a password and lets them in. Each method returns the account that may sign in.</summary>
 internal sealed class LocalAccounts(IAccountsDbContext db, AccountCreation creation, PasswordCheck passwords, AttemptLimits limits,
-    ApplicationRoles roles, IOptions<LoginSettings> login, IOptionsMonitor<LocalLoginSettings> registration, IAccountErrors errors)
+    IOptions<LoginSettings> login, IOptionsMonitor<LocalLoginSettings> registration, IAccountErrors errors)
 {
     private bool isEnabled => login.Value.Local.Enabled;
 
@@ -53,7 +54,7 @@ internal sealed class LocalAccounts(IAccountsDbContext db, AccountCreation creat
             throw errors.Create(AccountError.NotAllowed, "This account is disabled");
         // Administrators do not need it: after a typing error in the setup, nobody could sign in any more.
         if (login.Value.Local.RequireConfirmedEmail && account.ReservedEmailKey == null
-            && !await db.AccountRoles.AnyAsync(r => r.AccountId == account.Id && r.Role == roles.Administrator, cancelToken))
+            && !await db.AccountPermissions.AnyAsync(p => p.AccountId == account.Id && p.Permission == AppPermissions.SuperAdmin, cancelToken))
             throw errors.Create(AccountError.EmailNotConfirmed, "Confirm the email address first");
         return account.Id;
     }

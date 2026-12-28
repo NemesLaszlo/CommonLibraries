@@ -1,5 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using CommonLibraries.Accounts.Database;
+using CommonLibraries.Accounts.Models.Accounts;
 
 namespace CommonLibraries.Accounts.Login.Directory;
 
@@ -51,8 +51,8 @@ internal sealed record DirectoryResult(DirectoryAnswer Answer, DirectoryUser? Us
 /// <param name="UserName">The login name as the directory writes it.</param>
 /// <param name="DisplayName">The name to show, if there is one.</param>
 /// <param name="Email">The email address, if there is one.</param>
-/// <param name="Roles">What follows from <c>AdminUsers</c> and <c>RoleGroups</c>.</param>
-internal sealed record DirectoryUser(string Id, string UserName, string? DisplayName, string? Email, IReadOnlyList<DirectoryRole> Roles);
+/// <param name="Permissions">What follows from <c>AdminUsers</c> and <c>PermissionGroups</c>.</param>
+internal sealed record DirectoryUser(string Id, string UserName, string? DisplayName, string? Email, IReadOnlyList<DirectoryPermission> Permissions);
 
-/// <summary>A role, and whether the settings or a group gave it.</summary>
-internal sealed record DirectoryRole(string Role, AccountRoleSource Source);
+/// <summary>A permission, and whether the settings or a group gave it.</summary>
+internal sealed record DirectoryPermission(string Permission, AccountPermissionSource Source);

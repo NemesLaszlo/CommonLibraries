@@ -1,5 +1,28 @@
 # Settings
 
+## Samples to copy
+
+A library has a file with every setting it reads: what it does, the possible values, the default, an example, and a
+warning where a wrong value hurts.
+
+| Sample | Sections |
+|---|---|
+| [CommonLibraries.Accounts](../CommonLibraries.Accounts/appsettings.sample.json) | `LoginSettings`, and `HttpSettings` with the public address and the proxies |
+
+To use one:
+
+1. Copy the sections you need, with their comments, into the `appsettings.json` of your application. ASP.NET Core reads
+   comments in this file. If your application ships an `appsettings.template.json` ([see below](#new-settings-for-old-installations)),
+   copy them there too.
+2. A section can stand in the file only once. If you have `HttpSettings` already, add the new settings inside it.
+3. Change the values. You can leave out every setting whose default fits; `(Required)` marks those that have none.
+4. Keep passwords and connection strings out of the file: set them as environment variables, with two underscores between the
+   parts of the name, such as `LoginSettings__Directory__Password`.
+
+The samples are documentation. No application reads them, and a build does not copy them.
+
+Frontends, long-running jobs and error responses have no section, because an application sets them in code.
+
 ## New settings for old installations
 
 An application that customers install has an `appsettings.json` on every machine, with values nobody may overwrite. When a
@@ -56,10 +79,10 @@ apply.
 |---|---|
 | `HttpSettings:Urls` | `ConfigureListenUrls()` |
 | `HttpSettings:Cors` | `AddCors(cors => cors.SetDefault(configuration))`, see [Browser](browser.md) |
-| `HttpSettings:PublicUrl`, `HttpSettings:TrustedProxies` | `AddAccounts(...)`, see [the settings file](login-settings.jsonc) |
-| `LoginSettings` | `AddAccounts(...)`, see [the settings file](login-settings.jsonc) |
+| `HttpSettings:PublicUrl`, `HttpSettings:TrustedProxies` | `AddAccounts(...)`, see [its sample](../CommonLibraries.Accounts/appsettings.sample.json) |
+| `LoginSettings` | `AddAccounts(...)`, see [its sample](../CommonLibraries.Accounts/appsettings.sample.json) |
 | `SecurityHeaders` | `AddSecurityHeaders(configuration)`, see [Browser](browser.md) |
 | `CacheSettings` | `Cache.AddCache(configuration)`, see [Caching](caching.md) |
 | `Serilog` | `ConfigureStandardLogging()`, see [Errors and logging](errors-and-logging.md) |
 
-The sample has all but those of `AddAccounts` in one [template](../samples/BookStore/appsettings.template.json).
+The sample application has all but those of `AddAccounts` in one [template](../samples/BookStore/appsettings.template.json).

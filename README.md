@@ -50,6 +50,7 @@ public Task<PaginationDTO<BookDTO>> Get([FromQuery] SimpleQueryInputDTO<BookOrde
 | Work that outlives a request | Jobs with progress, result, timeout and cancellation, on any number of servers | [Jobs](docs/jobs.md) |
 | A cache | One interface for memory, Redis, SQL Server, PostgreSQL and MySQL, chosen in the settings | [Caching](docs/caching.md) |
 | Safe defaults for browsers | Security headers with a nonce for each request, CORS, hosting of a built frontend | [Browser](docs/browser.md) |
+| To say who may do what | Permissions of your own that include others, one for each endpoint | [Permissions](docs/permissions.md) |
 | Settings files that keep up | New settings are added to the `appsettings.json` of an installation, with their comments | [Settings](docs/settings.md) |
 
 ## How it fits together
@@ -71,6 +72,12 @@ dotnet add YOUR_PROJECT reference submodules/CommonLibraries/CommonLibraries.Asp
 
 [Getting started](docs/getting-started.md) goes on from there: the three steps of the start-up code, updating, and cloning
 in a pipeline.
+
+## Settings to copy
+
+[CommonLibraries.Accounts](CommonLibraries.Accounts/appsettings.sample.json) has an `appsettings.sample.json` with every
+setting, its possible values, its default and an example. Copy the sections you need into the `appsettings.json` of your
+application and change the values. [Settings](docs/settings.md) has the steps.
 
 ## See it run
 

@@ -1,3 +1,4 @@
+using CommonLibraries.Accounts.Authorization;
 using CommonLibraries.Accounts.Database;
 using CommonLibraries.Accounts.Requests;
 using CommonLibraries.Accounts.Sessions;
@@ -7,7 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace CommonLibraries.Accounts.Endpoints;
 
 /// <summary>Reads the signed-in user for the answers of the endpoints.</summary>
-internal sealed class SignedInUserReader(IAccountsDbContext db, AccountSessions sessions, IAccountErrors errors, IOwnFields? fields = null)
+internal sealed class SignedInUserReader(IAccountsDbContext db, AccountSessions sessions, HeldPermissions permissions,
+    IAccountErrors errors, IOwnFields? fields = null)
 {
     /// <summary>Signs an account in, and returns it.</summary>
     public async Task<SignedInUserDTO> SignInAsync(HttpContext context, Guid accountId, CancellationToken cancelToken)
@@ -22,6 +24,7 @@ internal sealed class SignedInUserReader(IAccountsDbContext db, AccountSessions 
     {
         var account = await db.Accounts.AsNoTracking().SingleOrDefaultAsync(a => a.Id == accountId, cancelToken)
             ?? throw errors.Create(AccountError.NotSignedIn, "Sign in first");
+        var stored = await db.AccountPermissions.Where(p => p.AccountId == accountId).Select(p => p.Permission).ToArrayAsync(cancelToken);
         return new SignedInUserDTO
         {
             Id = account.Id,
@@ -29,8 +32,7 @@ internal sealed class SignedInUserReader(IAccountsDbContext db, AccountSessions 
             DisplayName = account.DisplayName,
             Email = account.Email,
             EmailConfirmed = account.ReservedEmailKey != null,
-            Roles = await db.AccountRoles.Where(r => r.AccountId == accountId).Select(r => r.Role).Distinct().OrderBy(r => r)
-                .ToArrayAsync(cancelToken),
+            Permissions = permissions.Of(stored),
             ProfileComplete = fields == null || await fields.AreCompleteAsync(accountId, cancelToken)
         };
     }

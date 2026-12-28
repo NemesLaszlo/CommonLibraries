@@ -1,4 +1,5 @@
 using CommonLibraries.Accounts.Database;
+using CommonLibraries.Accounts.Models.Accounts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -29,7 +30,7 @@ public class AccountsTestDbContext(DbContextOptions<AccountsTestDbContext> optio
 
     public DbSet<AccountLogin> AccountLogins => Set<AccountLogin>();
 
-    public DbSet<AccountRole> AccountRoles => Set<AccountRole>();
+    public DbSet<AccountPermission> AccountPermissions => Set<AccountPermission>();
 
     public DbSet<AccountSession> AccountSessions => Set<AccountSession>();
 
@@ -102,10 +103,10 @@ internal sealed class AccountsDatabase(DatabaseEngine engine = DatabaseEngine.Sq
         await db.SaveChangesAsync();
     }
 
-    public async Task<Account> AddAccountAsync(string name = "ada", params string[] roles)
+    public async Task<Account> AddAccountAsync(string name = "ada", params string[] permissions)
     {
         var account = NewAccount(name);
-        await AddAsync([account, .. roles.Select(role => new AccountRole { AccountId = account.Id, Role = role })]);
+        await AddAsync([account, .. permissions.Select(p => new AccountPermission { AccountId = account.Id, Permission = p })]);
         return account;
     }
 

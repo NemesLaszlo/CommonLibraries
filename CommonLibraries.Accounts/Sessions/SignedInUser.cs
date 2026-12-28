@@ -2,13 +2,15 @@ using System.Security.Claims;
 
 namespace CommonLibraries.Accounts.Sessions;
 
-/// <summary>What the database says about a session that has not ended.</summary>
-internal sealed record SignedInUser(Guid SessionId, Guid AccountId, string UserName, string[] Roles, DateTime Created, DateTime LastSeen, DateTime Ends)
+/// <summary>What the database says about a session that has not ended. The permissions are all that the user has, the included ones too.</summary>
+internal sealed record SignedInUser(Guid SessionId, Guid AccountId, string UserName, string[] Permissions, DateTime Created, DateTime LastSeen,
+    DateTime Ends)
 {
     /// <summary>The scheme of the session cookie. It is part of what protects the cookie: another name signs everybody out.</summary>
     public const string Scheme = "Accounts";
 
     private const string SessionClaim = "account-session";
+    private const string PermissionClaim = "account-permission";
 
     /// <summary>Remembered once it is true, because a complete profile stays complete.</summary>
     public bool ProfileComplete { get; set; }
@@ -19,7 +21,7 @@ internal sealed record SignedInUser(Guid SessionId, Guid AccountId, string UserN
         claim(ClaimTypes.NameIdentifier, AccountId.ToString()),
         claim(ClaimTypes.Name, UserName),
         claim(SessionClaim, SessionId.ToString()),
-        .. Roles.Select(role => claim(ClaimTypes.Role, role))
+        .. Permissions.Select(permission => claim(PermissionClaim, permission))
     ]);
 
     /// <summary>A user without a session yet, for the sign-in.</summary>
@@ -31,9 +33,9 @@ internal sealed record SignedInUser(Guid SessionId, Guid AccountId, string UserN
     /// <summary>The account of a user, or null when the user did not come from the session cookie.</summary>
     public static Guid? AccountOf(ClaimsPrincipal? user) => idOf(user, ClaimTypes.NameIdentifier);
 
-    /// <summary>The roles that the session gave, without those that the application added.</summary>
-    public static string[] RolesOf(ClaimsPrincipal? user) =>
-        [.. user?.FindAll(c => c.Type == ClaimTypes.Role && c.Issuer == Scheme).Select(c => c.Value) ?? []];
+    /// <summary>All permissions of a user. Claims that somebody else added, such as the application or a provider, do not count.</summary>
+    public static string[] PermissionsOf(ClaimsPrincipal? user) =>
+        [.. user?.FindAll(c => c.Type == PermissionClaim && c.Issuer == Scheme).Select(c => c.Value) ?? []];
 
     private static Guid? idOf(ClaimsPrincipal? user, string type) =>
         Guid.TryParse(user?.FindFirst(c => c.Type == type && c.Issuer == Scheme)?.Value, out var id) ? id : null;

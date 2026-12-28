@@ -8,8 +8,8 @@ using Microsoft.Extensions.Options;
 namespace CommonLibraries.Accounts.Sessions;
 
 /// <summary>
-/// Closes SignalR connections whose session has ended, or whose user has lost a role. SignalR looks at the user only when a
-/// connection starts, and keeps the roles from then.
+/// Closes SignalR connections whose session has ended, or whose user has lost a permission. SignalR looks at the user only when a
+/// connection starts, and keeps the permissions from then.
 /// </summary>
 internal sealed class SessionConnectionFilter(SessionStore store, IOptions<LoginSettings> settings, ILogger<SessionConnectionFilter> log)
     : BackgroundService, IHubFilter
@@ -21,7 +21,7 @@ internal sealed class SessionConnectionFilter(SessionStore store, IOptions<Login
         var caller = context.Context;
         // Remembered now: with long polling, each request brings a user of its own.
         if (SignedInUser.SessionOf(caller.User) is { } session)
-            _connections[caller.ConnectionId] = new Connection(caller, session, SignedInUser.RolesOf(caller.User));
+            _connections[caller.ConnectionId] = new Connection(caller, session, SignedInUser.PermissionsOf(caller.User));
         try
         {
             await next(context);
@@ -98,10 +98,10 @@ internal sealed class SessionConnectionFilter(SessionStore store, IOptions<Login
         }
     }
 
-    private sealed record Connection(HubCallerContext Caller, Guid Session, string[] Roles)
+    private sealed record Connection(HubCallerContext Caller, Guid Session, string[] Permissions)
     {
         /// <summary>Null while the connection may stay open.</summary>
         public string? ReasonToClose(SignedInUser? user) =>
-            user == null ? "the session has ended" : Roles.All(user.Roles.Contains) ? null : "the user has lost a role";
+            user == null ? "the session has ended" : Permissions.All(user.Permissions.Contains) ? null : "the user has lost a permission";
     }
 }

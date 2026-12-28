@@ -84,11 +84,11 @@ internal class DirectoryLoginSettings
     public string[]? AdminUsers { get; set; }
 
     /// <summary>
-    /// For each role of the application, the groups whose members get it; none by default. A group is a distinguished name such as
+    /// For each permission of the application, the groups whose members get it; none by default. A group is a distinguished name such as
     /// <c>CN=Admins,OU=Groups,DC=example,DC=com</c>, and in Active Directory also <c>EXAMPLE\Admins</c>. In Active Directory,
-    /// members of groups in these groups get the role too. A group that the directory does not have stops the start.
+    /// members of groups in these groups get it too. A group that the directory does not have stops the start.
     /// </summary>
-    public Dictionary<string, string[]> RoleGroups { get; set; } = [];
+    public Dictionary<string, string[]> PermissionGroups { get; set; } = [];
 
     /// <summary>
     /// How often the directory is asked again about somebody who is signed in; 15 minutes. So long can somebody who was disabled
@@ -108,11 +108,11 @@ internal class DirectoryLoginSettings
     internal IEnumerable<string> FilledAdminUsers => filled(AdminUsers);
 
     /// <summary>
-    /// The groups of <see cref="RoleGroups"/> for a role, without empty names. Upper and lower case of the role do not matter:
+    /// The groups of <see cref="PermissionGroups"/> for a permission, without empty names. Upper and lower case do not matter:
     /// environment variables are often written in upper case.
     /// </summary>
-    internal IEnumerable<string> GroupsOf(string role) =>
-        RoleGroups.Where(r => r.Key.Equals(role, StringComparison.OrdinalIgnoreCase)).SelectMany(r => filled(r.Value));
+    internal IEnumerable<string> GroupsOf(string permission) =>
+        PermissionGroups.Where(p => p.Key.Equals(permission, StringComparison.OrdinalIgnoreCase)).SelectMany(p => filled(p.Value));
 
     private static IEnumerable<string> filled(string[]? names) =>
         (names ?? []).Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim());

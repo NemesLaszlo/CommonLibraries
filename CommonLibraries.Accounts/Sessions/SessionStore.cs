@@ -1,6 +1,7 @@
 using System.Buffers.Text;
 using System.Linq.Expressions;
 using System.Security.Cryptography;
+using CommonLibraries.Accounts.Authorization;
 using CommonLibraries.Accounts.Database;
 using CommonLibraries.Accounts.Settings;
 using Microsoft.AspNetCore.Authentication;
@@ -16,9 +17,11 @@ namespace CommonLibraries.Accounts.Sessions;
 
 /// <summary>
 /// Keeps the sessions in the database, for the cookie handler of ASP.NET Core. The cookie has a random secret, the database only
-/// its hash. What was read counts for <see cref="LoginSettings.SessionCheckInterval"/>.
+/// its hash. What was read counts for <see cref="LoginSettings.SessionCheckInterval"/>, except the permissions: every request reads them
+/// again, so a change counts at the next one.
 /// </summary>
-internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSettings> settings, TimeProvider clock) : ITicketStore, IDisposable
+internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSettings> settings, HeldPermissions held, TimeProvider clock)
+    : ITicketStore, IDisposable
 {
     private static readonly object newSession = new();
 
@@ -63,7 +66,7 @@ internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSe
         var hash = Sha256Hex.Of(key);
         // An open connection is no use, but long polling keeps sending requests for it. The calls to the hub count instead.
         var isUse = httpContext.GetEndpoint()?.Metadata.GetMetadata<HubMetadata>() == null;
-        var user = await findAsync(hash, s => s.SecretHash == hash, isUse, cancellationToken);
+        var user = await findAsync(hash, s => s.SecretHash == hash, isUse, readPermissions: isUse, cancellationToken);
         return user == null ? null : new AuthenticationTicket(user.ToPrincipal(), new AuthenticationProperties
         {
             IssuedUtc = user.Created,
@@ -73,7 +76,7 @@ internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSe
 
     /// <summary>The session, or null when it has ended. Use moves the end of a session.</summary>
     public Task<SignedInUser?> FindAsync(Guid sessionId, bool isUse, CancellationToken cancelToken) =>
-        findAsync(sessionId, s => s.Id == sessionId, isUse, cancelToken);
+        findAsync(sessionId, s => s.Id == sessionId, isUse, readPermissions: false, cancelToken);
 
     /// <summary>Those of the sessions that have not ended, straight from the database. This is not a use of them.</summary>
     public async Task<IReadOnlyList<SignedInUser>> ReadAsync(IEnumerable<Guid> sessionIds, CancellationToken cancelToken)
@@ -117,10 +120,12 @@ internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSe
 
     private static NotSupportedException needsRequest() => new("A session needs a request.");
 
-    private async Task<SignedInUser?> findAsync(object key, Expression<Func<AccountSession, bool>> which, bool isUse, CancellationToken cancelToken)
+    private async Task<SignedInUser?> findAsync(object key, Expression<Func<AccountSession, bool>> which, bool isUse, bool readPermissions,
+        CancellationToken cancelToken)
     {
         var now = clock.GetUtcNow().UtcDateTime;
-        if (_cache.TryGetValue(key, out SignedInUser? cached) && cached!.Ends > now && !(isUse && cached.LastSeen < now - _lastSeenStep))
+        if (_cache.TryGetValue(key, out SignedInUser? cached) && cached!.Ends > now && !(isUse && cached.LastSeen < now - _lastSeenStep)
+            && !(readPermissions && await hasOtherPermissionsAsync(cached, cancelToken)))
             return cached;
         var user = (await readAsync(which, isUse, cancelToken)).SingleOrDefault();
         if (user == null)
@@ -133,6 +138,14 @@ internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSe
         _cache.Set(key, user, settings.Value.SessionCheckInterval);
         _cache.Set(user.SessionId, user, settings.Value.SessionCheckInterval);
         return user;
+    }
+
+    private async Task<bool> hasOtherPermissionsAsync(SignedInUser user, CancellationToken cancelToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var stored = await scope.ServiceProvider.GetRequiredService<IAccountsDbContext>().AccountPermissions
+            .Where(p => p.AccountId == user.AccountId).Select(p => p.Permission).ToArrayAsync(cancelToken);
+        return !held.Of(stored).SequenceEqual(user.Permissions);
     }
 
     // Every check of a session comes through here: that of a request, of a call to a hub, and of the open connections.
@@ -149,12 +162,12 @@ internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSe
             return [];
 
         var accounts = sessions.Select(s => s.AccountId).Distinct().ToArray();
-        var roles = (await db.AccountRoles.Where(r => accounts.Contains(r.AccountId)).Select(r => new { r.AccountId, r.Role }).Distinct()
-            .ToArrayAsync(cancelToken)).ToLookup(r => r.AccountId, r => r.Role);
+        var permissions = (await db.AccountPermissions.Where(p => accounts.Contains(p.AccountId)).Select(p => new { p.AccountId, p.Permission })
+            .ToArrayAsync(cancelToken)).ToLookup(p => p.AccountId, p => p.Permission);
         var users = new List<SignedInUser>();
         foreach (var s in sessions)
         {
-            var user = new SignedInUser(s.Id, s.AccountId, s.UserName, [.. roles[s.AccountId]], s.Created, s.LastSeen, s.Ends);
+            var user = new SignedInUser(s.Id, s.AccountId, s.UserName, held.Of(permissions[s.AccountId]), s.Created, s.LastSeen, s.Ends);
             users.Add(isUse && user.LastSeen < now - _lastSeenStep ? await extendAsync(db, user, s.Slides, now, cancelToken) : user);
         }
         return users;

@@ -2,8 +2,8 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using CommonLibraries.Accounts;
-using CommonLibraries.Accounts.Database;
 using CommonLibraries.Accounts.Login.Directory;
+using CommonLibraries.Accounts.Models.Accounts;
 using CommonLibraries.Accounts.Settings;
 using CommonLibraries.Tests.Infrastructure;
 using CommonLibraries.Tests.Live;
@@ -54,12 +54,12 @@ internal sealed class DirectoryLiveTests(DirectoryType type) : IDisposable
             Assert.That(user.UserName, Is.EqualTo(name));
             Assert.That(user.DisplayName, Is.EqualTo(type == DirectoryType.OpenLdap ? commonName : "Ada Lovelace"));
             Assert.That(user.Email, Is.EqualTo("ada@example.com"));
-            Assert.That(user.Roles, Is.Empty);
+            Assert.That(user.Permissions, Is.Empty);
         });
         var again = (await find(services, user.Id)).User;
         Assert.That(again, Is.Not.Null);
         // Records compare lists by reference.
-        Assert.That(again! with { Roles = user.Roles }, Is.EqualTo(user));
+        Assert.That(again! with { Permissions = user.Permissions }, Is.EqualTo(user));
     }
 
     [TestCase("wrong")]
@@ -131,22 +131,22 @@ internal sealed class DirectoryLiveTests(DirectoryType type) : IDisposable
     }
 
     [Test]
-    public async Task Groups_and_names_in_the_settings_give_roles()
+    public async Task Groups_and_names_in_the_settings_give_permissions()
     {
         var name = TestDirectory.NewName();
         var person = _directory.AddPerson(name);
         var settings = _directory.Settings();
         settings.AdminUsers = ["", name.ToUpperInvariant()];
-        // The role gets the application's spelling. The second group has another member.
-        settings.RoleGroups = new()
+        // The permission gets the application's spelling. The second group has another member.
+        settings.PermissionGroups = new()
         {
-            ["MEMBER"] = [$"CN=nobody,{_directory.LdapRoot}", _directory.AddGroup(person)],
-            ["Admin"] = [_directory.AddGroup(_directory.LdapRoot)]
+            ["STOCKREADER"] = [$"CN=nobody,{_directory.LdapRoot}", _directory.AddGroup(person)],
+            ["SuperAdmin"] = [_directory.AddGroup(_directory.LdapRoot)]
         };
         await using var services = start(settings);
-        Assert.That((await signIn(services, name)).User?.Roles, Is.EquivalentTo(new[]
+        Assert.That((await signIn(services, name)).User?.Permissions, Is.EquivalentTo(new[]
         {
-            new DirectoryRole("Member", AccountRoleSource.Directory), new DirectoryRole("Admin", AccountRoleSource.Settings)
+            new DirectoryPermission("StockReader", AccountPermissionSource.Directory), new DirectoryPermission("SuperAdmin", AccountPermissionSource.Settings)
         }));
     }
 
@@ -233,7 +233,7 @@ internal sealed class DirectoryLiveTests(DirectoryType type) : IDisposable
         var name = TestDirectory.NewName();
         var settings = _directory.Settings(DirectoryEncryption.None);
         settings.AdminUsers = [name];
-        settings.RoleGroups = new() { ["ADMIN"] = [_directory.AddGroup(_directory.AddPerson(name))] };
+        settings.PermissionGroups = new() { ["SUPERADMIN"] = [_directory.AddGroup(_directory.AddPerson(name))] };
         await using var services = start(settings);
         Assert.That(() => check(services), Throws.Nothing);
         Assert.That(_log.Text, Does.Contain("Warning: LoginSettings:Directory:Encryption is None"));
@@ -245,12 +245,12 @@ internal sealed class DirectoryLiveTests(DirectoryType type) : IDisposable
     {
         var settings = _directory.Settings();
         settings.AdminUsers = ["nobody", "*"];
-        settings.RoleGroups = new() { ["Admin"] = [$"CN=none,{_directory.LdapRoot}"], ["Member"] = ["Staff"] };
+        settings.PermissionGroups = new() { ["SuperAdmin"] = [$"CN=none,{_directory.LdapRoot}"], ["StockReader"] = ["Staff"] };
         var problem = await problemOf(settings);
         foreach (var name in new[] { "nobody", "*" })
             Assert.That(problem, Does.Contain($"LoginSettings:Directory:AdminUsers has a name that is not that of exactly one person in the directory: '{name}'"));
-        Assert.That(problem, Does.Contain($"LoginSettings:Directory:RoleGroups:Admin names a group that the directory does not have: 'CN=none,{_directory.LdapRoot}'"));
-        Assert.That(problem, Does.Contain("LoginSettings:Directory:RoleGroups:Member names a group that the directory does not have: 'Staff'"));
+        Assert.That(problem, Does.Contain($"LoginSettings:Directory:PermissionGroups:SuperAdmin names a group that the directory does not have: 'CN=none,{_directory.LdapRoot}'"));
+        Assert.That(problem, Does.Contain("LoginSettings:Directory:PermissionGroups:StockReader names a group that the directory does not have: 'Staff'"));
     }
 
     [TestCase("OU=none,", true)]
@@ -307,9 +307,9 @@ internal sealed class DirectoryLiveTests(DirectoryType type) : IDisposable
         var name = TestDirectory.NewName();
         var person = _directory.AddPerson(name);
         var settings = _directory.Settings();
-        settings.RoleGroups = new() { ["Member"] = [_directory.AddGroup(attribute == "memberUid" ? name : person, objectClass, attribute)] };
+        settings.PermissionGroups = new() { ["StockReader"] = [_directory.AddGroup(attribute == "memberUid" ? name : person, objectClass, attribute)] };
         await using var services = start(settings);
-        Assert.That((await signIn(services, name)).User?.Roles, Has.Count.EqualTo(1));
+        Assert.That((await signIn(services, name)).User?.Permissions, Has.Count.EqualTo(1));
     }
 
     [Test]
@@ -329,32 +329,32 @@ internal sealed class DirectoryLiveTests(DirectoryType type) : IDisposable
         var name = TestDirectory.NewName();
         var person = _directory.AddPerson(name);
         var domainUsers = $"CN=Domain Users,CN=Users,{_directory.Root}";
-        Assert.That(await rolesWith(_directory.AddGroup(_directory.AddGroup(_directory.AddGroup(person)))), Has.Count.EqualTo(1), "nested");
-        Assert.That(await rolesWith(domainUsers.ToLowerInvariant()), Has.Count.EqualTo(1), "primary");
-        Assert.That(await rolesWith(_directory.AddGroup(domainUsers)), Has.Count.EqualTo(1), "the primary group in a group");
-        Assert.That(await rolesWith($"CN=Domain Admins,CN=Users,{_directory.Root}"), Is.Empty);
-        Assert.That(await rolesWith("example\\domain users"), Has.Count.EqualTo(1), "with the short name of the domain");
-        Assert.That(await rolesWith("EXAMPLE\\Domain Admins"), Is.Empty);
-        Assert.That(await rolesWith("OTHER\\Domain Users"), Is.Empty);
+        Assert.That(await permissionsWith(_directory.AddGroup(_directory.AddGroup(_directory.AddGroup(person)))), Has.Count.EqualTo(1), "nested");
+        Assert.That(await permissionsWith(domainUsers.ToLowerInvariant()), Has.Count.EqualTo(1), "primary");
+        Assert.That(await permissionsWith(_directory.AddGroup(domainUsers)), Has.Count.EqualTo(1), "the primary group in a group");
+        Assert.That(await permissionsWith($"CN=Domain Admins,CN=Users,{_directory.Root}"), Is.Empty);
+        Assert.That(await permissionsWith("example\\domain users"), Has.Count.EqualTo(1), "with the short name of the domain");
+        Assert.That(await permissionsWith("EXAMPLE\\Domain Admins"), Is.Empty);
+        Assert.That(await permissionsWith("OTHER\\Domain Users"), Is.Empty);
 
-        async Task<IReadOnlyList<DirectoryRole>> rolesWith(string group)
+        async Task<IReadOnlyList<DirectoryPermission>> permissionsWith(string group)
         {
             var settings = _directory.Settings();
-            settings.RoleGroups = new() { ["Member"] = [group] };
+            settings.PermissionGroups = new() { ["StockReader"] = [group] };
             await using var services = start(settings);
-            return (await signIn(services, name)).User!.Roles;
+            return (await signIn(services, name)).User!.Permissions;
         }
     }
 
     [TestCase("EXAMPLE\\administrator", "EXAMPLE\\Domain Admins", null)]
-    [TestCase("administrator@ad.example.com", "OTHER\\Domain Admins", "RoleGroups:Admin")]
-    [TestCase("administrator@ad.example.com", "EXAMPLE\\*", "RoleGroups:Admin")]
+    [TestCase("administrator@ad.example.com", "OTHER\\Domain Admins", "PermissionGroups:SuperAdmin")]
+    [TestCase("administrator@ad.example.com", "EXAMPLE\\*", "PermissionGroups:SuperAdmin")]
     public async Task Active_Directory_has_short_names_with_the_domain(string user, string group, string? problem)
     {
         onlyFor(DirectoryType.ActiveDirectory);
         var settings = _directory.Settings();
         settings.User = user;
-        settings.RoleGroups = new() { ["Admin"] = [group] };
+        settings.PermissionGroups = new() { ["SuperAdmin"] = [group] };
         if (problem != null)
             Assert.That(await problemOf(settings), Does.Contain(problem).And.Contain($"'{group}'"));
         else

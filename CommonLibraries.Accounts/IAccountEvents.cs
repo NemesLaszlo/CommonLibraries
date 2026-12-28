@@ -1,4 +1,5 @@
 using CommonLibraries.Accounts.Database;
+using CommonLibraries.Accounts.Models.Accounts;
 using Microsoft.Extensions.Logging;
 
 namespace CommonLibraries.Accounts;
@@ -28,14 +29,14 @@ public sealed record AccountEvent(AccountEventKind Kind, Guid AccountId)
     /// </summary>
     public Guid? ActorId { get; init; }
 
-    /// <summary>The roles that the account got. A new account has its first roles here.</summary>
-    public IReadOnlyList<string> RolesAdded { get; init; } = [];
+    /// <summary>The permissions that the account got, without what they include. A new account has its first ones here.</summary>
+    public IReadOnlyList<string> PermissionsAdded { get; init; } = [];
 
-    /// <summary>The roles that the account lost.</summary>
-    public IReadOnlyList<string> RolesRemoved { get; init; } = [];
+    /// <summary>The permissions that the account lost.</summary>
+    public IReadOnlyList<string> PermissionsRemoved { get; init; } = [];
 
-    /// <summary>For <see cref="AccountEventKind.RolesChanged"/>: who gave or took the roles.</summary>
-    public AccountRoleSource? RoleSource { get; init; }
+    /// <summary>For <see cref="AccountEventKind.PermissionsChanged"/>: who gave or took them.</summary>
+    public AccountPermissionSource? PermissionSource { get; init; }
 }
 
 /// <summary>What can happen to an account. One change is one event.</summary>
@@ -56,8 +57,8 @@ public enum AccountEventKind
     /// <summary>The account is being deleted. Its row is still there, the rows of the application are gone.</summary>
     Deleted,
 
-    /// <summary>The roles changed.</summary>
-    RolesChanged,
+    /// <summary>The permissions changed.</summary>
+    PermissionsChanged,
 
     /// <summary>An administrator made a link to a new password.</summary>
     PasswordResetByAdministrator,

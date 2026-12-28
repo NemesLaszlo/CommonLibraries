@@ -1,5 +1,6 @@
 using System.DirectoryServices.Protocols;
-using CommonLibraries.Accounts.Database;
+using CommonLibraries.Accounts.Authorization;
+using CommonLibraries.Accounts.Models.Accounts;
 using CommonLibraries.Accounts.Settings;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -7,7 +8,7 @@ using Microsoft.Extensions.Options;
 namespace CommonLibraries.Accounts.Login.Directory;
 
 /// <summary>Asks the LDAP server or Active Directory of the settings.</summary>
-internal sealed class UserDirectory(IOptions<LoginSettings> options, DirectoryConnector connector, ApplicationRoles roles, TimeProvider clock,
+internal sealed class UserDirectory(IOptions<LoginSettings> options, DirectoryConnector connector, AppPermissions permissions, TimeProvider clock,
     DirectoryStatus status, ILogger<UserDirectory> log) : IUserDirectory, IDisposable
 {
     /// <summary>
@@ -54,7 +55,7 @@ internal sealed class UserDirectory(IOptions<LoginSettings> options, DirectoryCo
     private DirectoryResult resultFor(DirectorySearch search, SearchResultEntry person) => isDisabled(person)
         ? new DirectoryResult(DirectoryAnswer.Disabled)
         : new DirectoryResult(DirectoryAnswer.Found, new DirectoryUser(_names.IdOf(person)!, person.TextOf(_names.UserName)!,
-            person.TextOf(_names.DisplayName), person.TextOf(_names.Email), rolesOf(search, person)));
+            person.TextOf(_names.DisplayName), person.TextOf(_names.Email), permissionsOf(search, person)));
 
     private bool isDisabled(SearchResultEntry person)
     {
@@ -64,13 +65,14 @@ internal sealed class UserDirectory(IOptions<LoginSettings> options, DirectoryCo
         return _names.IsDisabled(person, clock.GetUtcNow());
     }
 
-    private List<DirectoryRole> rolesOf(DirectorySearch search, SearchResultEntry person)
+    private List<DirectoryPermission> permissionsOf(DirectorySearch search, SearchResultEntry person)
     {
-        var groupsOfRoles = roles.All.ToDictionary(r => r, r => _settings.GroupsOf(r).ToArray());
-        var groups = search.GroupsOf(person, groupsOfRoles.Values.SelectMany(g => g).ToHashSet());
-        var found = groupsOfRoles.Where(r => r.Value.Any(groups.Contains)).Select(r => new DirectoryRole(r.Key, AccountRoleSource.Directory)).ToList();
+        var groupsOf = permissions.All.ToDictionary(p => p, p => _settings.GroupsOf(p).ToArray());
+        var groups = search.GroupsOf(person, groupsOf.Values.SelectMany(g => g).ToHashSet());
+        var found = groupsOf.Where(p => p.Value.Any(groups.Contains))
+            .Select(p => new DirectoryPermission(p.Key, AccountPermissionSource.Directory)).ToList();
         if (person.TextsOf(_names.UserName).Any(n => _administrators.Contains(ComparisonForm.Of(n))))
-            found.Add(new DirectoryRole(roles.Administrator, AccountRoleSource.Settings));
+            found.Add(new DirectoryPermission(AppPermissions.SuperAdmin, AccountPermissionSource.Settings));
         return found;
     }
 

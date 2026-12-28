@@ -62,18 +62,18 @@ public class HubSessionTests(HttpTransportType transport)
     }
 
     [Test]
-    public async Task A_connection_ends_when_the_user_loses_a_role()
+    public async Task A_connection_ends_when_the_user_loses_a_permission()
     {
         using var log = new TestLog();
         await using var app = await start("00:00:01", log);
-        var cookie = await app.SignInAsync((await _database.AddAccountAsync("ada", "Admin", "Member")).Id);
+        var cookie = await app.SignInAsync((await _database.AddAccountAsync("ada", "SuperAdmin", "StockReader")).Id);
         await using var connection = connect(app, cookie);
         var closed = closeOf(connection);
         await connection.StartAsync();
         await using var db = _database.Open();
-        await db.AccountRoles.Where(r => r.Role == "Admin").ExecuteDeleteAsync();
+        await db.AccountPermissions.Where(p => p.Permission == "SuperAdmin").ExecuteDeleteAsync();
         await closed.WaitAsync(TimeSpan.FromSeconds(10));
-        Assert.That(log.Text, Does.Contain("is closed, because the user has lost a role").And.Not.Contain("the session has ended"));
+        Assert.That(log.Text, Does.Contain("is closed, because the user has lost a permission").And.Not.Contain("the session has ended"));
     }
 
     [Test]
@@ -105,18 +105,18 @@ public class HubSessionTests(HttpTransportType transport)
     }
 
     [Test]
-    public async Task Who_connects_again_after_losing_a_role_is_without_it()
+    public async Task Who_connects_again_after_losing_a_permission_is_without_it()
     {
         await using var app = await start("00:00:03");
-        var cookie = await app.SignInAsync((await _database.AddAccountAsync("ada", "Admin")).Id);
+        var cookie = await app.SignInAsync((await _database.AddAccountAsync("ada", "SuperAdmin")).Id);
         await using var connection = connect(app, cookie);
         var closed = closeOf(connection);
         await connection.StartAsync();
         Assert.That(await connection.InvokeAsync<string>("ForAdministrators"), Is.EqualTo("in"));
         await using var db = _database.Open();
-        await db.AccountRoles.ExecuteDeleteAsync();
+        await db.AccountPermissions.ExecuteDeleteAsync();
         await closed.WaitAsync(TimeSpan.FromSeconds(10));
-        // At once, when the server could still remember the role.
+        // At once, when the server could still remember the permission.
         await using var again = connect(app, cookie);
         await again.StartAsync();
         Assert.That(await again.InvokeAsync<string>("Echo", "in"), Is.EqualTo("in"));

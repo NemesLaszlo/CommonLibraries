@@ -3,7 +3,7 @@ using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Text;
-using CommonLibraries.Accounts;
+using CommonLibraries.Accounts.Authorization;
 using CommonLibraries.Accounts.Login.Directory;
 using CommonLibraries.Accounts.Settings;
 using CommonLibraries.Tests.Infrastructure;
@@ -82,7 +82,7 @@ internal sealed class TestDirectory : IDisposable
     {
         var services = new ServiceCollection().AddLogging(b => b.SetMinimumLevel(LogLevel.Debug).AddProvider(log));
         services.Configure<LoginSettings>(s => s.Directory = settings);
-        services.AddSingleton(new ApplicationRoles("Admin", "Member"));
+        services.AddSingleton(AppPermissions.Of(TestPermissionTree.Tree));
         services.AddDirectoryLogin();
         return services.BuildServiceProvider();
     }

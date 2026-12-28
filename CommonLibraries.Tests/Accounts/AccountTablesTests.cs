@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using CommonLibraries.Accounts.Database;
+using CommonLibraries.Accounts.Models.Accounts;
 using CommonLibraries.Accounts.Sessions;
 using CommonLibraries.Accounts.Settings;
 using CommonLibraries.AspNetCore.Cli;
@@ -145,7 +146,7 @@ public class AccountTablesTests(DatabaseEngine engine)
         await db.Accounts.ExecuteDeleteAsync();
         int[] left =
         [
-            await db.AccountLogins.CountAsync(), await db.AccountRoles.CountAsync(), await db.AccountSessions.CountAsync(),
+            await db.AccountLogins.CountAsync(), await db.AccountPermissions.CountAsync(), await db.AccountSessions.CountAsync(),
             await db.AccountTokens.CountAsync(), await db.Members.CountAsync()
         ];
         Assert.That(left, Is.All.Zero);
@@ -156,7 +157,7 @@ public class AccountTablesTests(DatabaseEngine engine)
     public async Task Sessions_work_on_every_engine()
     {
         await using var app = await AccountsTestApp.StartAsync(_database, new() { ["SessionCheckInterval"] = "00:00:01" });
-        var ada = await _database.AddAccountAsync("ada", "Admin");
+        var ada = await _database.AddAccountAsync("ada", "SuperAdmin");
         var old = await app.SignInAsync(ada.Id);
         var cookie = await app.SignInAsync(ada.Id, old);
         Assert.That(await app.StatusOfAsync("test/admin", old), Is.EqualTo(HttpStatusCode.Unauthorized));
@@ -193,7 +194,7 @@ public class AccountTablesTests(DatabaseEngine engine)
         await _database.MigrateAsync();
         await using var db = _database.Open();
         await db.Populate(30, 10, NullLogger.Instance);
-        int[] filled = [db.Accounts.Count(), db.AccountLogins.Count(), db.AccountRoles.Count(), db.Members.Count()];
+        int[] filled = [db.Accounts.Count(), db.AccountLogins.Count(), db.AccountPermissions.Count(), db.Members.Count()];
         int[] leftOut =
         [
             db.AccountSessions.Count(), db.AccountTokens.Count(), db.AccountStates.Count(), db.AccountProtectionKeys.Count(), db.AccountAttempts.Count()
@@ -259,7 +260,7 @@ public class AccountTablesTests(DatabaseEngine engine)
         [
             // Two without a confirmed address: a unique index of SQL Server would take the second null for a duplicate, without a filter.
             owner, AccountsDatabase.NewAccount("ben"), login(owner, "google", "abc"),
-            new AccountRole { AccountId = owner.Id, Role = "Admin", Source = AccountRoleSource.Directory },
+            new AccountPermission { AccountId = owner.Id, Permission = "SuperAdmin", Source = AccountPermissionSource.Directory },
             new AccountSession { AccountId = owner.Id, SecretHash = "secret", Created = noon, LastSeen = noon, Ends = noon.AddDays(1) },
             new AccountToken { AccountId = owner.Id, Hash = "token", Purpose = AccountTokenPurpose.ResetPassword, Ends = noon },
             new AccountState { Name = AccountState.SetupDone, Changed = noon },
@@ -274,7 +275,7 @@ public class AccountTablesTests(DatabaseEngine engine)
         await using var db = database.Open();
         object[] rows =
         [
-            .. await db.Accounts.OrderBy(a => a.UserName).ToArrayAsync(), .. await db.AccountLogins.ToArrayAsync(), .. await db.AccountRoles.ToArrayAsync(),
+            .. await db.Accounts.OrderBy(a => a.UserName).ToArrayAsync(), .. await db.AccountLogins.ToArrayAsync(), .. await db.AccountPermissions.ToArrayAsync(),
             .. await db.AccountSessions.ToArrayAsync(), .. await db.AccountTokens.ToArrayAsync(), .. await db.AccountStates.ToArrayAsync(),
             .. await db.AccountProtectionKeys.ToArrayAsync(), .. await db.AccountAttempts.ToArrayAsync(), .. await db.Members.ToArrayAsync()
         ];

@@ -50,12 +50,12 @@ public class AccountTablesScriptTests
             CONSTRAINT [PK_AccountLogins] PRIMARY KEY ([Id]),
             CONSTRAINT [FK_AccountLogins_Accounts_AccountId] FOREIGN KEY ([AccountId]) REFERENCES [Accounts] ([Id]) ON DELETE CASCADE
         );
-        CREATE TABLE [AccountRoles] (
+        CREATE TABLE [AccountPermissions] (
             [AccountId] uniqueidentifier NOT NULL,
-            [Role] nvarchar(100) NOT NULL,
+            [Permission] nvarchar(100) NOT NULL,
             [Source] int NOT NULL,
-            CONSTRAINT [PK_AccountRoles] PRIMARY KEY ([AccountId], [Role], [Source]),
-            CONSTRAINT [FK_AccountRoles_Accounts_AccountId] FOREIGN KEY ([AccountId]) REFERENCES [Accounts] ([Id]) ON DELETE CASCADE
+            CONSTRAINT [PK_AccountPermissions] PRIMARY KEY ([AccountId], [Permission], [Source]),
+            CONSTRAINT [FK_AccountPermissions_Accounts_AccountId] FOREIGN KEY ([AccountId]) REFERENCES [Accounts] ([Id]) ON DELETE CASCADE
         );
         CREATE TABLE [AccountSessions] (
             [Id] uniqueidentifier NOT NULL,
@@ -85,7 +85,7 @@ public class AccountTablesScriptTests
         CREATE INDEX [IX_AccountAttempts_Kind_NameKey_At] ON [AccountAttempts] ([Kind], [NameKey], [At]);
         CREATE UNIQUE INDEX [IX_AccountLogins_AccountId_Provider] ON [AccountLogins] ([AccountId], [Provider]);
         CREATE UNIQUE INDEX [IX_AccountLogins_IdentityKey] ON [AccountLogins] ([IdentityKey]);
-        CREATE INDEX [IX_AccountRoles_Role] ON [AccountRoles] ([Role]);
+        CREATE INDEX [IX_AccountPermissions_Permission] ON [AccountPermissions] ([Permission]);
         CREATE INDEX [IX_Accounts_EmailKey] ON [Accounts] ([EmailKey]);
         CREATE UNIQUE INDEX [IX_Accounts_ReservedEmailKey] ON [Accounts] ([ReservedEmailKey]) WHERE [ReservedEmailKey] IS NOT NULL;
         CREATE UNIQUE INDEX [IX_Accounts_UserNameKey] ON [Accounts] ([UserNameKey]);

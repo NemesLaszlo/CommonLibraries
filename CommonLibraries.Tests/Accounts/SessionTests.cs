@@ -50,14 +50,14 @@ public class SessionTests
     public async Task Stop() => await _database.DisposeAsync();
 
     [Test]
-    public async Task The_signed_in_user_is_known_with_name_and_roles()
+    public async Task The_signed_in_user_is_known_with_name_and_permissions()
     {
         await using var app = await AccountsTestApp.StartAsync(_database);
-        var ada = await _database.AddAccountAsync("Ada", "Member");
+        var ada = await _database.AddAccountAsync("Ada", "StockReader");
         var cookie = await app.SignInAsync(ada.Id);
         var me = JsonNode.Parse(await (await app.SendAsync(HttpMethod.Get, "api/account/me", cookie)).Content.ReadAsStringAsync())!;
         Assert.That(me.ToJsonString(), Is.EqualTo(
-            $$"""{"id":"{{ada.Id}}","userName":"Ada","displayName":"Ada","email":null,"emailConfirmed":false,"roles":["Member"],"profileComplete":true}"""));
+            $$"""{"id":"{{ada.Id}}","userName":"Ada","displayName":"Ada","email":null,"emailConfirmed":false,"permissions":["Public","StockReader"],"profileComplete":true}"""));
         Assert.That(await app.StatusOfAsync("test/member", cookie), Is.EqualTo(HttpStatusCode.OK));
         Assert.That(await app.StatusOfAsync("test/admin", cookie), Is.EqualTo(HttpStatusCode.Forbidden));
     }
@@ -235,11 +235,11 @@ public class SessionTests
     [TestCase("test/member", null, 401, "General")]
     [TestCase("hubs/test/negotiate", null, 401, "General")]
     [TestCase("api/account/me", null, 401, "General")]
-    [TestCase("test/admin", "Member", 403, "InvalidInput")]
-    public async Task Without_permission_there_is_an_error_and_no_redirect(string path, string? role, int status, string code)
+    [TestCase("test/admin", "StockReader", 403, "InvalidInput")]
+    public async Task Without_permission_there_is_an_error_and_no_redirect(string path, string? permission, int status, string code)
     {
         await using var app = await AccountsTestApp.StartAsync(_database);
-        var cookie = role == null ? null : await app.SignInAsync((await _database.AddAccountAsync("ada", role)).Id);
+        var cookie = permission == null ? null : await app.SignInAsync((await _database.AddAccountAsync("ada", permission)).Id);
         using var response = await app.SendAsync(path.Contains("negotiate") ? HttpMethod.Post : HttpMethod.Get, path, cookie);
         using var application = await app.SendAsync(HttpMethod.Get, "account-errors/application");
         Assert.That((int)response.StatusCode, Is.EqualTo(status));

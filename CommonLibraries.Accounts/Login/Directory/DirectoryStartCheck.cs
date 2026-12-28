@@ -56,8 +56,8 @@ internal sealed class DirectoryStartCheck(IOptions<LoginSettings> options, Direc
         foreach (var name in _settings.FilledAdminUsers)
             if (search.PeopleNamed(name).Count != 1)
                 yield return $"LoginSettings:Directory:AdminUsers has a name that is not that of exactly one person in the directory: '{name}'.";
-        foreach (var role in _settings.RoleGroups.Keys)
-            foreach (var group in _settings.GroupsOf(role).Where(g => !search.HasGroup(g)))
-                yield return $"LoginSettings:Directory:RoleGroups:{role} names a group that the directory does not have: '{group}'.";
+        foreach (var permission in _settings.PermissionGroups.Keys)
+            foreach (var group in _settings.GroupsOf(permission).Where(g => !search.HasGroup(g)))
+                yield return $"LoginSettings:Directory:PermissionGroups:{permission} names a group that the directory does not have: '{group}'.";
     }
 }

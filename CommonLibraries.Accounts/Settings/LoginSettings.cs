@@ -2,7 +2,7 @@ namespace CommonLibraries.Accounts.Settings;
 
 /// <summary>
 /// The section <c>LoginSettings</c>. Everything has a default: without the section, users have local accounts. The file
-/// <c>docs/login-settings.jsonc</c> has the section with all defaults, ready to copy. Changes need a restart, except that of
+/// <c>appsettings.sample.json</c> of this project has the section with all defaults, ready to copy. Changes need a restart, except that of
 /// <see cref="LocalLoginSettings.AllowRegistration"/>.
 /// </summary>
 internal class LoginSettings
