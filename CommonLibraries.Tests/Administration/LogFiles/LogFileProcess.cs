@@ -1,40 +1,34 @@
 using System.Diagnostics;
-using System.Text.RegularExpressions;
-using CommonLibraries.Accounts.Services.Sessions;
 using CommonLibraries.Administration.Services;
 using CommonLibraries.Administration.Services.LogFiles;
 using CommonLibraries.Administration.Settings;
-using Microsoft.Extensions.Hosting;
+using CommonLibraries.AspNetCore.Services.LogHelperService;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Serilog;
 
 namespace CommonLibraries.Tests.Administration.LogFiles;
 
 /// <summary>A process that writes log files.</summary>
-internal static partial class LogFileProcess
+internal static class LogFileProcess
 {
     public const string Ready = "ready";
-    public const string ReadyWithoutTurns = "ready, but without turns";
+    public const string NameTaken = "ready, but the name is taken";
 
     /// <summary>The command of a process that opens its log file, and waits for a line of input before it writes.</summary>
     /// <param name="program">The assembly of the tests.</param>
     /// <param name="folder">The folder of the files.</param>
-    /// <param name="name">What each line says.</param>
+    /// <param name="server">The name of the server.</param>
     /// <param name="lines">How many lines.</param>
-    public static string[] CommandOf(string program, string folder, string name, int lines) =>
-        ["dotnet", "exec", program, folder, name, $"{lines}"];
+    public static string[] CommandOf(string program, string folder, string server, int lines) =>
+        ["dotnet", "exec", program, folder, server, $"{lines}"];
 
     /// <summary>Starts a process, and waits until it says that it is ready.</summary>
-    public static async Task<Process> StartAsync(string[] command, string expected = Ready, params (string Name, string Value)[] environment)
+    public static async Task<Process> StartAsync(string[] command, string expected = Ready)
     {
-        var start = new ProcessStartInfo(command[0], command[1..])
-        {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true
-        };
-        foreach (var (name, value) in environment)
-            start.Environment[name] = value;
-        var process = Process.Start(start)!;
+        var process = Process.Start(new ProcessStartInfo(command[0], command[1..]) { RedirectStandardInput = true, RedirectStandardOutput = true })!;
         Assert.That(await process.StandardOutput.ReadLineAsync(), Is.EqualTo(expected));
         return process;
     }
@@ -51,41 +45,22 @@ internal static partial class LogFileProcess
         }
     }
 
-    /// <summary>Checks that all lines of the processes "first" and "second" are there, and that they wrote at the same time.</summary>
-    public static void CheckLines(string text, int lines)
-    {
-        var written = lineOfProcess().Matches(text).Select(m => (Name: m.Groups["name"].Value, Number: int.Parse(m.Groups["number"].Value))).ToList();
-        foreach (var name in new[] { "first", "second" })
-            Assert.That(written.Where(w => w.Name == name).Select(w => w.Number).Order().SequenceEqual(Enumerable.Range(0, lines)), Is.True, name);
-        Assert.That(text.Split('\n').SkipLast(1).Select(l => LogLineFormat.TryRead(l, out _)), Is.All.True, "no line is torn");
-        Assert.That(written.Zip(written.Skip(1)).Count(w => w.First.Name != w.Second.Name), Is.GreaterThan(10), "both wrote at the same time");
-    }
-
     /// <summary>What the process does.</summary>
-    public static void Write(string folder, string name, int lines)
+    public static async Task WriteAsync(string folder, string server, int lines)
     {
-        using var writer = CreateWriter(folder, new LogFileSettings { MaxFileSize = "50kb", MaxFiles = 1000 });
-        using var log = new LoggerConfiguration().WriteTo.Sink(writer.Open()).CreateLogger();
-        Console.WriteLine(writer.Problem?.ToString() ?? (writer.HasNoTurns ? ReadyWithoutTurns : Ready));
+        var builder = WebApplication.CreateBuilder();
+        builder.Configuration.AddInMemoryCollection(LogTestFolder.EntryOf(folder));
+        builder.Common().ConfigureStandardLogging();
+        builder.Services.AddSingleton(new LogServer(server));
+        await using var app = builder.Build();
+        app.Logger.LogInformation("The log starts");
+
+        var target = new LogFileTarget(builder.Configuration, new ServerName(Options.Create(new ServerSettings { ServerName = server })));
+        using var check = new LogFileCheck(target, app.Services);
+        check.Run();
+        Console.WriteLine(check.Problem?.Message ?? (check.IsNameTaken ? NameTaken : Ready));
         Console.ReadLine();
         for (var i = 0; i < lines; i++)
-        {
-            log.Information("Line {Number} of {Name} has some words to fill the file", i, name);
-            // On a busy computer one process could write everything before the other one gets its turn.
-            if (i % 50 == 0)
-                Thread.Sleep(1);
-        }
+            app.Logger.LogInformation("Line {Number} of {Server}", i, server);
     }
-
-    public static LogFileWriter CreateWriter(string? folder, LogFileSettings? settings = null, TimeProvider? clock = null, string server = "web-1")
-    {
-        var application = new ApplicationName("Shop");
-        return new LogFileWriter(new LogFolder(folder), Options.Create(settings ?? new LogFileSettings()), application, new LogFileName(application),
-            new ServerName(Options.Create(new ServerSettings { ServerName = server })),
-            Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = Path.GetTempPath() }).Environment,
-            clock ?? TimeProvider.System);
-    }
-
-    [GeneratedRegex("Line (?<number>[0-9]+) of \"?(?<name>first|second)\"? has some words to fill the file\n")]
-    private static partial Regex lineOfProcess();
 }

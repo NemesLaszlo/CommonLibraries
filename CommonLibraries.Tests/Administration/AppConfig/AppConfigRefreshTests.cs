@@ -73,9 +73,10 @@ public class AppConfigRefreshTests
         Assert.That(app.Delivery().PerDay, Is.EqualTo(9));
         Assert.That(_log.Text.Split("The saved settings cannot be read"), Has.Length.EqualTo(2), "one line, not one for each attempt");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE Away RENAME TO StoredSettings");
-        await db.StoredSettings.Where(s => s.Name == "Version").ExecuteUpdateAsync(set => set.SetProperty(s => s.Value, "5"));
+        // The number last: the node looks at it first, and loads the values only when it has changed.
         await db.StoredSettings.Where(s => s.Name == "DeliverySettings:PerDay").ExecuteUpdateAsync(set => set.SetProperty(s => s.Value, "4"));
-        await AppConfigTestApp.UntilAsync(() => app.Delivery().PerDay == 4 || (app.Delivery().PerDay == 9 && !loader.IsBehind), "it goes on");
-        Assert.That(_log.Text, Does.Contain("The saved settings can be read again"));
+        await db.StoredSettings.Where(s => s.Name == "Version").ExecuteUpdateAsync(set => set.SetProperty(s => s.Value, "5"));
+        await AppConfigTestApp.UntilAsync(() => app.Delivery().PerDay == 4, "it goes on");
+        await AppConfigTestApp.UntilAsync(() => _log.Text.Contains("The saved settings can be read again"), "the log says so");
     }
 }

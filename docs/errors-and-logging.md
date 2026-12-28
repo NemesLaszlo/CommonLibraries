@@ -59,13 +59,15 @@ target:
 "Serilog": {
   "MinimumLevel": { "Default": "Information", "Override": { "Microsoft": "Warning" } },
   "WriteTo": [ { "Name": "File", "Args": {
-    "path": "logs/app.log", "rollingInterval": "Day",
+    "path": "logs/app-%SERVER_NAME%-.log", "rollingInterval": "Day",
     "outputTemplate": "{Timestamp:HH:mm:ss} {Level:u3} {RequestId} {Message:lj}{NewLine}{Exception}" } } ]
 }
 ```
 
-A sink that is registered as a service, `AddSingleton<ILogEventSink>(...)`, gets the log too. That is how the
-[log files for administrators](administration-log-files.md) are written.
+`%SERVER_NAME%` is the name of the computer, so that several servers can write into one folder. The entry that
+[log files for administrators](administration-log-files.md) need has a `formatter` in place of `outputTemplate`.
+
+A sink that is registered as a service, `AddSingleton<ILogEventSink>(...)`, gets the log too.
 
 Every line of a request has its id in the property `RequestId`. Lines of a job have the id or the name of the job there.
 

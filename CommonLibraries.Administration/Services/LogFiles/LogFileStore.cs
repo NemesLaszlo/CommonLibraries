@@ -6,18 +6,18 @@ namespace CommonLibraries.Administration.Services.LogFiles;
 /// The log files in the folder of this server. A name from a request is only ever compared with the names in the folder, never made into
 /// a path, so nothing outside of it can be opened.
 /// </summary>
-internal sealed class LogFileStore(LogFileWriter writer, LogFileName names)
+internal sealed class LogFileStore(LogFileTarget target)
 {
     /// <summary>All files, the one that was written last first. Those of other servers are among them when the folder is shared.</summary>
     public IReadOnlyList<LogFile> All()
     {
-        if (writer.Folder == null)
+        if (target.Folder == null)
             return [];
         try
         {
             return
             [
-                .. new DirectoryInfo(writer.Folder).EnumerateFiles().Select(read).OfType<LogFile>()
+                .. new DirectoryInfo(target.Folder).EnumerateFiles().Select(read).OfType<LogFile>()
                     .OrderByDescending(f => f.Modified).ThenByDescending(f => f.Name, StringComparer.Ordinal)
             ];
         }
@@ -50,7 +50,7 @@ internal sealed class LogFileStore(LogFileWriter writer, LogFileName names)
 
     private LogFile? read(FileInfo file)
     {
-        if (names.ServerOf(file.Name) is not { } server || isLink(file))
+        if (target.ServerOf(file.Name) is not { } server || isLink(file))
             return null;
         try
         {

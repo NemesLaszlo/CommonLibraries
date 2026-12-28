@@ -44,11 +44,8 @@ public class LogFilePageTests
 
     private async Task<(WebApplication App, string Cookie)> startAsync(string server = "web-1", bool writes = false, string? folder = null)
     {
-        var app = await _folder.StartAppAsync(_database, new()
-        {
-            ["Administration:LogFiles:Enabled"] = $"{writes}",
-            ["Administration:LogFiles:Folder"] = folder
-        }, server, b => b.Services.Replace(ServiceDescriptor.Singleton<TimeProvider>(_clock)));
+        var app = await _folder.StartAppAsync(_database, LogTestFolder.EntryOf(folder ?? _folder.Path), server,
+            b => b.Services.Replace(ServiceDescriptor.Singleton<TimeProvider>(_clock)), writes: writes);
         return (app, await app.SignInWithAsync(_database, "LogFilesReader"));
     }
 
@@ -69,7 +66,7 @@ public class LogFilePageTests
             """{"name":"TestShop-web-1-20260501.log","server":"web-1","size":5,"modified":"2026-05-01T12:00:00Z"}]"""));
         list.AsObject().Remove("items");
         Assert.That(list.ToJsonString(), Is.EqualTo(
-            """{"answeredBy":"web-1","enabled":false,"reason":"SwitchedOff","offset":0,"count":50,"totalItemCount":2}"""));
+            """{"answeredBy":"web-1","enabled":false,"reason":"NoStandardLogging","offset":0,"count":50,"totalItemCount":2}"""));
         Assert.That(await entriesAsync(), Is.Empty);
     }
 

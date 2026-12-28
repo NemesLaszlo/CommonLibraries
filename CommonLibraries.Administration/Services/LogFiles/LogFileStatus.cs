@@ -1,13 +1,11 @@
 using CommonLibraries.Administration.Models.LogFiles;
 using CommonLibraries.Administration.Models.Status;
 using CommonLibraries.Administration.Services.Status;
-using CommonLibraries.Administration.Settings;
-using Microsoft.Extensions.Options;
 
 namespace CommonLibraries.Administration.Services.LogFiles;
 
 /// <summary>Says on the status page whether this server writes log files, and how much there is.</summary>
-internal sealed class LogFileStatus(LogFileWriter writer, LogFileStore store, IOptions<LogFileSettings> settings) : IStatusSource
+internal sealed class LogFileStatus(LogFileTarget target, LogFileCheck check, LogFileStore store) : IStatusSource
 {
     private const string Section = "LogFiles";
 
@@ -15,23 +13,23 @@ internal sealed class LogFileStatus(LogFileWriter writer, LogFileStore store, IO
 
     private IEnumerable<StatusLine> lines()
     {
-        yield return StatusLine.YesNo(Section, "Enabled", writer.Off == null, writer.Off switch
+        yield return StatusLine.YesNo(Section, "Enabled", check.Off == null, check.Off switch
         {
             null => StatusState.Ok,
-            LogFilesOff.NoFolder or LogFilesOff.SwitchedOff => StatusState.None,
+            LogFilesOff.NotConfigured => StatusState.None,
             _ => StatusState.Warning
         });
-        if (writer.Off is { } reason)
+        if (check.Off is { } reason)
             yield return StatusLine.Text(Section, "Reason", reason.ToString());
-        if (writer.HasNoTurns)
-            yield return StatusLine.YesNo(Section, "TakesTurns", false, StatusState.Warning);
-        if (writer.Folder == null)
+        if (check.IsNameTaken)
+            yield return StatusLine.YesNo(Section, "OwnServerName", false, StatusState.Warning);
+        if (target.Folder == null)
             yield break;
-        yield return StatusLine.Duration(Section, "KeepFor", settings.Value.KeepFor);
+
+        if (!target.HasLineFormat)
+            yield return StatusLine.YesNo(Section, "Searchable", false, StatusState.Warning);
         var files = store.All();
         yield return StatusLine.Number(Section, "Files", files.Count);
         yield return StatusLine.Number(Section, "Bytes", files.Sum(f => f.Size));
-        var lost = writer.LostInLastHour();
-        yield return StatusLine.Number(Section, "NotWrittenInLastHour", lost, lost == 0 ? StatusState.Ok : StatusState.Warning);
     }
 }

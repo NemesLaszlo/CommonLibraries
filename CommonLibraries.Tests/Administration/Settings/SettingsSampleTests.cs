@@ -21,7 +21,6 @@ public class SettingsSampleTests
         entry<AuditSettings>(AuditSettings.Section),
         entry<ApiErrorSettings>(ApiErrorSettings.Section),
         entry<AppConfigSettings>(AppConfigSettings.Section),
-        entry<LogFileSettings>(LogFileSettings.Section),
         entry<CleanUpSettings>(CleanUpSettings.Section),
         entry<ConfigSyncSettings>(ConfigSyncSettings.Section)
     ];
@@ -43,7 +42,7 @@ public class SettingsSampleTests
     public async Task An_application_starts_with_the_whole_file()
     {
         await using var app = await AdministrationTestApp.StartAsync(_database, valuesOf(sample.Configuration));
-        Assert.That(app.Services.GetRequiredService<LogFolder>().Path, Is.Null);
+        Assert.That(app.Services.GetRequiredService<LogFileTarget>().Folder, Is.Null);
     }
 
     [Test]
@@ -53,7 +52,6 @@ public class SettingsSampleTests
         var changed = settings.Select(s => s.Key switch
         {
             _ when s.Key.EndsWith("Url", StringComparison.Ordinal) => KeyValuePair.Create(s.Key, (object)"https://example.com/changed"),
-            "Administration:LogFiles:MaxFileSize" => KeyValuePair.Create(s.Key, (object)"7mb"),
             _ => KeyValuePair.Create(s.Key, s.Changed)
         }).ToDictionary();
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(changed.SelectMany(s => s.Value is Array list
@@ -75,6 +73,11 @@ public class SettingsSampleTests
         Assert.That(sample.Keys.Where(key => sample.CommentsOf(key).Any(line => line.Contains("NOTE: administrators can change this on the app configuration page"))),
             Is.EquivalentTo(fields));
     }
+
+    [Test]
+    public void The_sample_of_the_log_names_the_format_that_the_page_searches() =>
+        Assert.That(SettingsSample.Of("CommonLibraries.AspNetCore").CommentsOf("Serilog:WriteTo"),
+            Has.One.Contains($"{typeof(LogLineFormat).FullName}, {typeof(LogLineFormat).Assembly.GetName().Name}"));
 
     [Test]
     public void The_file_is_not_copied_with_the_library() =>

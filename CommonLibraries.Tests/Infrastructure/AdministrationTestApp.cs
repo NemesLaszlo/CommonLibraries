@@ -19,14 +19,13 @@ internal static class AdministrationTestApp
 
     /// <param name="database">Holds the tables, which are made when they are missing.</param>
     /// <param name="settings">Settings with their full names.</param>
-    /// <param name="logFolder">The folder for log files; none by default.</param>
     /// <param name="administration">What the application adds to the administration.</param>
     /// <param name="builder">Other registrations, after those of the libraries.</param>
     /// <param name="use">Other endpoints and steps of the pipeline, after the controllers.</param>
     /// <param name="log">Receives the log.</param>
     /// <param name="environment">The environment.</param>
     /// <param name="initialize">False to forget <c>InitializeAdministrationAsync</c>.</param>
-    public static Task<WebApplication> StartAsync(AdministrationDatabase database, Dictionary<string, string?>? settings = null, string? logFolder = null,
+    public static Task<WebApplication> StartAsync(AdministrationDatabase database, Dictionary<string, string?>? settings = null,
         Action<AdministrationBuilder>? administration = null, Action<WebApplicationBuilder>? builder = null, Action<WebApplication>? use = null,
         TestLog? log = null, string environment = "Production", bool initialize = true) =>
         TestApp.StartAsync(app =>
@@ -38,7 +37,7 @@ internal static class AdministrationTestApp
             app.Services.AddDbContext<AdministrationTestDbContext>(database.Configure);
             app.Services.Common().AddAccounts<TestError, AdministrationTestDbContext, AdministrationTestPermission>(app.Configuration, AccountsTestApp.Name,
                 AccountsTestApp.MapError, AdministrationTestPermissionTree.Tree);
-            app.Services.Common().AddAdministration<TestError, AdministrationTestDbContext>(app.Configuration, logFolder, MapError, administration);
+            app.Services.Common().AddAdministration<TestError, AdministrationTestDbContext>(app.Configuration, MapError, administration);
             builder?.Invoke(app);
         }, app =>
         {

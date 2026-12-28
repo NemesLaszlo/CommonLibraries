@@ -38,7 +38,7 @@ public class LogFileMemoryTests
                 await file.WriteAsync($"{Convert.ToBase64String(bytes)}\n");
             }
         }
-        await using var app = await _folder.StartAppAsync(_database, new() { ["Administration:LogFiles:Enabled"] = "false" });
+        await using var app = await _folder.StartAppAsync(_database, writes: false);
         var cookie = await app.SignInWithAsync(_database, "LogFilesReader");
         var memoryBefore = GC.GetTotalMemory(forceFullCollection: true);
         using var response = await app.OpenAsync($"api/administration/log-files/download?names=TestShop-web-1-20260501.log", cookie);

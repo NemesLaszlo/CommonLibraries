@@ -8,7 +8,8 @@ namespace CommonLibraries.Administration.Services.LogFiles;
 
 /// <summary>
 /// The form of an entry: <c>2026-05-01 12:00:00.123 INF [0HNB2V5QK3M7A:00000003] text</c>, in UTC. All further lines of an entry are
-/// indented. So a line that starts with a time is always a new entry, and a logged value cannot pretend to be one.
+/// indented. So a line that starts with a time is always a new entry, and a logged value cannot pretend to be one. Settings files name
+/// this class as the <c>formatter</c> of the log files, so it keeps its name and its namespace.
 /// </summary>
 internal sealed class LogLineFormat : ITextFormatter
 {
@@ -55,7 +56,7 @@ internal sealed class LogLineFormat : ITextFormatter
     public static bool TryRead(string line, out LogLineHead head)
     {
         head = default;
-        if (line.Length < IdStart || line[IdStart - 1] != '[' || !TryReadTime(line, out var at))
+        if (!TryReadTime(line, out var at))
             return false;
         var end = line.IndexOf(']', IdStart);
         if (end < 0)
@@ -64,11 +65,11 @@ internal sealed class LogLineFormat : ITextFormatter
         return true;
     }
 
-    /// <summary>Reads the time that an entry starts with.</summary>
+    /// <summary>Reads the time that an entry starts with. False for a line in another format, whose time may be that of another zone.</summary>
     public static bool TryReadTime(string line, out DateTime at)
     {
         at = default;
-        return line.Length >= TimeFormat.Length && DateTime.TryParseExact(line.AsSpan(0, TimeFormat.Length), TimeFormat, CultureInfo.InvariantCulture,
+        return line.Length >= IdStart && line[IdStart - 1] == '[' && DateTime.TryParseExact(line.AsSpan(0, TimeFormat.Length), TimeFormat, CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out at);
     }
 }

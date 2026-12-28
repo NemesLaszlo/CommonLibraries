@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using CommonLibraries.AspNetCore.Cors.Settings;
 using CommonLibraries.AspNetCore.HostedJobs;
 using CommonLibraries.AspNetCore.SecurityHeaders;
@@ -92,10 +93,10 @@ public class SettingsSampleTests
             Assert.That(JsonDocument.Parse(entry).RootElement.GetProperty("Args").EnumerateObject().Select(arg => arg.Name),
                 Is.SubsetOf(comments.Select(line => line.Split(':')[0])), "each is explained");
 
-            await logAsync($$"""{ "Serilog": { "WriteTo": [ {{entry.Replace("logs/app-.log", $"{folder.FullName.Replace('\\', '/')}/app-.log")}} ] } }""");
+            await logAsync($$"""{ "Serilog": { "WriteTo": [ {{entry.Replace("logs/", $"{folder.FullName.Replace('\\', '/')}/")}} ] } }""");
 
             var file = folder.GetFiles().Single();
-            Assert.That(file.Name, Does.Match("^app-[0-9]{8}[.]log$"));
+            Assert.That(file.Name, Does.Match($"^Shop-{Regex.Escape(LogServer.Clean(Environment.MachineName))}-[0-9]{{8}}[.]log$"));
             Assert.That(await File.ReadAllTextAsync(file.FullName), Does.Contain("[INF ").And.Contain("] A line of the application"));
         }
         finally

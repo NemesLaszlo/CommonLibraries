@@ -30,8 +30,8 @@ public class LogFileSearchTests
         _folder = new LogTestFolder();
         _database = new AdministrationDatabase();
         _clock = new SlowClock();
-        _app = await _folder.StartAppAsync(_database, new() { ["Administration:LogFiles:Enabled"] = "false" }, "web-1",
-            b => b.Services.Replace(ServiceDescriptor.Singleton<TimeProvider>(_clock)));
+        _app = await _folder.StartAppAsync(_database, server: "web-1",
+            builder: b => b.Services.Replace(ServiceDescriptor.Singleton<TimeProvider>(_clock)), writes: false);
         _cookie = await _app.SignInWithAsync(_database, "LogFilesReader");
     }
 

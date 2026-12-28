@@ -73,7 +73,7 @@ public class AdministrationStartTests
 
     [Test]
     public void It_needs_the_accounts() => Assert.That(() => new ServiceCollection().Common().AddAdministration<TestError, AdministrationTestDbContext>(
-        new ConfigurationManager(), null, AdministrationTestApp.MapError), Throws.InvalidOperationException.With.Message.Contains("AddAccounts"));
+        new ConfigurationManager(), AdministrationTestApp.MapError), Throws.InvalidOperationException.With.Message.Contains("AddAccounts"));
 
     [Test]
     public void It_needs_its_permissions()
@@ -83,7 +83,7 @@ public class AdministrationStartTests
         services.Common().AddAccounts<TestError, AdministrationTestDbContext, TestPermission>(configuration, AccountsTestApp.Name,
             AccountsTestApp.MapError, TestPermissionTree.Tree);
         var error = Assert.Throws<ArgumentException>(() => services.Common().AddAdministration<TestError, AdministrationTestDbContext>(
-            configuration, null, AdministrationTestApp.MapError));
+            configuration, AdministrationTestApp.MapError));
         // These permissions have AuditReader and SuperAdmin.
         Assert.That(Regex.Matches(error!.Message, @"The permission (\w+) is missing").Select(m => m.Groups[1].Value),
             Is.EqualTo(["ErrorAuditReader", "LogFilesReader", "StatusReader"]));
@@ -125,10 +125,6 @@ public class AdministrationStartTests
     [TestCase("Audit:KeepFor", "29.00:00:00", "between 30.00:00:00 and 3650.00:00:00")]
     [TestCase("ApiErrors:KeepFor", "366.00:00:00", "between 1.00:00:00 and 365.00:00:00")]
     [TestCase("ApiErrors:MaxPerMinute", "0", "between 1 and 10000")]
-    [TestCase("LogFiles:KeepFor", "00:00:00", "between 1.00:00:00 and 3650.00:00:00")]
-    [TestCase("LogFiles:MaxFileSize", "50 bananas", "is not a size")]
-    [TestCase("LogFiles:MaxFileSize", "10b", "at least 1kb")]
-    [TestCase("LogFiles:MaxFiles", "0", "between 1 and 10000")]
     public async Task A_value_that_breaks_a_rule_stops_the_start(string setting, string value, string reason)
     {
         var error = await Assert.CatchAsync<OptionsValidationException>(async () =>

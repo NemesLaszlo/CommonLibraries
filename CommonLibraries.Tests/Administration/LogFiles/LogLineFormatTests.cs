@@ -104,5 +104,10 @@ public class LogLineFormatTests
     [TestCase("2026-05-01 12:00:00.000 INF [0HN1")]
     [TestCase("2026-13-01 12:00:00.000 INF [0HN1] text")]
     [TestCase("[12:00:00 INF 0HN1] The line of another program")]
+    [TestCase("2026-05-01 12:00:00.000 +02:00 [INF] The form that Serilog has without a setting")]
     public void Other_lines_do_not_start_an_entry(string line) => Assert.That(LogLineFormat.TryRead(line, out _), Is.False);
+
+    [Test]
+    public void The_time_of_another_format_is_not_taken_for_UTC() =>
+        Assert.That(LogLineFormat.TryReadTime("2026-05-01 12:00:00.000 +02:00 [INF] Paid", out _), Is.False);
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CommonLibraries.Tests.Live;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -73,9 +74,7 @@ internal sealed class EngineDatabase : IAsyncDisposable
     {
         if (_file != null)
         {
-            using (var connection = new SqliteConnection(ConnectionString))
-                SqliteConnection.ClearPool(connection);
-            File.Delete(_file);
+            await deleteAsync(_file);
             return;
         }
         if (_keepAlive != null)
@@ -87,5 +86,27 @@ internal sealed class EngineDatabase : IAsyncDisposable
         Configure(builder);
         await using var db = new DbContext(builder.Options);
         await db.Database.EnsureDeletedAsync();
+    }
+
+    /// <summary>
+    /// Deletes the file of a database. A job or the end of a request can still have a connection for a moment after its application is gone.
+    /// One that nobody closes fails the test after 10 seconds.
+    /// </summary>
+    private async Task deleteAsync(string file)
+    {
+        var watch = Stopwatch.StartNew();
+        while (File.Exists(file))
+        {
+            try
+            {
+                using var connection = new SqliteConnection(ConnectionString);
+                SqliteConnection.ClearPool(connection);
+                File.Delete(file);
+            }
+            catch (IOException) when (watch.Elapsed < TimeSpan.FromSeconds(10))
+            {
+                await Task.Delay(50);
+            }
+        }
     }
 }

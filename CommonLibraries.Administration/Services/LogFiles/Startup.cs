@@ -1,45 +1,55 @@
 using CommonLibraries.Administration.Models.LogFiles;
-using CommonLibraries.Administration.Services.AppConfig;
 using CommonLibraries.Administration.Services.Status;
 using CommonLibraries.Administration.Settings;
-using Microsoft.Extensions.Configuration;
+using CommonLibraries.AspNetCore.Services.LogHelperService;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Serilog.Core;
 
 namespace CommonLibraries.Administration.Services.LogFiles;
 
-/// <summary>Registers the log files.</summary>
+/// <summary>Registers the page for the log files. Serilog writes them, see <see cref="LogFileTarget"/>.</summary>
 internal static class LogFilesStartupExtensions
 {
-    public static void AddLogFiles(this IServiceCollection services, IConfiguration configuration, string? folder)
+    public static void AddLogFiles(this IServiceCollection services)
     {
-        services.AddSingleton(new LogFolder(folder));
-        services.AddChecked<LogFileSettings>(configuration, LogFileSettings.Section);
-        services.AddSingleton<LogFileName>();
-        services.AddSingleton<LogFileWriter>();
-        // ConfigureStandardLogging asks for it when it makes the logger.
-        services.AddSingleton<ILogEventSink>(provider => provider.GetRequiredService<LogFileWriter>().Open());
+        // The files of this server
+        services.AddSingleton(provider => new LogServer(provider.GetRequiredService<ServerName>().Value));
+        services.AddSingleton<LogFileTarget>();
+        services.AddSingleton<LogFileCheck>();
+
+        // The page
         services.AddSingleton<LogFileStore>();
         services.AddScoped<ILogFileService, LogFileService>();
         services.AddScoped<IStatusSource, LogFileStatus>();
     }
 
-    /// <summary>Runs after the migration, when the settings are complete. Warns when there are no log files although there should be.</summary>
+    /// <summary>Says in the log when there are no files, or when they are not as the page needs them. The application starts all the same.</summary>
     public static void InitializeLogFiles(this IServiceProvider services)
     {
-        // Makes the logger, and with it the file.
-        var log = services.GetRequiredService<ILogger<LogFileWriter>>();
-        var writer = services.GetRequiredService<LogFileWriter>();
-        if (writer.Off == LogFilesOff.CannotWrite)
-            log.LogWarning(writer.Problem, "Log files are off, because {Folder} cannot be written. Give the application a folder that it may " +
-                "write into, for example a volume, or set {Setting} to false.", writer.Folder,
-                $"{LogFileSettings.Section}:{nameof(LogFileSettings.Enabled)}");
-        else if (writer.HasNoTurns)
-            log.LogWarning("In {Folder}, processes cannot take turns: it has no locks for files, or the .lock file there belongs to another " +
-                "account. Two processes with the same {Setting} would lose lines of the log files.", writer.Folder,
+        var log = services.GetRequiredService<ILogger<LogFileCheck>>();
+        var target = services.GetRequiredService<LogFileTarget>();
+        var check = services.GetRequiredService<LogFileCheck>();
+        check.Run();
+        switch (check.Off)
+        {
+            case LogFilesOff.NotConfigured:
+                log.LogInformation("The page for log files is empty, because Serilog:WriteTo has no entry File with a path");
+                return;
+            case LogFilesOff.NoStandardLogging:
+                log.LogWarning("There are no log files, because the application does not log with builder.Common().ConfigureStandardLogging()");
+                return;
+            case LogFilesOff.CannotWrite:
+                log.LogWarning(check.Problem, "There are no log files, because {Folder} cannot be written. Name a folder in Serilog:WriteTo " +
+                    "that the application may write into, for example a volume, or remove the entry File.", target.Folder);
+                return;
+        }
+
+        if (check.IsNameTaken)
+            log.LogWarning("Another process with the name {Server} has its log files in {Folder}. The two may write over each other. Give each " +
+                "a name of its own in {Setting}.", services.GetRequiredService<ServerName>().Value, target.Folder,
                 $"{ServerSettings.Section}:{nameof(ServerSettings.ServerName)}");
-        else if (writer.Off == LogFilesOff.NoStandardLogging)
-            log.LogWarning("Log files are off, because the application does not log with builder.Common().ConfigureStandardLogging().");
+        if (!target.HasLineFormat)
+            log.LogWarning("The page cannot search the log files, because the entry File in Serilog:WriteTo does not have the formatter " +
+                "{Formatter}", $"{typeof(LogLineFormat).FullName}, {typeof(LogLineFormat).Assembly.GetName().Name}");
     }
 }

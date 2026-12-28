@@ -4,13 +4,14 @@ using CommonLibraries.Administration.Models.Audit;
 using CommonLibraries.Administration.Models.LogFiles;
 using CommonLibraries.Administration.Models.LogFiles.DTOs;
 using CommonLibraries.Administration.Services.Audit;
+using CommonLibraries.AspNetCore.Services.LogHelperService;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 
 namespace CommonLibraries.Administration.Services.LogFiles;
 
-internal sealed class LogFileService(LogFileStore store, LogFileWriter writer, LogFileName names, ServerName server, IAdministrationDbContext db,
-    IAuditService audit, IAdministrationErrors errors, IHttpContextAccessor http, TimeProvider clock) : ILogFileService
+internal sealed class LogFileService(LogFileStore store, LogFileTarget target, LogFileCheck check, ServerName server,
+    IAdministrationDbContext db, IAuditService audit, IAdministrationErrors errors, IHttpContextAccessor http, TimeProvider clock) : ILogFileService
 {
     // An error is written down when its request ends. The first lines of the request are older.
     private static readonly TimeSpan longestRequest = TimeSpan.FromMinutes(5);
@@ -23,8 +24,8 @@ internal sealed class LogFileService(LogFileStore store, LogFileWriter writer, L
         return new LogFilesDTO
         {
             AnsweredBy = server.Value,
-            Enabled = writer.Off == null,
-            Reason = writer.Off?.ToString(),
+            Enabled = check.Off == null,
+            Reason = check.Off?.ToString(),
             Offset = page.Offset ?? 0,
             Count = page.Count,
             TotalItemCount = files.Count,
@@ -58,7 +59,7 @@ internal sealed class LogFileService(LogFileStore store, LogFileWriter writer, L
             .FirstOrDefaultAsync(cancelToken);
         var files = store.All();
         if (error != null)
-            files = [.. files.Where(f => f.Server == LogFileName.Clean(error.Server))];
+            files = [.. files.Where(f => f.Server == LogServer.Clean(error.Server))];
         var serverNotHere = files.Count == 0 ? error?.Server : null;
         if ((search.At.AsUtc() ?? error?.At) is { } at)
             files = filesAround(files, at);
@@ -102,7 +103,7 @@ internal sealed class LogFileService(LogFileStore store, LogFileWriter writer, L
     {
         IEnumerable<LogFile> files = store.All();
         if (filter.Server is { Length: > 0 } wanted)
-            files = files.Where(f => f.Server == LogFileName.Clean(wanted));
+            files = files.Where(f => f.Server == LogServer.Clean(wanted));
         if (filter.From.AsUtc() is { } from)
             files = files.Where(f => f.Modified >= from);
         if (filter.To.AsUtc() is { } to)
@@ -133,5 +134,5 @@ internal sealed class LogFileService(LogFileStore store, LogFileWriter writer, L
 
     /// <summary>Tells the server that answered and the one the file belongs to. Without a shared folder they are often not the same.</summary>
     private AppException notHere(string name) => errors.Create(AdministrationError.NotFound, "This server has no such log file",
-        new { AnsweredBy = server.Value, Server = names.ServerOf(name) });
+        new { AnsweredBy = server.Value, Server = target.ServerOf(name) });
 }

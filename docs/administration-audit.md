@@ -41,8 +41,8 @@ The audit is a part of **CommonLibraries.Administration**, which needs [accounts
 4. Two calls in `Program.cs`:
 
    ```csharp
-   // After AddAccounts. "logs" is the folder for log files; a command that runs beside the application gives null.
-   builder.Services.Common().AddAdministration<ErrorCode, AppDb>(builder.Configuration, "logs",
+   // After AddAccounts
+   builder.Services.Common().AddAdministration<ErrorCode, AppDb>(builder.Configuration,
        error => error switch
        {
            AdministrationError.NotFound => ErrorCode.NotFound,

@@ -15,6 +15,8 @@ public partial class CommonAppBuilder
 {
     internal const string LogTemplate = "[{Timestamp:HH:mm:ss} {Level:u3} {RequestId}] {Message:lj} {NewLine}{Exception}";
 
+    private static readonly Lock serverNameLock = new();
+
     /// <summary>Listens on these URLs.</summary>
     public void ConfigureListenUrls(params string[] urls) => builder.WebHost.UseUrls(urls);
 
@@ -40,8 +42,8 @@ public partial class CommonAppBuilder
         builder.Host.UseSerilog((context, services, logger) =>
         {
             // What comes from the services goes first, so that it neither replaces the levels nor adds a value behind the redaction.
-            logger.ReadFrom.Configuration(context.Configuration)
-                .ReadFrom.Services(services)
+            readSettings(logger, context.Configuration, services.GetService<LogServer>() ?? new LogServer(Environment.MachineName));
+            logger.ReadFrom.Services(services)
                 .MinimumLevel.ControlledBy(levels.SwitchOf(LogChannel.Default))
                 .MinimumLevel.Override(nameof(LogChannel.Microsoft), levels.SwitchOf(LogChannel.Microsoft))
                 .MinimumLevel.Override(nameof(LogChannel.System), levels.SwitchOf(LogChannel.System))
@@ -51,6 +53,16 @@ public partial class CommonAppBuilder
             if (!context.Configuration.GetSection("Serilog:WriteTo").GetChildren().Any())
                 logger.WriteTo.Console(outputTemplate: LogTemplate, formatProvider: CultureInfo.InvariantCulture);
         }, preserveStaticLogger: true);
+    }
+
+    // The variable belongs to the whole process, which can have more than one application, as in tests.
+    private static void readSettings(LoggerConfiguration logger, IConfiguration configuration, LogServer server)
+    {
+        lock (serverNameLock)
+        {
+            Environment.SetEnvironmentVariable(LogServer.Variable, server.Name);
+            logger.ReadFrom.Configuration(configuration);
+        }
     }
 
     /// <summary>

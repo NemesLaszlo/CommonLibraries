@@ -24,7 +24,7 @@ public class LogFileQueriesTests(DatabaseEngine engine)
         await using var database = new AdministrationDatabase(engine);
         var at = new DateTime(2026, 5, 1, 12, 0, 0, DateTimeKind.Utc);
         folder.Add("TestShop-web-1-20260501.log", "2026-05-01 12:00:00.000 ERR [0HN1:3] It failed\n", at);
-        await using var app = await folder.StartAppAsync(database, new() { ["Administration:LogFiles:Enabled"] = "false" }, "web-1");
+        await using var app = await folder.StartAppAsync(database, server: "web-1", writes: false);
         await database.AddAsync(new ApiError { At = at, Status = 500, Method = "GET", Path = "/", Server = "web-1", RequestId = "0HN1:3" });
         var cookie = await app.SignInWithAsync(database, "LogFilesReader");
         for (var i = 0; i < 2; i++)

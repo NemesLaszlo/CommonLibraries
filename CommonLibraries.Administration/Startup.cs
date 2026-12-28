@@ -34,10 +34,6 @@ public static class AdministrationStartup
     /// <typeparam name="TDbContext">The registered context that stores the accounts and the administration.</typeparam>
     /// <param name="builder">The builder.</param>
     /// <param name="configuration">The configuration of the application. The saved settings are added to it.</param>
-    /// <param name="logFolder">
-    /// The folder for the log files, or null to write none, whatever the settings say. Give null in a command: it would write into the
-    /// file of the application that runs beside it.
-    /// </param>
     /// <param name="mapError">Gives every <see cref="AdministrationError"/> a code of the application.</param>
     /// <param name="configure">Adds the application's own audit kinds, settings, status lines and the store of the logo.</param>
     /// <exception cref="ArgumentException">
@@ -45,7 +41,7 @@ public static class AdministrationStartup
     /// </exception>
     /// <exception cref="InvalidOperationException">An error has no code, or <c>AddAccounts</c> was not called before.</exception>
     public static void AddAdministration<TError, TDbContext>(this CommonServicesBuilder builder, IConfigurationManager configuration,
-        string? logFolder, Func<AdministrationError, TError> mapError, Action<AdministrationBuilder>? configure = null)
+        Func<AdministrationError, TError> mapError, Action<AdministrationBuilder>? configure = null)
         where TError : struct, Enum where TDbContext : class, IAdministrationDbContext, IAccountsDbContext
     {
         var services = builder.Services;
@@ -65,7 +61,7 @@ public static class AdministrationStartup
         services.AddAppConfig(configuration, fields);
         services.AddAudit(kinds, fields);
         services.AddApiErrors(fields);
-        services.AddLogFiles(configuration, logFolder);
+        services.AddLogFiles();
         services.AddStatus();
         builder.AddCleanUp(configuration);
         configure?.Invoke(new AdministrationBuilder(services, kinds, fields));

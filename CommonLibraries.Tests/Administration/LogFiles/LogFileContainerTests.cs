@@ -1,11 +1,11 @@
 using System.Diagnostics;
+using CommonLibraries.Administration.Services.LogFiles;
 using CommonLibraries.Tests.Live;
 
 namespace CommonLibraries.Tests.Administration.LogFiles;
 
 /// <summary>
-/// Log files in containers as they should be run: with a read-only disk, without root, and with nothing to write into but a volume and a
-/// folder for temporary files that is not <c>/tmp</c>.
+/// Log files in containers as they should be run: with a read-only disk, without root, and with nothing to write into but a volume.
 /// </summary>
 [Category("Live")]
 public class LogFileContainerTests
@@ -27,21 +27,29 @@ public class LogFileContainerTests
     public Task RemoveVolume() => dockerAsync("volume", "rm", "--force", _name);
 
     [Test]
-    public async Task Two_containers_with_a_read_only_disk_write_one_file_and_lose_no_line()
+    public async Task Two_containers_with_a_read_only_disk_have_files_of_their_own_and_a_third_with_a_taken_name_is_reported()
     {
         const int lines = 3000;
-        using var first = await LogFileProcess.StartAsync(commandOf("first", lines));
-        using var second = await LogFileProcess.StartAsync(commandOf("second", lines));
+        using var first = await LogFileProcess.StartAsync(commandOf("first", "web-1", lines));
+        using var second = await LogFileProcess.StartAsync(commandOf("second", "web-2", lines));
+        using var third = await LogFileProcess.StartAsync(commandOf("third", "web-1", 0), LogFileProcess.NameTaken);
+        await LogFileProcess.LetWriteAsync(third);
         await LogFileProcess.LetWriteAsync(first, second);
-        LogFileProcess.CheckLines(await dockerAsync("run", "--rm", "-v", $"{_name}:/data", Image, "sh", "-c", "cat /data/logs/*.log"), lines);
+        foreach (var server in new[] { "web-1", "web-2" })
+        {
+            var text = await dockerAsync("run", "--rm", "-v", $"{_name}:/data", Image, "sh", "-c", $"cat /data/logs/TestShop-{server}-*.log");
+            Assert.That(text.Split('\n').SkipLast(1).Select(l => LogLineFormat.TryRead(l, out _)), Is.All.True, "no line is torn");
+            Assert.That(text.Split('\n').Where(l => l.Contains("] Line ")).Select(l => l[(l.IndexOf(']') + 2)..]),
+                Is.EqualTo(Enumerable.Range(0, lines).Select(i => $"Line {i} of {server}")));
+        }
     }
 
     // Like every program for .NET, that of the tests runs on each system.
-    private string[] commandOf(string name, int lines) =>
+    private string[] commandOf(string name, string server, int lines) =>
     [
         "docker", "run", "--rm", "--interactive", "--name", $"{_name}-{name}", "--read-only", "--user", "1654",
-        "--tmpfs", "/tmp/shop:uid=1654", "--env", "TMPDIR=/tmp/shop", "-v", $"{_name}:/data", "-v", $"{AppContext.BaseDirectory}:/app:ro", Image,
-        .. LogFileProcess.CommandOf("/app/CommonLibraries.Tests.dll", "/data/logs", name, lines)
+        "-v", $"{_name}:/data", "-v", $"{AppContext.BaseDirectory}:/app:ro", Image,
+        .. LogFileProcess.CommandOf("/app/CommonLibraries.Tests.dll", "/data/logs", server, lines)
     ];
 
     private static async Task<string> dockerAsync(params string[] arguments)

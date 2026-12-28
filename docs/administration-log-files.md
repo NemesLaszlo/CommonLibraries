@@ -10,30 +10,54 @@ download. When the entry cannot be saved, there is no answer.
 
 ## Install
 
-The page is a part of **CommonLibraries.Administration**. When the [audit](administration-audit.md#install) is there, two things are left:
+The page is a part of **CommonLibraries.Administration**. [Serilog](https://serilog.net) writes the files, from the same place in
+`appsettings.json` that sets up the rest of the log. When the [audit](administration-audit.md#install) is there, three things are left:
 
-1. Log with the setup of the library, and give `AddAdministration` a folder. The application makes it when it is missing. A relative
-   folder is below the application:
+1. Log with the setup of the library, in `Program.cs`:
 
    ```csharp
    builder.Common().ConfigureStandardLogging();
-   builder.Services.Common().AddAdministration<ErrorCode, AppDb>(builder.Configuration, "logs", error => ...);
+   ```
+2. Add the entry `File` to `Serilog:WriteTo` in `appsettings.json`, after the one for the console:
+
+   ```json
+   "Serilog": {
+     "WriteTo": [
+       { "Name": "Console" },
+       {
+         "Name": "File",
+         "Args": {
+           "path": "/var/log/shop/Shop-%SERVER_NAME%-.log",
+           "formatter": "CommonLibraries.Administration.Services.LogFiles.LogLineFormat, CommonLibraries.Administration",
+           "rollingInterval": "Day",
+           "rollOnFileSizeLimit": true,
+           "fileSizeLimitBytes": 52428800,
+           "retainedFileCountLimit": 30,
+           "retainedFileTimeLimit": "14.00:00:00"
+         }
+       }
+     ]
+   }
    ```
 
-   A command that runs beside the application, such as one for the database, gives `null` instead of a folder. It then writes no log
-   file, whatever the settings say.
-2. Give the people who may read the log the permission `LogFilesReader`. `SuperAdmin` includes it. Read
+   [Settings](#settings) explains each line. Change the folder and the name `Shop`. The application makes the folder when it is missing.
+3. Give the people who may read the log the permission `LogFilesReader`. `SuperAdmin` includes it. Read
    [what they see](#what-an-administrator-sees) first.
 
-The console and the targets in `Serilog:WriteTo` stay as they are.
-
 **In a container**, the folder has to be a volume, or the files are gone with the container. The rest of the disk can be read-only. Where
-the platform collects the console anyway, turn the files off with `Administration:LogFiles:Enabled`.
+the platform collects the console anyway, leave the entry `File` out. The page is then empty.
 
-**In multi-node installations**, give all nodes the same shared folder. Each server writes files of its own there, and whichever answers shows
-all of them. Without a shared folder, each server shows only its own files, and the page says which server answered. Every server needs
-a name of its own, in `Administration:ServerName` or from its host name. On a network share, two computers with the same name may write
-over each other in one file.
+**In multi-node installations**, give all nodes the same shared folder. Each server writes files of its own there, and whichever answers
+shows all of them. Without a shared folder, each server shows only its own files, and the page says which server answered. Every server
+needs a name of its own, in `Administration:ServerName` or from its host name.
+
+**A command that runs beside the application**, such as one for the database, uses the same settings. Give it another name before
+`AddAdministration`, or it writes into the file of the application:
+
+```csharp
+if (command.CliAction != null)
+    builder.Configuration["Administration:ServerName"] = $"{Environment.MachineName}-command";
+```
 
 ## What an administrator sees
 
@@ -65,7 +89,7 @@ Nobody can change or delete a file on the page.
 | In the brackets | The id of the request, the name of a job, or nothing |
 | Further lines | Start with two spaces. So a line that starts with a time is always a new entry, and nobody can fake one with a line break in a name |
 
-Beside them is a small file `Shop-web-1.lock` for each server. It stays empty. Two processes of one server take turns with it.
+While a server runs, there is also an empty file `Shop-web-1.lock`. It keeps the name of the server for one process.
 
 ## Read them
 
@@ -101,17 +125,33 @@ The answer of a search:
 
 ## Settings
 
+All in `Args` of the entry `File`. These are settings of Serilog, and its defaults count where one is missing:
+
+| Setting | Type | Without it | Description |
+|---|---|---|---|
+| `path` | Text | no files | The folder and the name. `%SERVER_NAME%` becomes the name of the server, and other environment variables work in the same way. Serilog puts the day in front of the ending |
+| `formatter` | Text | another form of the lines | The class that writes the lines. The page needs the one above to search |
+| `rollingInterval` | Choice | `Infinite` | When a new file begins: `Infinite` for never, `Year`, `Month`, `Day`, `Hour` or `Minute` |
+| `fileSizeLimitBytes` | Number | 1 GB | How large a file may get, in bytes |
+| `rollOnFileSizeLimit` | Yes or no | `false` | `true`: another file begins at this size. `false`: nothing more is written until the next day |
+| `retainedFileCountLimit` | Number | `31` | The most files of one server. The oldest go first |
+| `retainedFileTimeLimit` | Time | no limit | How long a file is kept |
+
+And one of the administration:
+
 | Setting | Type | Default | Description |
 |---|---|---|---|
-| `Administration:LogFiles:Enabled` | Yes or no | `true` | `false` writes no files. Those that are there can still be read |
-| `Administration:LogFiles:Folder` | Text | the folder in `AddAdministration` | Where the files are |
-| `Administration:LogFiles:KeepFor` | Time | `14.00:00:00` | How long a file is kept: 1 day to 10 years |
-| `Administration:LogFiles:MaxFileSize` | Size | `50mb` | The day gets another file above it |
-| `Administration:LogFiles:MaxFiles` | Number | `30` | The most files of one server. The oldest go first |
-| `Administration:ServerName` | Text | the name of the computer | The name of this server in its files |
+| `Administration:ServerName` | Text | the name of the computer | The name of this server in `%SERVER_NAME%`. Characters that a file name cannot have become `_` |
 
-All need a restart. 30 files of 50 MB are at most 1.5 GB for each server. As an environment variable:
-`Administration__LogFiles__Folder=/var/log/shop`.
+All need a restart. 30 files of 50 MB are at most 1.5 GB for each server. As an environment variable, when the entry is the second one:
+`Serilog__WriteTo__1__Args__path=/var/log/shop/Shop-%SERVER_NAME%-.log`.
+
+- **Give each application a folder of its own.** Whoever may read the log files of one can read all files there that have the same form of
+  name.
+- **A relative path** starts at the folder in which the application was started. For a Windows service that is the system folder of
+  Windows, so write the full path there.
+- **Each server deletes only its own old files**, when it begins a new one. Those of a server that no longer exists stay until somebody
+  deletes them. In containers without a fixed name, that is the case after every update.
 
 What is logged at all is the matter of `Serilog:MinimumLevel`, as for the console. Administrators change it on the
 [app configuration page](administration-app-configuration.md).
@@ -128,20 +168,26 @@ What is logged at all is the matter of `Serilog:MinimumLevel`, as for the consol
 |---|---|
 | The answer is 403 | The account has no `LogFilesReader` |
 | `reason` is `CannotWrite` | The application may not write into the folder. A warning at the start says why. The application runs without log files |
-| The status page says `TakesTurns: false` | The folder has no locks for files, or the `.lock` file there belongs to another account: delete it and restart. The log is written, but two processes with one server name would lose lines |
+| `reason` is `NotConfigured` | `Serilog:WriteTo` has no entry `File` with a `path` |
+| The status page says `OwnServerName: false` | Another process with this name writes into the same folder. Give each a name of its own in `Administration:ServerName` |
+| The status page says `Searchable: false` | The entry `File` has another `formatter`, or an `outputTemplate` |
 | `reason` is `NoStandardLogging` | The application does not call `ConfigureStandardLogging()` |
-| `reason` is `NoFolder` or `SwitchedOff` | `AddAdministration` got `null`, or `Enabled` is `false` |
 | A file that was there is "not found" | Another server answered. The `details` name both. Share the folder |
+| Files are in the folder but not on the page | Their names have another form than `path` and `rollingInterval` say now, for example from before a change |
 | The search finds nothing | `serverNotHere` names another server, or `searchedBackTo` says that the time was over: give `at` |
 
 ## In detail
 
-- **The first line** is written when the logger is made, before the rest of the application starts. So a start that fails is in the file.
-- **A disk that is full later**, or a folder that is gone, does not stop the application. The entries are missing in the file, the console
-  has them, and the status page counts them. The application tries again a minute later.
-- **Two processes of one computer** with the same server name, such as the old and the new one of a restart, or two containers that share
-  the folder, take turns in one file and lose no line. The one that writes has a lock on the `.lock` file. When it hangs, the other waits for 2
-  seconds, once, and goes on without its lines. When it ends, in whatever way, the system takes the lock away.
+- **The entry** is the first one in `Serilog:WriteTo` with the name `File`, at any place in the list. The page takes the folder and the
+  form of the names from it. A target inside another one, such as `Async`, is not found.
+- **A disk that is full later**, or a folder that is gone, does not stop the application. The entries are missing in the file and the
+  console has them. Nothing counts them.
+- **Two processes with one server name** cannot share a file, for example two containers with the same name and folder. On Linux they write
+  over each other, and lines of both can be lost. On Windows the second one gets a file of its own, `_001`. The second one warns in its log
+  at the start, and the status page says so. On a network share without locks for files, there is no warning.
+- **Files in another form**, such as those of an `outputTemplate` or in JSON, are listed, shown and downloaded, with credentials in
+  addresses as `***`. A search finds nothing in them. The filter `to` leaves out only files that begin after this time, and the page cannot
+  tell when these begin, so it lists them.
 - **A name from a request** is only compared with the names in the folder. A path, `..`, a link, and a file that is no log file of this
   application are not found.
 - **Files of today** can be read while they are written. Reading never keeps the server from writing or deleting a file.

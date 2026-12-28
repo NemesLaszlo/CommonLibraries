@@ -9,8 +9,6 @@ internal sealed class LogFilesDTO : PaginationDTO<LogFileDTO>
     /// <summary>True when this server writes log files.</summary>
     public required bool Enabled { get; init; }
 
-    /// <summary>
-    /// Why it writes none: <c>NoFolder</c>, <c>SwitchedOff</c>, <c>NoStandardLogging</c> or <c>CannotWrite</c>. Null when it does.
-    /// </summary>
+    /// <summary>Why it writes none: <c>NotConfigured</c>, <c>NoStandardLogging</c> or <c>CannotWrite</c>. Null when it does.</summary>
     public string? Reason { get; init; }
 }

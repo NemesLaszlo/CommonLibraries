@@ -36,7 +36,7 @@ To put settings of your own on it:
 2. Name those that administrators change:
 
    ```csharp
-   builder.Services.Common().AddAdministration<ErrorCode, AppDb>(builder.Configuration, "logs", error => ...,
+   builder.Services.Common().AddAdministration<ErrorCode, AppDb>(builder.Configuration, error => ...,
        admin => admin.AddSettings<DeliverySettings>("DeliverySettings", s => s.PerDay, s => s.TrackingUrl));
    ```
 
