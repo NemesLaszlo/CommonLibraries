@@ -14,5 +14,7 @@ internal static class DirectoryServicesExtensions
         services.AddSingleton<DirectoryStartCheck>();
         services.AddSingleton<DirectoryStatus>();
         services.AddSingleton<IDirectoryStatus>(provider => provider.GetRequiredService<DirectoryStatus>());
+        services.AddSingleton<DirectoryRecheck>();
+        services.AddScoped<IDirectoryAccountService, DirectoryAccountService>();
     }
 }

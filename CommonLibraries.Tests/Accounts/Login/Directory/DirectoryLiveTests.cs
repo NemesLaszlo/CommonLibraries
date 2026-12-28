@@ -240,14 +240,41 @@ internal sealed class DirectoryLiveTests(DirectoryType type) : IDisposable
     }
 
     [Test]
-    public async Task Wrong_names_stop_the_start_and_are_named()
+    public async Task A_login_name_gives_permissions_only_to_the_one_person_who_has_it()
+    {
+        // Active Directory keeps login names unique, and each person has one.
+        onlyFor(DirectoryType.OpenLdap);
+        var (ada, eve) = (TestDirectory.NewName(), TestDirectory.NewName("eve"));
+        var (entryOfAda, entryOfEve) = (_directory.AddPerson(ada), _directory.AddPerson(eve));
+        var settings = _directory.Settings();
+        settings.AdminUsers = [ada.ToUpperInvariant()];
+        settings.PermissionGroups = new() { ["StockReader"] = [_directory.AddGroup(ada, "posixGroup", "memberUid")] };
+        await using var services = start(settings);
+        DirectoryPermission[] both = [new("StockReader", AccountPermissionSource.Directory), new("SuperAdmin", AccountPermissionSource.Settings)];
+        Assert.That((await signIn(services, ada)).User?.Permissions, Is.EquivalentTo(both));
+
+        // Before and behind her own name, because groups that list login names are asked for the first one.
+        foreach (var names in new string[][] { [ada, eve], [eve, ada] })
+        {
+            _directory.Set(entryOfEve, "uid", names);
+            var user = (await signIn(services, eve)).User;
+            Assert.That(user?.Permissions, Is.Empty, names[0]);
+            Assert.That((await find(services, user!.Id)).User?.Permissions, Is.Empty, names[0]);
+        }
+        Assert.That(_log.Text, Does.Contain($"has the login name {ada}").IgnoreCase.And.Contain("LoginSettings:Directory:AdminUsers"));
+
+        // A second name that nobody else has is fine.
+        _directory.Set(entryOfEve, "uid", eve);
+        _directory.Set(entryOfAda, "uid", ada, $"{ada}-2");
+        Assert.That((await signIn(services, $"{ada}-2")).User?.Permissions, Is.EquivalentTo(both));
+    }
+
+    [Test]
+    public async Task Wrong_groups_stop_the_start_and_are_named()
     {
         var settings = _directory.Settings();
-        settings.AdminUsers = ["nobody", "*"];
         settings.PermissionGroups = new() { ["SuperAdmin"] = [$"CN=none,{_directory.LdapRoot}"], ["StockReader"] = ["Staff"] };
         var problem = await problemOf(settings);
-        foreach (var name in new[] { "nobody", "*" })
-            Assert.That(problem, Does.Contain($"LoginSettings:Directory:AdminUsers has a name that is not that of exactly one person in the directory: '{name}'"));
         Assert.That(problem, Does.Contain($"LoginSettings:Directory:PermissionGroups:SuperAdmin names a group that the directory does not have: 'CN=none,{_directory.LdapRoot}'"));
         Assert.That(problem, Does.Contain("LoginSettings:Directory:PermissionGroups:StockReader names a group that the directory does not have: 'Staff'"));
     }

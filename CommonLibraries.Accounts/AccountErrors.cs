@@ -27,12 +27,14 @@ internal sealed class AccountErrors<TError> : IAccountErrors where TError : stru
     private static int statusOf(AccountError error) => error switch
     {
         AccountError.NotSignedIn => StatusCodes.Status401Unauthorized,
-        AccountError.NotAllowed or AccountError.ProfileIncomplete or AccountError.EmailNotConfirmed => StatusCodes.Status403Forbidden,
+        AccountError.NotAllowed or AccountError.ProfileIncomplete or AccountError.EmailNotConfirmed
+            or AccountError.SignInAgain => StatusCodes.Status403Forbidden,
         AccountError.NotFound => StatusCodes.Status404NotFound,
         // A wrong password is not 401, because that tells a page that its session has ended.
         AccountError.InvalidInput or AccountError.WrongPassword or AccountError.InvalidToken => StatusCodes.Status400BadRequest,
         AccountError.UserNameTaken or AccountError.EmailTaken or AccountError.LastAdministrator => StatusCodes.Status409Conflict,
         AccountError.TooManyRequests => StatusCodes.Status429TooManyRequests,
+        AccountError.DirectoryUnavailable => StatusCodes.Status503ServiceUnavailable,
         _ => throw new ArgumentOutOfRangeException(nameof(error), error, "This error has no status code.")
     };
 }

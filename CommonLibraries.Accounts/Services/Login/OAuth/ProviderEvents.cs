@@ -48,6 +48,8 @@ internal sealed class ProviderEvents(LoginProviders providers, PublicAddress add
             var user = provider.UserOf(context.Principal!);
             var accounts = context.HttpContext.RequestServices.GetRequiredService<IProviderAccountService>();
             error = session is { } id ? await accounts.LinkAsync(context.HttpContext, user, id) : await accounts.SignInAsync(context.HttpContext, user);
+            if (error is { } notAccepted)
+                failures.LogNotAccepted(provider, notAccepted);
         }
         catch (Exception ex)
         {

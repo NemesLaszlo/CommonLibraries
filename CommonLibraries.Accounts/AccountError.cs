@@ -43,5 +43,13 @@ public enum AccountError
     TooManyRequests,
 
     /// <summary>This is the last administrator, and there has to be one (409).</summary>
-    LastAdministrator
+    LastAdministrator,
+
+    /// <summary>
+    /// The account has no password here, and the user signed in more than five minutes ago (403). After a new sign-in it works.
+    /// </summary>
+    SignInAgain,
+
+    /// <summary>The LDAP server or Active Directory does not answer (503). Other logins work.</summary>
+    DirectoryUnavailable
 }

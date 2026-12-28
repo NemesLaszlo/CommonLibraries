@@ -114,9 +114,9 @@ internal sealed class TestDirectory : IDisposable
         return name;
     }
 
-    /// <summary>Gives an attribute of an entry another value.</summary>
-    public void Set(string entry, string attribute, string value) =>
-        send(new ModifyRequest(entry, DirectoryAttributeOperation.Replace, attribute, value));
+    /// <summary>Gives an attribute of an entry other values.</summary>
+    public void Set(string entry, string attribute, params string[] values) =>
+        send(new ModifyRequest(entry, DirectoryAttributeOperation.Replace, attribute, [.. values.Cast<object>()]));
 
     public void Disable(string person)
     {

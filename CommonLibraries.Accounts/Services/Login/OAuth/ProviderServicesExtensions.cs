@@ -24,5 +24,7 @@ internal static class ProviderServicesExtensions
         services.AddSingleton<ProviderFailures>();
         services.AddSingleton<ReturnAddresses>();
         services.AddSingleton<IProviderLoginService, ProviderLoginService>();
+        services.AddScoped<IProviderAccountService, ProviderAccountService>();
+        services.AddScoped<ILinkedLoginService, LinkedLoginService>();
     }
 }

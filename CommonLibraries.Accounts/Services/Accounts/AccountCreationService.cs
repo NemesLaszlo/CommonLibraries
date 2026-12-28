@@ -1,6 +1,7 @@
 using CommonLibraries.Accounts.Authorization;
 using CommonLibraries.Accounts.Database;
 using CommonLibraries.Accounts.Models.Accounts;
+using CommonLibraries.Accounts.Services.Login.Directory;
 using Microsoft.EntityFrameworkCore;
 
 namespace CommonLibraries.Accounts.Services.Accounts;
@@ -13,12 +14,16 @@ internal sealed class AccountCreationService(IAccountsDbContext db, IAccountEven
 
     public async Task<Guid> CreateAsync(NewAccount account, FirstAdministrator first, Func<Guid, Task>? saveMore, CancellationToken cancelToken)
     {
+        var wished = account.UserName;
         while (true)
         {
             var isFirst = first != FirstAdministrator.Never && !await IsSetupDoneAsync(cancelToken);
             if (first == FirstAdministrator.Always && !isFirst)
                 throw errors.Create(AccountError.NotAllowed, "There is an administrator already");
-            await refuseTakenNameAsync(account.UserName, cancelToken);
+            if (account.TakesFreeName)
+                account = account with { UserName = await freeNameAsync(wished, cancelToken) };
+            else
+                await refuseTakenNameAsync(account.UserName, cancelToken);
             try
             {
                 return await createAsync(account, isFirst, saveMore, cancelToken);
@@ -26,6 +31,8 @@ internal sealed class AccountCreationService(IAccountsDbContext db, IAccountEven
             catch (DbUpdateException ex) when (ex.IsUniqueViolation())
             {
                 db.ForgetChanges();
+                if (account.TakesFreeName && await isTakenAsync(account.UserName, cancelToken))
+                    continue;
                 await refuseTakenNameAsync(account.UserName, cancelToken);
                 // When somebody else became the first administrator at this moment, the next round sees that. Otherwise a row of the
                 // application is the reason, and a second try would not help.
@@ -58,13 +65,11 @@ internal sealed class AccountCreationService(IAccountsDbContext db, IAccountEven
             PasswordHash = account.PasswordHash,
             Created = clock.GetUtcNow().UtcDateTime
         });
-        if (isFirst)
-            db.AccountPermissions.Add(new AccountPermission
-            {
-                AccountId = id,
-                Permission = AppPermissions.SuperAdmin,
-                Source = AccountPermissionSource.Administrator
-            });
+        var given = account.Permissions.Distinct().ToList();
+        // Not when the settings or the directory say it already: they also take it away again.
+        if (isFirst && given.All(p => p.Permission != AppPermissions.SuperAdmin))
+            given.Add(new DirectoryPermission(AppPermissions.SuperAdmin, AccountPermissionSource.Administrator));
+        db.AccountPermissions.AddRange(given.Select(p => new AccountPermission { AccountId = id, Permission = p.Permission, Source = p.Source }));
         await db.SaveChangesAsync(cancelToken);
         if (saveMore != null)
             await saveMore(id);
@@ -72,7 +77,7 @@ internal sealed class AccountCreationService(IAccountsDbContext db, IAccountEven
         await events.RaiseAsync(new AccountEvent(isFirst ? AccountEventKind.FirstAdministrator : AccountEventKind.Created, id)
         {
             ActorId = id,
-            PermissionsAdded = isFirst ? [AppPermissions.SuperAdmin] : []
+            PermissionsAdded = [.. given.Select(p => p.Permission).Distinct()]
         }, cancelToken);
         await db.SaveChangesAsync(cancelToken);
         await transaction.CommitAsync(cancelToken);
@@ -81,8 +86,21 @@ internal sealed class AccountCreationService(IAccountsDbContext db, IAccountEven
 
     private async Task refuseTakenNameAsync(string userName, CancellationToken cancelToken)
     {
-        var key = ComparisonForm.Of(userName);
-        if (await db.Accounts.AnyAsync(a => a.UserNameKey == key, cancelToken))
+        if (await isTakenAsync(userName, cancelToken))
             throw errors.Create(AccountError.UserNameTaken, "This user name is taken");
+    }
+
+    private Task<bool> isTakenAsync(string userName, CancellationToken cancelToken)
+    {
+        var key = ComparisonForm.Of(userName);
+        return db.Accounts.AnyAsync(a => a.UserNameKey == key, cancelToken);
+    }
+
+    private async Task<string> freeNameAsync(string wished, CancellationToken cancelToken)
+    {
+        var names = FreeUserName.LikeThis(wished).Select(name => (Name: name, Key: ComparisonForm.Of(name))).ToArray();
+        var keys = names.Select(n => n.Key).ToArray();
+        var taken = await db.Accounts.Where(a => keys.Contains(a.UserNameKey)).Select(a => a.UserNameKey).ToArrayAsync(cancelToken);
+        return names.First(n => !taken.Contains(n.Key)).Name;
     }
 }

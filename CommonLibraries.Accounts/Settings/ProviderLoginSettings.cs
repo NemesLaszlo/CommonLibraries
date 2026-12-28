@@ -12,6 +12,9 @@ internal class ProviderLoginSettings
     /// <summary>The secret of the application at the provider, which calls it the client secret.</summary>
     public string? AppSecret { get; set; }
 
-    /// <summary>True to give everybody whom the provider knows an account. False (default) lets only linked accounts sign in.</summary>
+    /// <summary>
+    /// True to give everybody whom the provider knows an account. False (default) lets only linked accounts sign in. Without local
+    /// accounts, the first person of a new application gets one anyway, as its administrator.
+    /// </summary>
     public bool AllowNewUsers { get; set; }
 }

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.TestHost;
 
 namespace CommonLibraries.Tests.Accounts.Login.OAuth;
@@ -30,6 +31,20 @@ internal sealed class Browser(TestServer server, Uri address) : IDisposable
             Assert.That(response.Headers.CacheControl?.NoStore, Is.True, "stored by browsers or proxies");
         });
         return response.Headers.Location!;
+    }
+
+    /// <summary>Sends a request as a page of the application does, with the cookies.</summary>
+    public async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body)
+    {
+        var target = new Uri(address, path);
+        using var request = new HttpRequestMessage(method, target) { Content = body == null ? null : JsonContent.Create(body) };
+        request.Headers.Add("Sec-Fetch-Site", "same-origin");
+        if (Cookies.GetCookieHeader(target) is { Length: > 0 } cookies)
+            request.Headers.Add("Cookie", cookies);
+        var response = await _client.SendAsync(request);
+        foreach (var cookie in response.Headers.TryGetValues("Set-Cookie", out var set) ? set : [])
+            Cookies.SetCookies(target, cookie);
+        return response;
     }
 
     public void Dispose() => _client.Dispose();

@@ -15,7 +15,7 @@ namespace CommonLibraries.Tests.Accounts.Login.OAuth;
 /// </summary>
 internal sealed class StandInProvider : HttpMessageHandler
 {
-    public const string Code = "code-that-no-log-has";
+    public const string UsualCode = "code-that-no-log-has";
     public const string AccessToken = "token-that-no-log-has";
     public const string AppId = "app";
     public const string AppSecret = "secret-that-no-log-has";
@@ -25,6 +25,9 @@ internal sealed class StandInProvider : HttpMessageHandler
     private string _nonce = "";
     private string _challenge = "";
     private string _redirect = "";
+
+    /// <summary>The code that the browser brings back.</summary>
+    public string Code { get; set; } = UsualCode;
 
     /// <summary>The issuer in the description.</summary>
     public required string Issuer { get; set; }
@@ -69,11 +72,17 @@ internal sealed class StandInProvider : HttpMessageHandler
     /// <summary>Signs with a new key from now on, as every provider does from time to time.</summary>
     public void ChangeKey() => _key = newKey(Guid.NewGuid().ToString());
 
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    /// <summary>Signs with the key of another one, as if both were the same provider.</summary>
+    public void ShareKeyOf(StandInProvider other) => _key = other._key;
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        AnswerAsync(request, cancellationToken);
+
+    public async Task<HttpResponseMessage> AnswerAsync(HttpRequestMessage request, CancellationToken cancelToken)
     {
         var address = request.RequestUri!.AbsoluteUri;
         _asked.Enqueue(address);
-        if (await Instead(address).WaitAsync(cancellationToken) is { } other)
+        if (await Instead(address).WaitAsync(cancelToken) is { } other)
             return other;
         return request.RequestUri.AbsolutePath switch
         {
@@ -86,7 +95,7 @@ internal sealed class StandInProvider : HttpMessageHandler
                 jwks_uri = "https://provider.example.com/keys"
             }),
             "/keys" => json(new { keys = new[] { publicKey() } }),
-            "/token" => await tokenAsync(request, cancellationToken),
+            "/token" => await tokenAsync(request, cancelToken),
             "/userinfo" when request.Headers.Authorization?.Parameter == AccessToken => json(UserInfo),
             _ => new HttpResponseMessage(HttpStatusCode.NotFound)
         };

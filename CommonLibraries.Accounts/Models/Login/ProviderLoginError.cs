@@ -1,11 +1,11 @@
 namespace CommonLibraries.Accounts.Models.Login;
 
 /// <summary>
-/// Why nobody was signed in at Microsoft, Google or Okta. The browser comes back to the page <c>/sign-in</c> of the application, whose
+/// What went wrong in a login at Microsoft, Google or Okta. The browser comes back to the page <c>/sign-in</c> of the application, whose
 /// address then has <c>error</c> with one of these values in camel case, <c>provider</c> with the name of the provider, and
 /// <c>returnUrl</c> when the person wanted to go somewhere. Example: <c>/sign-in?provider=google&amp;error=canceled</c>. Somebody who
 /// was signed in and wanted to link the login comes back to the page where they began, with <c>provider</c> and <c>error</c> in the same
-/// way. The log says more.
+/// way. The log says more. With <see cref="EmailTaken"/> the person is signed in, so the page can also offer to go on.
 /// </summary>
 public enum ProviderLoginError
 {
@@ -25,5 +25,29 @@ public enum ProviderLoginError
     Failed,
 
     /// <summary>The application does not offer this provider, or not any more.</summary>
-    NotEnabled
+    NotEnabled,
+
+    /// <summary>
+    /// The person has no account here, and only people with an account can use this login. They can sign in another way, and then link
+    /// it.
+    /// </summary>
+    NewUsersNotAllowed,
+
+    /// <summary>There is no administrator yet. The form on the sign-in page has to be sent first.</summary>
+    SetupNotDone,
+
+    /// <summary>The account is disabled, here or in the directory of the company, or that has not answered for too long.</summary>
+    AccountDisabled,
+
+    /// <summary>
+    /// The person is signed in with a new account. But it has no email address, because another account has this one. If that account
+    /// belongs to the same person, they can sign in there and link the login.
+    /// </summary>
+    EmailTaken,
+
+    /// <summary>The login was not linked, because it belongs to another account.</summary>
+    LinkedToAnotherAccount,
+
+    /// <summary>The login was not linked, because the account has another one of this provider. It has to be removed first.</summary>
+    AlreadyLinked
 }

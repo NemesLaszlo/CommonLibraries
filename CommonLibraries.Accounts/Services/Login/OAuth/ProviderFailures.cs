@@ -52,6 +52,19 @@ internal sealed class ProviderFailures(ILogger<ProviderFailures> log)
         return ProviderLoginError.Failed;
     }
 
+    /// <summary>Logs what the application did not do for somebody whom the provider knows.</summary>
+    public void LogNotAccepted(LoginProvider provider, ProviderLoginError error) =>
+        log.LogInformation("Somebody signed in with {Provider}, but {Reason}", provider.Label, error switch
+        {
+            ProviderLoginError.NewUsersNotAllowed => $"has no account here, and {provider.Section}:AllowNewUsers is false",
+            ProviderLoginError.SetupNotDone => "there is no administrator yet, so nobody else gets an account",
+            ProviderLoginError.AccountDisabled => "the account is disabled, here or in the directory",
+            ProviderLoginError.EmailTaken => "the new account has no email address, because it belongs to another account",
+            ProviderLoginError.LinkedToAnotherAccount => "this login belongs to another account, so it was not linked",
+            ProviderLoginError.AlreadyLinked => "the account has another login of this provider, so this one was not linked",
+            _ => "the session that began to link this login has ended"
+        });
+
     /// <summary>Logs that somebody asked for a provider that is not on. Anybody can ask for any name.</summary>
     public ProviderLoginError LogNotEnabled(string name)
     {

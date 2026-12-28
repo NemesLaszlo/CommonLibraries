@@ -94,13 +94,13 @@ public static class AccountsStartup
     /// first request. Several servers may do it at the same time.
     /// </summary>
     /// <exception cref="OptionsValidationException">
-    /// Settings are missing or contradict each other, or the directory does not know a name in them.
+    /// Settings are missing or contradict each other, or the directory does not have what they name.
     /// </exception>
     /// <exception cref="InvalidOperationException">A key in the database cannot be read with the certificate of the settings.</exception>
     public static async Task InitializeAccountsAsync(this IServiceProvider services, CancellationToken cancelToken = default)
     {
         checkSettings(services);
-        await services.GetRequiredService<DirectoryStartCheck>().RunAsync();
+        await services.GetRequiredService<DirectoryStartCheck>().RunAsync(cancelToken);
         await using (var scope = services.CreateAsyncScope())
             await addAdministratorsRowAsync(scope.ServiceProvider.GetRequiredService<IAccountsDbContext>(),
                 services.GetRequiredService<TimeProvider>(), cancelToken);
@@ -135,11 +135,15 @@ public static class AccountsStartup
         services.AddSingleton<IAttemptLimitService, AttemptLimitService>();
         services.AddScoped<IAccountEventService, AccountEventService>();
         services.AddScoped<IAccountCreationService, AccountCreationService>();
+        services.AddScoped<IExternalAccountService, ExternalAccountService>();
+        services.AddScoped<IExternalSignInService, ExternalSignInService>();
+        services.AddScoped<IGivenPermissionService, GivenPermissionService>();
         services.AddScoped<IAccountTokenService, AccountTokenService>();
         services.AddScoped<IAccountQueryService, AccountQueryService>();
         services.AddScoped<IAccountAdministrationService, AccountAdministrationService>();
         services.AddScoped<IAccountEmailService, AccountEmailService>();
         services.AddScoped<IPasswordCheckService, PasswordCheckService>();
+        services.AddScoped<IOwnerCheckService, OwnerCheckService>();
         services.AddScoped<ILocalAccountService, LocalAccountService>();
         services.AddScoped<ILocalPasswordService, LocalPasswordService>();
         services.AddScoped<ISignedInUserService, SignedInUserService>();
