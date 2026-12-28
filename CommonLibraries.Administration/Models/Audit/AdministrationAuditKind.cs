@@ -39,6 +39,12 @@ public enum AdministrationAuditKind
     /// <summary>The command line made the account an administrator.</summary>
     AccountMadeAdministrator,
 
+    /// <summary>The user linked a login at Microsoft, Google or Okta to the account.</summary>
+    AccountLoginLinked,
+
+    /// <summary>A linked login was removed, by the user or by a new password.</summary>
+    AccountLoginUnlinked,
+
     /// <summary>Something else happened to the account, which has no kind of its own here. The field <c>Event</c> names it.</summary>
     AccountChanged,
 

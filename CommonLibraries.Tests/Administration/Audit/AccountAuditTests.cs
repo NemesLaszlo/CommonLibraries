@@ -67,7 +67,7 @@ public class AccountAuditTests(DatabaseEngine engine)
     /// <summary>When this fails, the event tells something new that is not in the audit yet.</summary>
     [Test]
     public void Every_part_of_an_event_is_in_the_audit() => Assert.That(typeof(AccountEvent).GetProperties().Select(p => p.Name),
-        Is.EquivalentTo(["Kind", "AccountId", "ActorId", "PermissionsAdded", "PermissionsRemoved", "PermissionSource"]));
+        Is.EquivalentTo(["Kind", "AccountId", "ActorId", "PermissionsAdded", "PermissionsRemoved", "PermissionSource", "Provider"]));
 
     [Test]
     public async Task Permissions_are_there_with_who_gave_them()
@@ -80,6 +80,15 @@ public class AccountAuditTests(DatabaseEngine engine)
         });
         Assert.That((await entriesAsync()).Single().Changes, Is.EqualTo("""[{"field":"PermissionsAdded","old":null,"new":"AuditReader, StatusReader"},""" +
             """{"field":"PermissionsRemoved","old":"UserAdmin","new":null},{"field":"PermissionSource","old":null,"new":"Directory"}]"""));
+    }
+
+    [TestCase(AccountEventKind.LoginLinked, "AccountLoginLinked", """[{"field":"Provider","old":null,"new":"google"}]""")]
+    [TestCase(AccountEventKind.LoginUnlinked, "AccountLoginUnlinked", """[{"field":"Provider","old":"google","new":null}]""")]
+    public async Task A_linked_login_is_there_with_its_provider(AccountEventKind kind, string expected, string changes)
+    {
+        await raiseAsync(new AccountEvent(kind, Guid.NewGuid()) { Provider = "google" });
+        var entry = (await entriesAsync()).Single();
+        Assert.That((entry.Kind, entry.ActorId, entry.Changes), Is.EqualTo((expected, (Guid?)null, changes)));
     }
 
     [Test]

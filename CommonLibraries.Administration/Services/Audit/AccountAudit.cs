@@ -34,6 +34,8 @@ internal sealed class AccountAudit(IAuditService audit, IAdministrationDbContext
         AccountEventKind.PasswordResetByAdministrator => AdministrationAuditKind.AccountPasswordResetByAdministrator,
         AccountEventKind.SignInBlocked => AdministrationAuditKind.AccountSignInBlocked,
         AccountEventKind.MadeAdministrator => AdministrationAuditKind.AccountMadeAdministrator,
+        AccountEventKind.LoginLinked => AdministrationAuditKind.AccountLoginLinked,
+        AccountEventKind.LoginUnlinked => AdministrationAuditKind.AccountLoginUnlinked,
         _ => AdministrationAuditKind.AccountChanged
     };
 
@@ -57,6 +59,10 @@ internal sealed class AccountAudit(IAuditService audit, IAdministrationDbContext
         ];
         if (accountEvent.PermissionSource is { } source)
             changes.Add(new AuditChange(nameof(accountEvent.PermissionSource), null, source));
+        if (accountEvent.Provider is { } provider)
+            changes.Add(accountEvent.Kind == AccountEventKind.LoginUnlinked
+                ? new AuditChange(nameof(accountEvent.Provider), provider, null)
+                : new AuditChange(nameof(accountEvent.Provider), null, provider));
         return changes;
     }
 

@@ -118,6 +118,7 @@ Four rules keep the audit right and free of private data:
 | `AccountPasswordResetByAdministrator` | An administrator made a link to a new password | |
 | `AccountSignInBlocked` | Somebody entered wrong passwords until they had to wait. Once a day for an account | |
 | `AccountMadeAdministrator` | The command line made the account an administrator | |
+| `AccountLoginLinked`, `AccountLoginUnlinked` | A login at Microsoft, Google or Okta was linked to the account, or removed. A new password by email can remove it too, and then nobody is named as the actor | `Provider`: `microsoft`, `google` or `okta` |
 | `AccountChanged` | Something else happened to the account | `Event` names it |
 | `AuditExported` | Somebody downloaded the audit | The filters. Of a search only that there was one, because people search for names |
 
