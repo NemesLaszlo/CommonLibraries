@@ -36,6 +36,7 @@ public class AccountToken : DbModel<AccountToken>
     {
         builder.HasIndex(t => t.Ends);
         builder.BelongsToAccount();
+        builder.FindByAccount(nameof(Purpose), nameof(EmailKey), nameof(Used));
         builder.ReadTimesAsUtc();
         builder.LeaveOutOfPopulate();
     }
