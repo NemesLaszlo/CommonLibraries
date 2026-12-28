@@ -1,16 +1,18 @@
 using CommonLibraries.Accounts;
 using CommonLibraries.Accounts.Authorization;
 using CommonLibraries.Accounts.Authorization.Handlers;
-using CommonLibraries.Accounts.Database;
-using CommonLibraries.Accounts.Endpoints;
-using CommonLibraries.Accounts.Login;
-using CommonLibraries.Accounts.Login.Directory;
-using CommonLibraries.Accounts.Login.Local;
-using CommonLibraries.Accounts.Mail;
-using CommonLibraries.Accounts.Requests;
-using CommonLibraries.Accounts.Sessions;
+using CommonLibraries.Accounts.Controllers;
+using CommonLibraries.Accounts.Jobs;
+using CommonLibraries.Accounts.Middlewares;
+using CommonLibraries.Accounts.Models.Accounts;
+using CommonLibraries.Accounts.Services;
+using CommonLibraries.Accounts.Services.Accounts;
+using CommonLibraries.Accounts.Services.Login;
+using CommonLibraries.Accounts.Services.Login.Directory;
+using CommonLibraries.Accounts.Services.Login.Local;
+using CommonLibraries.Accounts.Services.Mail;
+using CommonLibraries.Accounts.Services.Sessions;
 using CommonLibraries.Accounts.Settings;
-using CommonLibraries.Accounts.Users;
 using CommonLibraries.AspNetCore.HostedJobs.Infra;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -74,7 +76,7 @@ public static class AccountsStartup
         services.AddOptions<LoginSettings>().Bind(configuration.GetSection(LoginSettings.Section)).ValidateOnStart();
         services.Configure<LocalLoginSettings>(configuration.GetSection(LocalLoginSettings.Section));
         var accounts = new AccountsBuilder(services);
-        services.AddControllers().ConfigureApplicationPartManager(parts => parts.FeatureProviders.Add(new AccountControllers(accounts)));
+        services.AddControllers().ConfigureApplicationPartManager(parts => parts.FeatureProviders.Add(new AccountControllerProvider(accounts)));
         addAccounts(services);
         services.AddDirectoryLogin();
         addRequestChecks(services);
@@ -128,17 +130,17 @@ public static class AccountsStartup
 
     private static void addAccounts(IServiceCollection services)
     {
-        services.AddSingleton<AttemptLimits>();
-        services.AddScoped<AccountEventSender>();
-        services.AddScoped<AccountCreation>();
-        services.AddScoped<AccountTokens>();
-        services.AddScoped<AccountEmails>();
-        services.AddScoped<PasswordCheck>();
-        services.AddScoped<LocalAccounts>();
-        services.AddScoped<LocalPasswords>();
-        services.AddScoped<SignedInUserReader>();
+        services.AddSingleton<IAttemptLimitService, AttemptLimitService>();
+        services.AddScoped<IAccountEventService, AccountEventService>();
+        services.AddScoped<IAccountCreationService, AccountCreationService>();
+        services.AddScoped<IAccountTokenService, AccountTokenService>();
+        services.AddScoped<IAccountEmailService, AccountEmailService>();
+        services.AddScoped<IPasswordCheckService, PasswordCheckService>();
+        services.AddScoped<ILocalAccountService, LocalAccountService>();
+        services.AddScoped<ILocalPasswordService, LocalPasswordService>();
+        services.AddScoped<ISignedInUserService, SignedInUserService>();
         services.AddScoped<MailLinks>();
-        services.AddScoped<AccountMails>();
+        services.AddScoped<IAccountMailService, AccountMailService>();
         services.AddSingleton<MailQueue>();
         services.AddHostedService(provider => provider.GetRequiredService<MailQueue>());
     }
@@ -161,15 +163,15 @@ public static class AccountsStartup
         services.AddSingleton<ForwardedRequests>();
         services.AddSingleton<ErrorResponses>();
         services.AddSingleton<OriginCheck>();
-        services.AddSingleton<MatcherPolicy, SameOriginPolicy>();
-        services.AddScoped<IAuthorizationHandler, ProfileCheck>();
+        services.AddSingleton<MatcherPolicy, SameOriginMatcherPolicy>();
+        services.AddScoped<IAuthorizationHandler, CompleteProfileHandler>();
     }
 
     private static void addSessions(IServiceCollection services)
     {
         services.AddSingleton<SessionStore>();
         services.AddSingleton<SessionCookie>();
-        services.AddScoped<AccountSessions>();
+        services.AddScoped<ISessionService, SessionService>();
         services.AddAuthentication(SignedInUser.Scheme).AddCookie(SignedInUser.Scheme);
         services.AddOptions<CookieAuthenticationOptions>(SignedInUser.Scheme)
             .Configure<SessionStore, SessionCookie, ErrorResponses>((options, store, cookie, responses) =>
@@ -184,7 +186,7 @@ public static class AccountsStartup
                 options.Cookie.SameSite = SameSiteMode.Lax;
                 options.Events.OnRedirectToLogin = redirect =>
                     responses.WriteAsync(redirect.HttpContext, AccountError.NotSignedIn, "Sign in first");
-                options.Events.OnRedirectToAccessDenied = redirect => ProfileCheck.Refused(redirect.HttpContext)
+                options.Events.OnRedirectToAccessDenied = redirect => CompleteProfileHandler.Refused(redirect.HttpContext)
                     ? responses.WriteAsync(redirect.HttpContext, AccountError.ProfileIncomplete, "The profile is not complete")
                     : responses.WriteAsync(redirect.HttpContext, AccountError.NotAllowed, "This is not allowed");
             });

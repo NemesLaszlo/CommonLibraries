@@ -1,6 +1,6 @@
 using System.Text;
 using CommonLibraries.Accounts.Authorization;
-using CommonLibraries.Accounts.Mail;
+using CommonLibraries.Accounts.Services.Mail;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;

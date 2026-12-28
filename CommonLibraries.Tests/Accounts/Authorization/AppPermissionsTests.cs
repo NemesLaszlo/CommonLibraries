@@ -1,4 +1,5 @@
 using CommonLibraries.Accounts.Authorization;
+using CommonLibraries.Tests.Infrastructure;
 
 namespace CommonLibraries.Tests.Accounts.Authorization;
 

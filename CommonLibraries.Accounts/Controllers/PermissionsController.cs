@@ -1,6 +1,6 @@
 using CommonLibraries.Accounts.Authorization;
 using CommonLibraries.Accounts.Models.Accounts.DTOs;
-using CommonLibraries.Accounts.Sessions;
+using CommonLibraries.Accounts.Services.Sessions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

@@ -1,4 +1,4 @@
-using CommonLibraries.Accounts.Sessions;
+using CommonLibraries.Accounts.Services.Sessions;
 using Microsoft.AspNetCore.Authorization;
 
 namespace CommonLibraries.Accounts.Authorization.Handlers;

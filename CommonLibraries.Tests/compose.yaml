@@ -1,4 +1,4 @@
-# The databases and directories of the tests in Live/ and Accounts/DirectoryLogin/:
+# The databases and directories of the tests in Live/ and Accounts/Login/Directory/:
 #   docker compose -f CommonLibraries.Tests/compose.yaml up -d --wait
 #   COMMONLIBRARIES_LIVE_TESTS=1 dotnet test
 # The password protects nothing: the containers hold no data and listen on this machine only.

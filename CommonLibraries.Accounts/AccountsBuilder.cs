@@ -1,4 +1,6 @@
-using CommonLibraries.Accounts.Requests;
+using CommonLibraries.Accounts.Services.Accounts;
+using CommonLibraries.Accounts.Services.Mail;
+using CommonLibraries.Accounts.Settings;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CommonLibraries.Accounts;
@@ -47,6 +49,3 @@ public class AccountsBuilder
         return this;
     }
 }
-
-/// <summary>Registered when the application supports the logins of a company.</summary>
-internal sealed class CompanyLogins;

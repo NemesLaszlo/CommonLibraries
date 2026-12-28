@@ -1,4 +1,4 @@
-using CommonLibraries.Accounts.Requests;
+using CommonLibraries.Accounts.Middlewares;
 using Microsoft.Extensions.Logging;
 
 namespace CommonLibraries.Accounts.Authorization;

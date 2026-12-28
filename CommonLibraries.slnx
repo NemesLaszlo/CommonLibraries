@@ -1,10 +1,23 @@
 <Solution>
-  <Project Path="CommonLibraries.Accounts/CommonLibraries.Accounts.csproj" />
-  <Project Path="CommonLibraries.AspNetCore/CommonLibraries.AspNetCore.csproj" />
-  <Project Path="CommonLibraries.Caching/CommonLibraries.Caching.csproj" />
-  <Project Path="CommonLibraries.Core/CommonLibraries.Core.csproj" />
-  <Project Path="CommonLibraries.Tests/CommonLibraries.Tests.csproj" />
-  <Folder Name="/samples/">
+  <Folder Name="/Libraries/">
+    <Project Path="CommonLibraries.Accounts/CommonLibraries.Accounts.csproj" />
+    <Project Path="CommonLibraries.AspNetCore/CommonLibraries.AspNetCore.csproj" />
+    <Project Path="CommonLibraries.Caching/CommonLibraries.Caching.csproj" />
+    <Project Path="CommonLibraries.Core/CommonLibraries.Core.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="CommonLibraries.Tests/CommonLibraries.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Samples/">
     <Project Path="samples/BookStore/BookStore.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="CHANGELOG.md" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Build.targets" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="README.md" />
   </Folder>
 </Solution>

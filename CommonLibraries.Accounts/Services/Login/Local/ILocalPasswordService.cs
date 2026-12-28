@@ -1,0 +1,16 @@
+namespace CommonLibraries.Accounts.Services.Login.Local;
+
+/// <summary>Sets new passwords.</summary>
+internal interface ILocalPasswordService
+{
+    /// <summary>Sets a password that the signed-in person chose. All sessions end, and links to a new password too.</summary>
+    Task ChangeAsync(Guid accountId, string password, CancellationToken cancelToken);
+
+    /// <summary>
+    /// Sets a password with the token of a link. All sessions end. When the link is the first proof that the mailbox belongs to
+    /// this person, it also confirms the address and removes linked logins: a stranger may have made the account with this address
+    /// and linked a login of their own.
+    /// </summary>
+    /// <exception cref="AppException"><see cref="AccountError.InvalidToken"/>: the link does not work any more.</exception>
+    Task ResetAsync(string token, string password, string? client, CancellationToken cancelToken);
+}

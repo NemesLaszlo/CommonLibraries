@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using CommonLibraries.Accounts.Sessions;
+using CommonLibraries.Accounts.Services.Sessions;
 
 namespace CommonLibraries;
 

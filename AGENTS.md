@@ -60,6 +60,7 @@ not available, name opus for the run and record that the second opinion was lost
 | `CommonLibraries.Core/` | What a service needs without HTTP: EF Core context, migrations, paging, errors, extensions |
 | `CommonLibraries.AspNetCore/` | Start-up builders, filters, headers, frontend, jobs, cache, commands. Uses Core |
 | `CommonLibraries.Caching/` | Redis and database caches. Uses AspNetCore |
+| `CommonLibraries.Accounts/` | Accounts, login, sessions and permissions. Uses AspNetCore |
 | `CommonLibraries.Tests/` | NUnit tests; those in `Live/` need the servers of `compose.yaml` |
 | `samples/BookStore/` | A web application that uses all three; CI runs it |
 | `docs/` | Guides linked from `README.md` |
@@ -89,6 +90,11 @@ docker compose -f CommonLibraries.Tests/compose.yaml down
   `Startup.cs`
   that extends `CommonServicesBuilder` or `CommonInitBuilder`. Methods for the host are in `StartupHelper.cs`, filters and base
   services in `CommonBuilders.cs`, and caches extend `CacheServicesBuilder`. Nothing registers itself or scans assemblies.
+- In `CommonLibraries.Accounts`, a folder says what kind of thing is in it, and below that which area: `Controllers/`,
+  `Models/<Area>/` for tables with `DTOs/` next to them, `Services/<Area>/`, `Authorization/`, `Filters/`, `Middlewares/`,
+  `Settings/`, `Jobs/`, `Database/`. The areas are Accounts, Login, Sessions and Mail. One class in a file, the namespace of the
+  folder, and `I<Name>Service` next to `<Name>Service`. The tests in `CommonLibraries.Tests/Accounts/` have the same areas;
+  helpers that several areas use are in `CommonLibraries.Tests/Infrastructure/`.
 - File-scoped namespaces, and an XML comment on every public member of the libraries: a warning of the build, an error in CI.
   Aim for lines up to 140 characters; nothing checks that. Private names are written in more than one way: follow the file you are in.
 - Package versions are in `Directory.Packages.props` only. Those raised because of a vulnerability are in
