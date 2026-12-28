@@ -38,8 +38,9 @@ internal sealed class DirectoryTestApp(DatabaseEngine engine = DatabaseEngine.Sq
     /// <param name="race">True to do <see cref="Race"/> here.</param>
     /// <param name="sender">The address that requests come from.</param>
     /// <param name="directory">The settings of a real directory, to ask that one and not <see cref="Directory"/>.</param>
+    /// <param name="more">Registrations after those of the library, so these count.</param>
     public async Task<WebApplication> StartAsync(Dictionary<string, string?>? settings = null, bool done = true, bool race = false, string? sender = null,
-        DirectoryLoginSettings? directory = null)
+        DirectoryLoginSettings? directory = null, Action<IServiceCollection>? more = null)
     {
         var values = new Dictionary<string, string?>
         {
@@ -62,6 +63,7 @@ internal sealed class DirectoryTestApp(DatabaseEngine engine = DatabaseEngine.Sq
                 services.AddSingleton<IDirectoryService>(Directory);
             else
                 services.Configure<LoginSettings>(s => s.Directory = directory);
+            more?.Invoke(services);
         }, builder: builder =>
         {
             services = builder.Services;

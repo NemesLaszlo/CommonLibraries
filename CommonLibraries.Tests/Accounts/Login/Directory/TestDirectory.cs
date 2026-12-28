@@ -78,10 +78,13 @@ internal sealed class TestDirectory : IDisposable
     };
 
     /// <summary>The services that an application would have, without the rest of the accounts.</summary>
-    public static ServiceProvider Start(DirectoryLoginSettings settings, TestLog log)
+    /// <param name="settings">The settings of the directory.</param>
+    /// <param name="log">Receives the log.</param>
+    /// <param name="windowsDomain">The domain of the login with a Windows account.</param>
+    public static ServiceProvider Start(DirectoryLoginSettings settings, TestLog log, string? windowsDomain = null)
     {
         var services = new ServiceCollection().AddLogging(b => b.SetMinimumLevel(LogLevel.Debug).AddProvider(log));
-        services.Configure<LoginSettings>(s => s.Directory = settings);
+        services.Configure<LoginSettings>(s => (s.Directory, s.Windows.Domain) = (settings, windowsDomain));
         services.AddSingleton(AppPermissions.Of(TestPermissionTree.Tree));
         services.AddDirectoryLogin();
         return services.BuildServiceProvider();
@@ -102,6 +105,15 @@ internal sealed class TestDirectory : IDisposable
         else
             add(name, "inetOrgPerson", [new("uid", userName), new("sn", "Test"), new("userPassword", Password), .. others]);
         return name;
+    }
+
+    /// <summary>The security identifier of an entry in Active Directory.</summary>
+    public string SidOf(string entry)
+    {
+        var found = (SearchResponse)send(new SearchRequest(entry, "(objectClass=*)", SearchScope.Base, "objectSid"));
+        var sid = (byte[])found.Entries[0].Attributes["objectSid"].GetValues(typeof(byte[]))[0];
+        // The first two numbers are written in another way than the others.
+        return $"S-{sid[0]}-{sid[7]}{string.Concat(Enumerable.Range(0, sid[1]).Select(i => $"-{BitConverter.ToUInt32(sid, 8 + 4 * i)}"))}";
     }
 
     /// <summary>Adds a group with one member.</summary>

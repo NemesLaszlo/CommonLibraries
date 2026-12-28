@@ -18,6 +18,7 @@ internal sealed class DirectoryService(IOptions<LoginSettings> options, Director
 
     private readonly DirectoryLoginSettings _settings = options.Value.Directory;
     private readonly DirectoryNames _names = DirectoryNames.Of(options.Value.Directory);
+    private readonly string _windowsDomain = options.Value.Windows.Domain?.Trim() ?? "";
     private readonly SemaphoreSlim _places = new(MostAtOnce);
 
     public async Task<DirectoryResult> SignInAsync(string userName, string password, CancellationToken cancelToken = default)
@@ -34,6 +35,15 @@ internal sealed class DirectoryService(IOptions<LoginSettings> options, Director
 
     public Task<DirectoryResult> FindAsync(string id, CancellationToken cancelToken = default) =>
         ask(search => search.PersonWithId(id) is { } person ? resultFor(search, person) : new DirectoryResult(DirectoryAnswer.NotFound), cancelToken);
+
+    public Task<DirectoryResult> FindBySidAsync(string sid, CancellationToken cancelToken = default) =>
+        ask(search => windowsUser(search, search.PersonWithSid(sid)), cancelToken);
+
+    public Task<DirectoryResult> FindByPrincipalAsync(string principal, CancellationToken cancelToken = default) =>
+        // A name with a / is that of a service.
+        principal.Split('@') is [{ Length: > 0 } name, var realm] && name.IndexOfAny(['/', '\\']) < 0 && DomainName.IsSame(realm, _windowsDomain)
+            ? ask(search => windowsUser(search, onlyOneWithPrincipal(search, name)), cancelToken)
+            : Task.FromResult(new DirectoryResult(DirectoryAnswer.NotFound));
 
     public void Dispose() => _places.Dispose();
 
@@ -53,6 +63,26 @@ internal sealed class DirectoryService(IOptions<LoginSettings> options, Director
             return resultFor(search, person);
         log.LogInformation("The directory refuses the password of {UserName}: {Reason}", person.TextOf(_names.UserName), reason);
         return new DirectoryResult(DirectoryAnswer.WrongPassword) { PersonId = _names.IdOf(person) };
+    }
+
+    // Below LdapRoot can be several domains, when Port is that of a global catalog.
+    private DirectoryResult windowsUser(DirectorySearch search, SearchResultEntry? person) =>
+        person != null && DomainName.IsSame(DomainName.Of(person.DistinguishedName), _windowsDomain)
+            ? resultFor(search, person)
+            : new DirectoryResult(DirectoryAnswer.NotFound);
+
+    /// <summary>
+    /// A ticket has only a name in it. Somebody else could have got it, with an entry that has this name as its principal name. So the name
+    /// counts only when it can mean nobody else.
+    /// </summary>
+    private SearchResultEntry? onlyOneWithPrincipal(DirectorySearch search, string name)
+    {
+        var entries = search.EntriesWithPrincipal(name, _windowsDomain);
+        if (entries.Count > 1)
+            log.LogWarning("Several entries of the directory have the name {Name} as sAMAccountName or userPrincipalName, so none of them can sign " +
+                "in with a Windows account. Find out who gave it to the second one: it lets one person look like the other", name);
+        // Without an id the entry stays as it is, and the check for missing attributes tells what is wrong.
+        return entries is not [var only] ? null : _names.IdOf(only) is { } id ? search.PersonWithId(id) : only;
     }
 
     private DirectoryResult resultFor(DirectorySearch search, SearchResultEntry person) => isDisabled(person)

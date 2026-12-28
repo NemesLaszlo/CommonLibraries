@@ -36,6 +36,23 @@ internal sealed class DirectorySearch(DirectoryConnection connection, DirectoryL
     public SearchResultEntry? PersonWithId(string id) =>
         names.ById(id) is { } filter && people(filter) is [var person] && person.TextOf(names.UserName) != null ? person : null;
 
+    /// <summary>The entry with a security identifier of Active Directory, such as <c>S-1-5-21-1-2-3-1104</c>, or null.</summary>
+    public SearchResultEntry? PersonWithSid(string sid) =>
+        people(LdapFilter.All(names.UserFilter, LdapFilter.IsEqual("objectSid", sid))) is [var person] && person.TextOf(names.UserName) != null
+            ? person
+            : null;
+
+    /// <summary>
+    /// Those whom Active Directory can mean by <c>name@domain</c>: it takes a login name and a principal name for it. They are looked for in
+    /// the whole domain, because somebody outside of <c>LdapRoot</c> can have the name too. Not all of them have to be people.
+    /// </summary>
+    public IReadOnlyList<SearchResultEntry> EntriesWithPrincipal(string name, string domain)
+    {
+        const string principal = "userPrincipalName";
+        return connection.Search(DomainName.RootOf(domain), SearchScope.Subtree, LdapFilter.Any(LdapFilter.IsEqual("sAMAccountName", name),
+            LdapFilter.IsEqual(principal, name), LdapFilter.IsEqual(principal, $"{name}@{domain}")), most: 2, names.OfPerson);
+    }
+
     /// <summary>True when there is an entry with this distinguished name.</summary>
     public bool Exists(string distinguishedName) => entry(distinguishedName, Anything) != null;
 

@@ -135,6 +135,9 @@ configs:
       include /etc/openldap/schema/cosine.schema
       include /etc/openldap/schema/inetorgperson.schema
       include /etc/openldap/schema/nis.schema
+      # The two names of Windows accounts, for a test that Samba cannot be used for.
+      attributetype ( 1.2.840.113556.1.4.221 NAME 'sAMAccountName' EQUALITY caseIgnoreMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.15 SINGLE-VALUE )
+      attributetype ( 1.2.840.113556.1.4.656 NAME 'userPrincipalName' EQUALITY caseIgnoreMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.15 SINGLE-VALUE )
       modulepath /usr/lib/openldap
       moduleload back_mdb.so
       moduleload ppolicy.so

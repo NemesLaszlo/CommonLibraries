@@ -19,12 +19,15 @@ internal sealed class ForwardedRequests(IOptions<HttpSettings> settings, ILogger
         // requests that are known to come from a proxy.
         app.UseWhen(isFromProxy, proxied => proxied.UseForwardedHeaders(optionsFor(_proxies)));
 
+    /// <summary>True when the request has a header of a proxy. Those of trusted proxies are gone once they were read.</summary>
+    public static bool IsForwarded(HttpRequest request) => request.Headers.Keys.Any(isForwarding);
+
     private bool isFromProxy(HttpContext context)
     {
         var sender = context.Connection.RemoteIpAddress;
         if (_proxies.Contains(sender))
             return true;
-        if (context.Request.Headers.Keys.Any(isForwarding))
+        if (IsForwarded(context.Request))
             warn(sender);
         return false;
     }

@@ -4,9 +4,9 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.WebUtilities;
 
-namespace CommonLibraries.Accounts.Services.Login.OAuth;
+namespace CommonLibraries.Accounts.Services.Login;
 
-/// <summary>Where the browser goes after a login at a provider. That is always this application.</summary>
+/// <summary>Where the browser goes after a login at a provider or with a Windows account. That is always this application.</summary>
 internal sealed class ReturnAddresses(PublicAddress address)
 {
     private const string StartPage = "/";
@@ -26,7 +26,7 @@ internal sealed class ReturnAddresses(PublicAddress address)
 
     /// <summary>The page that tells the person what went wrong.</summary>
     /// <param name="request">The request.</param>
-    /// <param name="provider">The name of the provider.</param>
+    /// <param name="provider">The name of the provider, or <c>windows</c>.</param>
     /// <param name="error">What went wrong.</param>
     /// <param name="path">The path from <see cref="PathOf"/> where the person wanted to go.</param>
     /// <param name="isLinking">True when the person is signed in already, and began on the page of <paramref name="path"/>.</param>

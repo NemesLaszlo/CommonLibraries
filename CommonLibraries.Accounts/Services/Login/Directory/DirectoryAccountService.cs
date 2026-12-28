@@ -37,24 +37,39 @@ internal sealed class DirectoryAccountService(IAccountsDbContext db, IDirectoryS
         }
 
         await limits.SucceedAsync(attempt, cancelToken);
-        var id = await accountOfAsync(result.User, cancelToken);
-        return await signIn.BeginAsync(context, id, ExternalIdentity.OfDirectory(result.User.Id), limit: null, cancelToken) ? id : throw disabled();
+        var (id, error) = await BeginAsync(context, result.User, cancelToken);
+        return id ?? throw errors.Create(AccountError.NotAllowed, error == ProviderLoginError.SetupNotDone
+            ? "The setup is not done yet: there is no administrator"
+            : "This account is disabled");
     }
 
-    private async Task<Guid> accountOfAsync(DirectoryUser user, CancellationToken cancelToken)
+    public async Task<(Guid? Id, ProviderLoginError? Error)> BeginAsync(HttpContext context, DirectoryUser user, CancellationToken cancelToken)
+    {
+        var (id, error) = await accountOfAsync(user, cancelToken);
+        if (id is not { } accountId)
+            return (null, error);
+        return await signIn.BeginAsync(context, accountId, ExternalIdentity.OfDirectory(user.Id), limit: null, cancelToken)
+            ? (accountId, null)
+            : (null, ProviderLoginError.AccountDisabled);
+    }
+
+    private async Task<(Guid? Id, ProviderLoginError? Error)> accountOfAsync(DirectoryUser user, CancellationToken cancelToken)
     {
         var identity = ExternalIdentity.OfDirectory(user.Id);
         var email = ExternalAccountService.EmailOf(user.Email);
         var account = await accounts.FindAsync(identity, cancelToken);
         if (account?.Disabled == true)
-            throw disabled();
+            return (null, ProviderLoginError.AccountDisabled);
+        FirstAdministrator? first = account == null ? await firstAdministratorAsync(user, cancelToken) : FirstAdministrator.Never;
+        if (first == null)
+            return (null, ProviderLoginError.SetupNotDone);
         var id = account?.Id ?? await accounts.CreateAsync(identity, new NewAccount(FreeUserName.Of(user.UserName))
         {
             Source = AccountSource.Directory,
             DisplayName = ExternalAccountService.DisplayNameOf(user.DisplayName),
             Email = email,
             Permissions = user.Permissions
-        }, await firstAdministratorAsync(user, cancelToken), isEmailConfirmed: false, cancelToken);
+        }, first.Value, isEmailConfirmed: false, cancelToken);
 
         // These people cannot change the address here, so it follows the directory. The names stay: others know them by these.
         if (account != null && email != null && ComparisonForm.Of(email) != account.EmailKey)
@@ -62,23 +77,24 @@ internal sealed class DirectoryAccountService(IAccountsDbContext db, IDirectoryS
         await permissions.UpdateAsync(id, user.Permissions, cancelToken);
         var now = clock.GetUtcNow().UtcDateTime;
         await db.Accounts.Where(a => a.Id == id).ExecuteUpdateAsync(set => set.SetProperty(a => a.LastDirectoryCheck, now), cancelToken);
-        return id;
+        return (id, null);
     }
 
     /// <summary>
     /// While there is no administrator, those whom the settings or a group make one can sign in, and that ends the setup. Others
-    /// cannot: the first of them would become the administrator. That is right only when nothing else could ever make one.
+    /// cannot, and the result is null: the first of them would become the administrator. That is right only when nothing else could ever
+    /// make one.
     /// </summary>
-    private async Task<FirstAdministrator> firstAdministratorAsync(DirectoryUser user, CancellationToken cancelToken)
+    private async Task<FirstAdministrator?> firstAdministratorAsync(DirectoryUser user, CancellationToken cancelToken)
     {
         if (user.Permissions.Any(p => p.Permission == AppPermissions.SuperAdmin))
             return FirstAdministrator.IfNone;
         if (await creation.IsSetupDoneAsync(cancelToken))
             return FirstAdministrator.Never;
         var settings = login.Value;
-        if (settings.Local.Enabled || settings.Directory.FilledAdminUsers.Any() || settings.Directory.GroupsOf(AppPermissions.SuperAdmin).Any())
-            throw errors.Create(AccountError.NotAllowed, "The setup is not done yet: there is no administrator");
-        return FirstAdministrator.IfNone;
+        return settings.Local.Enabled || settings.Directory.FilledAdminUsers.Any() || settings.Directory.GroupsOf(AppPermissions.SuperAdmin).Any()
+            ? null
+            : FirstAdministrator.IfNone;
     }
 
     private async Task tellWhenBlockedAsync(AccountAttempt attempt, string? personId, CancellationToken cancelToken)
@@ -87,8 +103,6 @@ internal sealed class DirectoryAccountService(IAccountsDbContext db, IDirectoryS
             && await accounts.FindAsync(ExternalIdentity.OfDirectory(personId), cancelToken) is { } account)
             await events.RaiseAloneAsync(new AccountEvent(AccountEventKind.SignInBlocked, account.Id), cancelToken);
     }
-
-    private AppException disabled() => errors.Create(AccountError.NotAllowed, "This account is disabled");
 
     private AppException wrongPassword() => errors.Create(AccountError.WrongPassword, "The user name or the password is not right");
 }

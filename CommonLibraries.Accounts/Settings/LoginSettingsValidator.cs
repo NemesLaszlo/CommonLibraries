@@ -1,6 +1,8 @@
 using System.Text;
 using CommonLibraries.Accounts.Authorization;
+using CommonLibraries.Accounts.Services.Login.Directory;
 using CommonLibraries.Accounts.Services.Mail;
+using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -12,7 +14,7 @@ namespace CommonLibraries.Accounts.Settings;
 /// is a sentence that names the setting; the value of a secret is never in it.
 /// </summary>
 internal sealed class LoginSettingsValidator(AppPermissions permissions, IOptions<HttpSettings> http, IConfiguration configuration,
-    IServiceScopeFactory scopes, CompanyLogins? companyLogins = null) : IValidateOptions<LoginSettings>
+    IServiceScopeFactory scopes, IEnumerable<IServerIntegratedAuth> servers, CompanyLogins? companyLogins = null) : IValidateOptions<LoginSettings>
 {
     public ValidateOptionsResult Validate(string? name, LoginSettings options)
     {
@@ -98,6 +100,14 @@ internal sealed class LoginSettingsValidator(AppPermissions permissions, IOption
             yield return "LoginSettings:Windows:Domain is missing.";
         if (settings.Directory.Type != DirectoryType.ActiveDirectory)
             yield return "LoginSettings:Windows needs LoginSettings:Directory:Type to be ActiveDirectory.";
+        else if (settings.Windows.Domain?.Trim() is { Length: > 0 } domain && settings.Directory.LdapRoot is { Length: > 0 } root
+            && !DomainName.IsIn(domain, DomainName.Of(root)))
+            yield return $"LoginSettings:Windows:Domain is '{domain}', but LoginSettings:Directory:LdapRoot is in the domain " +
+                $"'{DomainName.Of(root)}'. Nobody could sign in with a Windows account.";
+        // Only IIS and HTTP.sys have one, and they want to do the work themselves.
+        if (servers.LastOrDefault() is { IsEnabled: false })
+            yield return "LoginSettings:Windows needs Windows Authentication in IIS, and there it is switched off. Set both Windows " +
+                "Authentication and Anonymous Authentication to Enabled for this application: the second one is for all other pages.";
         if (http.Value.TrustedProxies is { Length: > 0 } && !settings.Windows.ProxyKeepsConnections)
             yield return "LoginSettings:Windows does not work behind the proxies of HttpSettings:TrustedProxies, because one user could get the " +
                 "login of another. When each user has a connection of their own to the application, set LoginSettings:Windows:ProxyKeepsConnections.";

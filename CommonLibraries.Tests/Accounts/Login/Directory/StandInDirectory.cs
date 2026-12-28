@@ -14,6 +14,9 @@ internal sealed class StandInDirectory : IDirectoryService
     /// <summary>Who is disabled, by id.</summary>
     public ConcurrentDictionary<string, bool> Disabled { get; } = new();
 
+    /// <summary>The ids of people by the security identifier or the Kerberos name of their Windows account.</summary>
+    public ConcurrentDictionary<string, string> WindowsAccounts { get; } = new();
+
     /// <summary>What it answers to everything, for example that it is away.</summary>
     public DirectoryResult? Always { get; set; }
 
@@ -46,6 +49,16 @@ internal sealed class StandInDirectory : IDirectoryService
     {
         Interlocked.Increment(ref _questions);
         await Wait;
+        return answerFor(id);
+    }
+
+    public Task<DirectoryResult> FindBySidAsync(string sid, CancellationToken cancelToken = default) =>
+        Task.FromResult(answerFor(WindowsAccounts.GetValueOrDefault(sid, "")));
+
+    public Task<DirectoryResult> FindByPrincipalAsync(string principal, CancellationToken cancelToken = default) => FindBySidAsync(principal, cancelToken);
+
+    private DirectoryResult answerFor(string id)
+    {
         if (Always != null)
             return Always;
         if (!_people.TryGetValue(id, out var person))

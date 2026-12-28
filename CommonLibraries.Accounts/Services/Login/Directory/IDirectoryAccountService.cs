@@ -1,8 +1,9 @@
+using CommonLibraries.Accounts.Models.Login;
 using Microsoft.AspNetCore.Http;
 
 namespace CommonLibraries.Accounts.Services.Login.Directory;
 
-/// <summary>Lets people in with their name and password of the directory. The first time, they get an account.</summary>
+/// <summary>Lets the people of the directory in. The first time, they get an account.</summary>
 internal interface IDirectoryAccountService
 {
     /// <summary>
@@ -16,4 +17,11 @@ internal interface IDirectoryAccountService
     /// <see cref="AccountError.NotAllowed"/>: the login is off, the account is disabled, or the setup is not done.
     /// </exception>
     Task<Guid> SignInAsync(HttpContext context, string userName, string password);
+
+    /// <summary>Begins a session for somebody whom the directory has found, and who has proved who they are.</summary>
+    /// <returns>
+    /// The account, or <see cref="ProviderLoginError.AccountDisabled"/> or <see cref="ProviderLoginError.SetupNotDone"/>. Then there is no
+    /// session.
+    /// </returns>
+    Task<(Guid? Id, ProviderLoginError? Error)> BeginAsync(HttpContext context, DirectoryUser user, CancellationToken cancelToken);
 }
