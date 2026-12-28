@@ -1,6 +1,6 @@
 using CommonLibraries.Accounts.Services.Accounts;
 using CommonLibraries.Administration.Models.Audit;
-using CommonLibraries.Administration.Services.Settings;
+using CommonLibraries.Administration.Services.AppConfig;
 using CommonLibraries.Administration.Settings;
 using Microsoft.Extensions.DependencyInjection;
 

@@ -1,6 +1,6 @@
 using CommonLibraries.Administration.Models.ApiErrors;
+using CommonLibraries.Administration.Models.AppConfig;
 using CommonLibraries.Administration.Models.Audit;
-using CommonLibraries.Administration.Models.Settings;
 using Microsoft.EntityFrameworkCore;
 
 namespace CommonLibraries.Administration;

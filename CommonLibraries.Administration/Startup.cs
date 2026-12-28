@@ -6,9 +6,9 @@ using CommonLibraries.Administration.Controllers;
 using CommonLibraries.Administration.Jobs;
 using CommonLibraries.Administration.Services;
 using CommonLibraries.Administration.Services.ApiErrors;
+using CommonLibraries.Administration.Services.AppConfig;
 using CommonLibraries.Administration.Services.Audit;
 using CommonLibraries.Administration.Services.LogFiles;
-using CommonLibraries.Administration.Services.Settings;
 using CommonLibraries.Administration.Services.Status;
 using CommonLibraries.Administration.Settings;
 using CommonLibraries.AspNetCore.Filters;
@@ -21,7 +21,7 @@ using Microsoft.Extensions.Options;
 namespace CommonLibraries;
 
 /// <summary>Registers and starts the administration.</summary>
-public static class AdministrationStartupExtensions
+public static class AdministrationStartup
 {
     /// <summary>
     /// Registers the audit, the API errors, the log files, the status and the settings that administrators change, with the settings of
@@ -62,7 +62,7 @@ public static class AdministrationStartupExtensions
         services.AddSingleton<AdministrationStart>();
         services.AddHostedService(provider => provider.GetRequiredService<AdministrationStart>());
         services.AddControllers().ConfigureApplicationPartManager(parts => parts.FeatureProviders.Add(new AdministrationControllerProvider()));
-        services.AddSettingsPage(configuration, fields);
+        services.AddAppConfig(configuration, fields);
         services.AddAudit(kinds, fields);
         services.AddApiErrors(fields);
         services.AddLogFiles(configuration, logFolder);
@@ -84,7 +84,7 @@ public static class AdministrationStartupExtensions
         if (services.GetService<RequestFilterSettings>()?.SystemFilters.Contains(SystemFilter.ExceptionHandling) != true)
             throw new InvalidOperationException("Errors of the administration would not become responses: call AddMvcFilters, and keep its " +
                 "filter ExceptionHandling.");
-        await services.InitializeSettingsPageAsync(cancelToken);
+        await services.InitializeAppConfigAsync(cancelToken);
         services.InitializeLogFiles();
         services.InitializeCleanUp();
         services.GetRequiredService<AdministrationStart>().IsInitialized = true;

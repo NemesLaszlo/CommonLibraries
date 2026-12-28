@@ -37,7 +37,7 @@ public class AuditServiceTests
     {
         _database = new AdministrationDatabase();
         _app = await AdministrationTestApp.StartAsync(_database, new() { ["Administration:ServerName"] = "web-1" },
-            administration: a => a.AuditKinds<ShopKind>(), use: app => app.MapPost("/test/ship", async (IAuditService service, AdministrationTestDbContext db) =>
+            administration: a => a.AddAuditKinds<ShopKind>(), use: app => app.MapPost("/test/ship", async (IAuditService service, AdministrationTestDbContext db) =>
             {
                 service.Add(ShopKind.OrderShipped, target: "Order 10042");
                 await db.SaveChangesAsync();
@@ -117,7 +117,7 @@ public class AuditServiceTests
     [Test]
     public void A_kind_has_to_be_registered()
     {
-        Assert.That(() => audit.Add(StrangeKind.Something), Throws.ArgumentException.With.Message.Contains("AuditKinds<StrangeKind>()"));
+        Assert.That(() => audit.Add(StrangeKind.Something), Throws.ArgumentException.With.Message.Contains("AddAuditKinds<StrangeKind>()"));
         Assert.That(() => audit.Add((ShopKind)9), Throws.ArgumentException);
         Assert.That(tracked.ChangeTracker.Entries(), Is.Empty);
     }

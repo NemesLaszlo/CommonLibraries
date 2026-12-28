@@ -36,8 +36,8 @@ public partial class AccessTests
         ["GET api/administration/log-files/{name}"] = "LogFilesReader",
         ["GET api/administration/log-files/search"] = "LogFilesReader",
         ["GET api/administration/log-files/download"] = "LogFilesReader",
-        ["GET api/administration/settings"] = "SuperAdmin",
-        ["PUT api/administration/settings"] = "SuperAdmin",
+        ["GET api/administration/app-config"] = "SuperAdmin",
+        ["PUT api/administration/app-config"] = "SuperAdmin",
         ["GET test/pages/audit"] = "AuditReader",
         ["POST test/pages/audit"] = "AuditReader",
         ["GET test/pages/audit/download"] = "AuditReader",
@@ -45,7 +45,7 @@ public partial class AccessTests
         ["GET test/pages/errors"] = "ErrorAuditReader",
         ["GET test/pages/log-files"] = "LogFilesReader",
         ["GET test/pages/status"] = "StatusReader",
-        ["GET test/pages/settings"] = "SuperAdmin"
+        ["GET test/pages/app-config"] = "SuperAdmin"
     };
 
     private AdministrationDatabase _database = null!;

@@ -4,8 +4,8 @@ using CommonLibraries.Accounts.Models.Login;
 using CommonLibraries.Accounts.Models.Sessions;
 using CommonLibraries.Administration;
 using CommonLibraries.Administration.Models.ApiErrors;
+using CommonLibraries.Administration.Models.AppConfig;
 using CommonLibraries.Administration.Models.Audit;
-using CommonLibraries.Administration.Models.Settings;
 using Microsoft.EntityFrameworkCore;
 
 namespace CommonLibraries.Tests.Infrastructure;

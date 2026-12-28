@@ -1,7 +1,7 @@
 using System.Text.Json;
 using CommonLibraries.Administration.Models.ApiErrors;
+using CommonLibraries.Administration.Models.AppConfig;
 using CommonLibraries.Administration.Models.Audit;
-using CommonLibraries.Administration.Models.Settings;
 using CommonLibraries.AspNetCore.Cli;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;

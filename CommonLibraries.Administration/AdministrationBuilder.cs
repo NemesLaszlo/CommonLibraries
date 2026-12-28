@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
+using CommonLibraries.Administration.Services.AppConfig;
 using CommonLibraries.Administration.Services.Audit;
-using CommonLibraries.Administration.Services.Settings;
 using CommonLibraries.Administration.Services.Status;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -21,15 +21,15 @@ public class AdministrationBuilder
     /// no other kind has.
     /// </summary>
     /// <exception cref="ArgumentException">A name is taken or longer than 100 characters.</exception>
-    public AdministrationBuilder AuditKinds<TKind>() where TKind : struct, Enum
+    public AdministrationBuilder AddAuditKinds<TKind>() where TKind : struct, Enum
     {
         _kinds.Add<TKind>();
         return this;
     }
 
     /// <summary>
-    /// Puts settings of the application on the settings page. The library binds the class to its section, so the application does not.
-    /// Read it with <c>IOptionsMonitor</c>: <c>IOptions</c> never follows a change. What the class says with <c>[Range]</c>,
+    /// Puts settings of the application on the app configuration page. The library binds the class to its section, so the application does
+    /// not. Read it with <c>IOptionsMonitor</c>: <c>IOptions</c> never follows a change. What the class says with <c>[Range]</c>,
     /// <c>[MaxLength]</c>, <see cref="Settings.WebLinkAttribute"/> and other attributes, or with <c>IValidatableObject</c>, counts for
     /// the settings file and the page alike.
     /// </summary>
@@ -40,7 +40,7 @@ public class AdministrationBuilder
     /// The others stay in the file.
     /// </param>
     /// <exception cref="ArgumentException">A setting cannot be on the page; the message says why.</exception>
-    public AdministrationBuilder Settings<TSettings>(string section, params Expression<Func<TSettings, object?>>[] fields)
+    public AdministrationBuilder AddSettings<TSettings>(string section, params Expression<Func<TSettings, object?>>[] fields)
         where TSettings : class, new()
     {
         _fields.AddOfApplication(section, fields);
@@ -48,13 +48,13 @@ public class AdministrationBuilder
     }
 
     /// <summary>Adds lines of the application to the status page.</summary>
-    public AdministrationBuilder Status<TSource>() where TSource : class, IStatusSource
+    public AdministrationBuilder AddStatus<TSource>() where TSource : class, IStatusSource
     {
         _services.AddScoped<IStatusSource, TSource>();
         return this;
     }
 
-    /// <summary>Lets administrators upload a logo. Without this call, the settings page has none.</summary>
+    /// <summary>Lets administrators upload a logo. Without this call, the app configuration page has none.</summary>
     public AdministrationBuilder StoreLogoWith<TStore>() where TStore : class, ILogoStore
     {
         _services.AddScoped<ILogoStore, TStore>();

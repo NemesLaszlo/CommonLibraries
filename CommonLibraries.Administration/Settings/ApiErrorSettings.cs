@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace CommonLibraries.Administration.Settings;
 
-/// <summary>The section <c>Administration:ApiErrors</c>. Administrators change <see cref="KeepFor"/> on the settings page.</summary>
+/// <summary>The section <c>Administration:ApiErrors</c>. Administrators change <see cref="KeepFor"/> on the app configuration page.</summary>
 internal class ApiErrorSettings
 {
     public const string Section = ServerSettings.Section + ":ApiErrors";

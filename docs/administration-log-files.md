@@ -114,7 +114,7 @@ All need a restart. 30 files of 50 MB are at most 1.5 GB for each server. As an 
 `Administration__LogFiles__Folder=/var/log/shop`.
 
 What is logged at all is the matter of `Serilog:MinimumLevel`, as for the console. Administrators change it on the
-[settings page](administration-settings.md).
+[app configuration page](administration-app-configuration.md).
 
 ## Check that it works
 

@@ -10,7 +10,7 @@ public interface IAuditService
     /// made with <c>ExecuteUpdateAsync</c> or another direct statement needs a transaction around the statement and that save. When a
     /// save fails and the code goes on with the same context, it clears the context and adds the entry again.
     /// </summary>
-    /// <param name="kind">What happened: a value of an enum that was registered with <see cref="AdministrationBuilder.AuditKinds{TKind}"/>.</param>
+    /// <param name="kind">What happened: a value of an enum that was registered with <see cref="AdministrationBuilder.AddAuditKinds{TKind}"/>.</param>
     /// <param name="accountId">The account it is about.</param>
     /// <param name="target">
     /// What else it is about, as a kind and an id, such as <c>Order 10042</c>. Never a text that somebody wrote: that is a change.

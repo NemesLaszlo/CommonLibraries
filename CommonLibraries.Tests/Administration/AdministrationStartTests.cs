@@ -100,7 +100,7 @@ public class AdministrationStartTests
     [Test]
     public async Task The_application_adds_its_own_kinds()
     {
-        await using var app = await AdministrationTestApp.StartAsync(_database, administration: a => a.AuditKinds<ShopKind>());
+        await using var app = await AdministrationTestApp.StartAsync(_database, administration: a => a.AddAuditKinds<ShopKind>());
         var kinds = app.Services.GetRequiredService<AuditKinds>();
         Assert.That(kinds.All, Does.Contain("OrderShipped").And.Contain("AccountDisabled"));
         Assert.That(kinds.Contains(ShopKind.OrderShipped), Is.True);
@@ -110,11 +110,11 @@ public class AdministrationStartTests
 
     [Test]
     public void Two_kinds_cannot_have_the_same_name() => assertStops<ArgumentException>(
-        "AdministrationAuditKind.AccountDisabled and SameNameKind.accountDisabled have the same name", administration: a => a.AuditKinds<SameNameKind>());
+        "AdministrationAuditKind.AccountDisabled and SameNameKind.accountDisabled have the same name", administration: a => a.AddAuditKinds<SameNameKind>());
 
     [Test]
     public void The_name_of_a_kind_fits_its_column() =>
-        assertStops<ArgumentException>("longer than 100 characters", administration: a => a.AuditKinds<LongNameKind>());
+        assertStops<ArgumentException>("longer than 100 characters", administration: a => a.AddAuditKinds<LongNameKind>());
 
     // The message has the full name of the setting.
     [TestCase("ServerName", "a-name-of-a-server-that-has-more-than-sixty-four-characters-in-it", "maximum length of '64'")]

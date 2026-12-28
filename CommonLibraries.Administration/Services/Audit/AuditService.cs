@@ -14,7 +14,7 @@ internal sealed class AuditService(IAdministrationDbContext db, AuditKinds kinds
     {
         if (!kinds.Contains(kind))
             throw new ArgumentException($"The audit does not know the kind {kind.GetType().Name}.{kind}. Register its enum in " +
-                $"AddAdministration: admin => admin.AuditKinds<{kind.GetType().Name}>().", nameof(kind));
+                $"AddAdministration: admin => admin.AddAuditKinds<{kind.GetType().Name}>().", nameof(kind));
         var request = http.HttpContext;
         db.AuditEntries.Add(new AuditEntry
         {

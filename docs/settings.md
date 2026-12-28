@@ -24,7 +24,7 @@ To use one:
 
 The samples are documentation. No application reads them, and a build does not copy them.
 
-Settings that administrators change while the application runs are on a [page of their own](administration-settings.md). What they save
+Settings that administrators change while the application runs are on a [page of their own](administration-app-configuration.md). What they save
 wins over the file and the environment variables.
 
 Frontends, long-running jobs and error responses have no section, because an application sets them in code.
@@ -88,7 +88,7 @@ apply.
 | `HttpSettings:PublicUrl`, `HttpSettings:TrustedProxies` | `AddAccounts(...)`, see [its sample](../CommonLibraries.Accounts/appsettings.sample.json) |
 | `LoginSettings` | `AddAccounts(...)`, see [its sample](../CommonLibraries.Accounts/appsettings.sample.json) |
 | `Administration` | `AddAdministration(...)`, see [its sample](../CommonLibraries.Administration/appsettings.sample.json) |
-| `ConfigSync` | `AddAdministration(...)`, for [multi-node installations](administration-settings.md#settings) |
+| `ConfigSync` | `AddAdministration(...)`, for [multi-node installations](administration-app-configuration.md#settings) |
 | `SecurityHeaders` | `AddSecurityHeaders(configuration)`, see [Browser](browser.md) |
 | `CacheSettings` | `Cache.AddCache(configuration)`, see [Caching](caching.md) |
 | `Serilog` | `ConfigureStandardLogging()`, see [Errors and logging](errors-and-logging.md) |

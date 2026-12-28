@@ -22,7 +22,7 @@ public class AuditPageTests
     public async Task Start()
     {
         _database = new AdministrationDatabase();
-        _app = await AdministrationTestApp.StartAsync(_database, administration: a => a.AuditKinds<ShopKind>());
+        _app = await AdministrationTestApp.StartAsync(_database, administration: a => a.AddAuditKinds<ShopKind>());
         _cookie = await _app.SignInWithAsync(_database, "AuditReader");
     }
 

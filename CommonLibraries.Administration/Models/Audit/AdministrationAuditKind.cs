@@ -2,7 +2,7 @@ namespace CommonLibraries.Administration.Models.Audit;
 
 /// <summary>
 /// The kinds of audit entries that the library writes. Their names are stored, so none is ever renamed. An application adds its own
-/// with <see cref="AdministrationBuilder.AuditKinds{TKind}"/>.
+/// with <see cref="AdministrationBuilder.AddAuditKinds{TKind}"/>.
 /// </summary>
 public enum AdministrationAuditKind
 {
@@ -49,10 +49,10 @@ public enum AdministrationAuditKind
     AccountChanged,
 
     /// <summary>Settings were saved.</summary>
-    SettingsChanged,
+    AppConfigChanged,
 
     /// <summary>Settings went back to their defaults.</summary>
-    SettingsReset,
+    AppConfigReset,
 
     /// <summary>The application got a new logo.</summary>
     LogoChanged,

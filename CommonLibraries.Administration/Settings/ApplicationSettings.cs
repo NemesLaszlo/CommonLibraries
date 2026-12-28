@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace CommonLibraries.Administration.Settings;
 
 /// <summary>
-/// The section <c>Administration:App</c>: how the application introduces itself. Administrators change it on the settings page, so
+/// The section <c>Administration:App</c>: how the application introduces itself. Administrators change it on the app configuration page, so
 /// read it with <c>IOptionsMonitor&lt;ApplicationSettings&gt;</c>, also in a job. <c>IOptions</c> never follows a change.
 /// </summary>
 public class ApplicationSettings

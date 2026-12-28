@@ -100,4 +100,5 @@ logHelper.SetCurrentMinLevel(LogChannel.Default, LogEventLevel.Debug);
 logHelper.RevertToInitialConfig();
 ```
 
-With **CommonLibraries.Administration**, administrators change them on the [settings page](administration-settings.md).
+With **CommonLibraries.Administration**, administrators change them on the
+[app configuration page](administration-app-configuration.md).

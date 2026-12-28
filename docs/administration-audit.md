@@ -49,7 +49,7 @@ The audit is a part of **CommonLibraries.Administration**, which needs [accounts
            AdministrationError.ChangedMeanwhile => ErrorCode.Conflict,
            _ => ErrorCode.InvalidInput
        },
-       admin => admin.AuditKinds<AuditKind>());
+       admin => admin.AddAuditKinds<AuditKind>());
 
    // After the migration and InitializeAccountsAsync, before the application runs.
    await app.Services.InitializeAdministrationAsync();
@@ -81,7 +81,7 @@ public class PriceService(AppDb db, IAuditService audit)
 
 | Part | What to give |
 |---|---|
-| `kind` | What happened, a value of an enum that `AuditKinds<T>()` knows |
+| `kind` | What happened, a value of an enum that `AddAuditKinds<T>()` knows |
 | `accountId` | The account it is about, when it is about a person |
 | `target` | What else it is about, as a kind and an id: `Order 10042` |
 | `changes` | The fields that changed. `ChangesOf` compares the named properties with the database, and leaves out those that are the same. Call it before the save |
@@ -171,7 +171,7 @@ All below `api/administration/audit`, for signed-in users with `AuditReader`:
 
 | Setting | Type | Default | Description |
 |---|---|---|---|
-| `Administration:Audit:KeepFor` | Time | `365.00:00:00` | How long an entry is kept: 30 days to 10 years. Administrators change it on the [settings page](administration-settings.md) |
+| `Administration:Audit:KeepFor` | Time | `365.00:00:00` | How long an entry is kept: 30 days to 10 years. Administrators change it on the [app configuration page](administration-app-configuration.md) |
 | `Administration:ServerName` | Text | the name of the computer | The name of this server in its entries. Needs a restart |
 
 As an environment variable: `Administration__Audit__KeepFor=730.00:00:00`.
@@ -188,7 +188,7 @@ As an environment variable: `Administration__Audit__KeepFor=730.00:00:00`.
 |---|---|
 | The answer is 403 | The account has no `AuditReader` |
 | The start stops with "The administration needs the accounts" | `AddAdministration` comes before `AddAccounts` |
-| `IAuditService.Add` throws "The audit does not know the kind" | The enum is not registered with `AuditKinds<T>()` |
+| `IAuditService.Add` throws "The audit does not know the kind" | The enum is not registered with `AddAuditKinds<T>()` |
 | The log warns "The audit has no entry ApplicationStarted of this server" | The database was away, or the migration with `AuditEntries` is missing |
 | A spreadsheet puts everything into one column | It expects another separator: `?separator=semicolon` |
 

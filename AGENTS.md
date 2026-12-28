@@ -94,7 +94,7 @@ docker compose -f CommonLibraries.Tests/compose.yaml down
 - In `CommonLibraries.Accounts` and `CommonLibraries.Administration`, a folder says what kind of thing is in it, and below that
   which area: `Controllers/`, `Models/<Area>/` for tables with `DTOs/` next to them, `Services/<Area>/`, `Authorization/`,
   `Filters/`, `Middlewares/`, `Settings/`, `Jobs/`, `Database/`. The areas of the accounts are Accounts, Login, Sessions and Mail,
-  those of the administration Audit, ApiErrors, LogFiles, Status, Settings and Export. One class in a file, the namespace of the
+  those of the administration Audit, ApiErrors, LogFiles, Status, AppConfig and Export. One class in a file, the namespace of the
   folder, and `I<Name>Service` next to `<Name>Service`. The tests in `CommonLibraries.Tests/Accounts/` and `Administration/` have
   the same areas; helpers that several areas use are in `CommonLibraries.Tests/Infrastructure/`.
 - File-scoped namespaces, and an XML comment on every public member of the libraries: a warning of the build, an error in CI.

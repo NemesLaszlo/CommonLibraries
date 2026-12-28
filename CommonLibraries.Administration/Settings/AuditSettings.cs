@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace CommonLibraries.Administration.Settings;
 
-/// <summary>The section <c>Administration:Audit</c>. Administrators change it on the settings page.</summary>
+/// <summary>The section <c>Administration:Audit</c>. Administrators change it on the app configuration page.</summary>
 internal class AuditSettings
 {
     public const string Section = ServerSettings.Section + ":Audit";

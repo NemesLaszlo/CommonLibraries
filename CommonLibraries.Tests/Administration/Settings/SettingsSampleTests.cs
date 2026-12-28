@@ -1,5 +1,5 @@
+using CommonLibraries.Administration.Services.AppConfig;
 using CommonLibraries.Administration.Services.LogFiles;
-using CommonLibraries.Administration.Services.Settings;
 using CommonLibraries.Administration.Settings;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.Extensions.Configuration;
@@ -20,7 +20,7 @@ public class SettingsSampleTests
         entry<ApplicationSettings>(ApplicationSettings.Section),
         entry<AuditSettings>(AuditSettings.Section),
         entry<ApiErrorSettings>(ApiErrorSettings.Section),
-        entry<SettingsPageSettings>(SettingsPageSettings.Section),
+        entry<AppConfigSettings>(AppConfigSettings.Section),
         entry<LogFileSettings>(LogFileSettings.Section),
         entry<CleanUpSettings>(CleanUpSettings.Section),
         entry<ConfigSyncSettings>(ConfigSyncSettings.Section)
@@ -72,7 +72,7 @@ public class SettingsSampleTests
     {
         await using var app = await AdministrationTestApp.StartAsync(_database);
         var fields = app.Services.GetRequiredService<SettingFields>().Groups.SelectMany(g => g.Fields).Select(f => f.Name);
-        Assert.That(sample.Keys.Where(key => sample.CommentsOf(key).Any(line => line.Contains("NOTE: administrators can change this on the settings page"))),
+        Assert.That(sample.Keys.Where(key => sample.CommentsOf(key).Any(line => line.Contains("NOTE: administrators can change this on the app configuration page"))),
             Is.EquivalentTo(fields));
     }
 

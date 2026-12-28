@@ -55,7 +55,7 @@ public Task<PaginationDTO<BookDTO>> Get([FromQuery] SimpleQueryInputDTO<BookOrde
 | To know who changed what | An audit whose entries are saved with the change, with a search and a download | [Audit](docs/administration-audit.md) |
 | To know what went wrong for whom | The errors of the API on a page for administrators, stored in the background | [API errors](docs/administration-api-errors.md) |
 | To read the log without a login on the server | Log files with a page for administrators: read, search by request, download | [Log files](docs/administration-log-files.md) |
-| Settings that administrators change | A page for the settings you choose, checked by the rules of their class, on all servers without a restart | [Settings for administrators](docs/administration-settings.md) |
+| Settings that administrators change | A page for the settings you choose, checked by the rules of their class, on all servers without a restart | [App configuration](docs/administration-app-configuration.md) |
 | Settings files that keep up | New settings are added to the `appsettings.json` of an installation, with their comments | [Settings](docs/settings.md) |
 
 ## How it fits together

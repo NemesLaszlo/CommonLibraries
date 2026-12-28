@@ -1,5 +1,5 @@
 using CommonLibraries.Administration.Filters;
-using CommonLibraries.Administration.Services.Settings;
+using CommonLibraries.Administration.Services.AppConfig;
 using CommonLibraries.Administration.Services.Status;
 using CommonLibraries.Administration.Settings;
 using Microsoft.AspNetCore.Diagnostics;
