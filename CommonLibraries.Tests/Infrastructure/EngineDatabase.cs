@@ -13,16 +13,28 @@ public enum DatabaseEngine
 }
 
 /// <summary>
-/// A database of its own for one test. SQLite is in memory; the others are on the servers of the live tests, and are deleted.
+/// A database of its own for one test. SQLite is in memory or in a file; the others are on the servers of the live tests. All are deleted.
 /// </summary>
 internal sealed class EngineDatabase : IAsyncDisposable
 {
     private readonly SqliteConnection? _keepAlive;
+    private readonly string? _file;
 
-    public EngineDatabase(DatabaseEngine engine)
+    /// <param name="engine">The engine.</param>
+    /// <param name="inFile">
+    /// For SQLite: in a file, others can read while somebody writes, and see what was there before, as with most other engines. In memory
+    /// they wait.
+    /// </param>
+    public EngineDatabase(DatabaseEngine engine, bool inFile = false)
     {
         Engine = engine;
         var name = $"test_{Guid.NewGuid():N}";
+        if (engine == DatabaseEngine.Sqlite && inFile)
+        {
+            _file = Path.Combine(Path.GetTempPath(), $"{name}.db");
+            ConnectionString = $"Data Source={_file}";
+            return;
+        }
         ConnectionString = engine switch
         {
             DatabaseEngine.Sqlite => $"Data Source={name};Mode=Memory;Cache=Shared",
@@ -59,6 +71,13 @@ internal sealed class EngineDatabase : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (_file != null)
+        {
+            using (var connection = new SqliteConnection(ConnectionString))
+                SqliteConnection.ClearPool(connection);
+            File.Delete(_file);
+            return;
+        }
         if (_keepAlive != null)
         {
             await _keepAlive.DisposeAsync();

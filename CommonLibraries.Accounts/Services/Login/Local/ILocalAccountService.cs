@@ -1,6 +1,8 @@
+using Microsoft.AspNetCore.Http;
+
 namespace CommonLibraries.Accounts.Services.Login.Local;
 
-/// <summary>Creates accounts with a password and lets them in. Each method returns the account that may sign in.</summary>
+/// <summary>Creates accounts with a password and lets them in. Each method returns the account.</summary>
 internal interface ILocalAccountService
 {
     /// <summary>Creates the first administrator, which works once.</summary>
@@ -17,7 +19,7 @@ internal interface ILocalAccountService
         CancellationToken cancelToken);
 
     /// <summary>
-    /// Checks a name and a password, and whether the account may sign in. Only somebody with the right password is told why not.
+    /// Checks a name and a password, and begins a session. Only somebody with the right password is told why the account may not sign in.
     /// </summary>
-    Task<Guid> SignInAsync(string userName, string password, string? client, CancellationToken cancelToken);
+    Task<Guid> SignInAsync(HttpContext context, string userName, string password, CancellationToken cancelToken);
 }

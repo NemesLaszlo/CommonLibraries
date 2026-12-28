@@ -20,7 +20,7 @@ namespace CommonLibraries.Accounts.Controllers;
 [CheckInput]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 internal sealed class PasswordController(ILocalPasswordService passwords, IPasswordCheckService check, IAttemptLimitService limits,
-    ISessionService sessions, IAccountMailService mails, IOptions<LoginSettings> settings, IAccountErrors errors) : ControllerBase
+    IAccountMailService mails, IOptions<LoginSettings> settings, IAccountErrors errors) : ControllerBase
 {
     /// <summary>Sends a link to a new password. The answer is the same whether there is such an account or not.</summary>
     [HttpPost("forgot")]
@@ -51,9 +51,8 @@ internal sealed class PasswordController(ILocalPasswordService passwords, IPassw
     public async Task<IActionResult> Change(ChangePasswordDTO change, CancellationToken cancelToken)
     {
         var id = SignedInUser.AccountOf(User)!.Value;
-        await check.CheckOwnAsync(id, change.Password, ClientAddress.HashOf(HttpContext), cancelToken);
-        await passwords.ChangeAsync(id, change.NewPassword, cancelToken);
-        await sessions.SignInAsync(HttpContext, id);
+        var verifiedHash = await check.CheckOwnAsync(id, change.Password, ClientAddress.HashOf(HttpContext), cancelToken);
+        await passwords.ChangeAsync(HttpContext, id, verifiedHash, change.NewPassword, cancelToken);
         return NoContent();
     }
 }

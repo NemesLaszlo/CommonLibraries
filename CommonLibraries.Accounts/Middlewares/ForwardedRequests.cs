@@ -31,11 +31,16 @@ internal sealed class ForwardedRequests(IOptions<HttpSettings> settings, ILogger
 
     private void warn(IPAddress? sender)
     {
-        var name = sender?.ToString() ?? "a connection without an address";
-        if (_warned.IsFirst(name))
+        if (!_warned.IsFirst(sender?.ToString() ?? ""))
+            return;
+        if (sender == null)
+            log.LogWarning("Forwarded headers from a connection without an address, such as a Unix socket, are ignored. All visitors count " +
+                "as one address, so wrong passwords of one can make the others wait. Let the proxy connect over TCP, for example to " +
+                "127.0.0.1, and add the address that it comes from to HttpSettings:TrustedProxies");
+        else
             log.LogWarning("Forwarded headers from {Sender} are ignored, because it is not a known proxy. All its visitors count as one " +
                 "address, so wrong passwords of one can make the others wait. If it is a proxy of this application, add it to " +
-                "HttpSettings:TrustedProxies; if not, somebody tried to hide their address, and nothing has to be done", name);
+                "HttpSettings:TrustedProxies; if not, somebody tried to hide their address, and nothing has to be done", sender);
     }
 
     private static bool isForwarding(string header) => header.Equals("Forwarded", StringComparison.OrdinalIgnoreCase)

@@ -24,11 +24,14 @@ internal sealed class AccountTokenService(IAccountsDbContext db, TimeProvider cl
         return token;
     }
 
+    public async Task<Guid> AccountOfAsync(string token, AccountTokenPurpose purpose, CancellationToken cancelToken) =>
+        await working(Sha256Hex.Of(token), purpose, clock.GetUtcNow().UtcDateTime).Select(t => (Guid?)t.AccountId)
+            .SingleOrDefaultAsync(cancelToken) ?? throw errors.InvalidToken();
+
     public async Task<AccountToken> UseAsync(string token, AccountTokenPurpose purpose, CancellationToken cancelToken)
     {
         var (hash, now) = (Sha256Hex.Of(token), clock.GetUtcNow().UtcDateTime);
-        if (await db.AccountTokens.Where(t => t.Hash == hash && t.Purpose == purpose && t.Used == null && t.Ends > now)
-            .ExecuteUpdateAsync(set => set.SetProperty(t => t.Used, now), cancelToken) == 0)
+        if (await working(hash, purpose, now).ExecuteUpdateAsync(set => set.SetProperty(t => t.Used, now), cancelToken) == 0)
             throw errors.InvalidToken();
         return await db.AccountTokens.AsNoTracking().SingleAsync(t => t.Hash == hash, cancelToken);
     }
@@ -38,6 +41,9 @@ internal sealed class AccountTokenService(IAccountsDbContext db, TimeProvider cl
         var now = clock.GetUtcNow().UtcDateTime;
         return db.AccountTokens.Where(which).Where(t => t.Used == null).ExecuteUpdateAsync(set => set.SetProperty(t => t.Used, now), cancelToken);
     }
+
+    private IQueryable<AccountToken> working(string hash, AccountTokenPurpose purpose, DateTime now) =>
+        db.AccountTokens.Where(t => t.Hash == hash && t.Purpose == purpose && t.Used == null && t.Ends > now);
 
     // A new password opens the account, so its link lives shorter.
     private static TimeSpan durationOf(AccountTokenPurpose purpose) =>

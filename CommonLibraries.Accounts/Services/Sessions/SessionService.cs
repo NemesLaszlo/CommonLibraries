@@ -6,8 +6,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CommonLibraries.Accounts.Services.Sessions;
 
-internal sealed class SessionService(IAccountsDbContext db, SessionStore store, IAuthenticationSchemeProvider schemes, TimeProvider clock)
-    : ISessionService
+internal sealed class SessionService(IAccountsDbContext db, SessionStore store, IAuthenticationSchemeProvider schemes,
+    IHttpContextAccessor http, TimeProvider clock) : ISessionService
 {
     // The database says when a session ends, and use moves that, also use without a response that could renew the cookie, such as a
     // call to a hub. So the cookie lasts as long as browsers keep one.
@@ -42,6 +42,14 @@ internal sealed class SessionService(IAccountsDbContext db, SessionStore store, 
         var ended = await db.AccountSessions.Where(which).Where(s => s.Revoked == null && s.Ends > now)
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.Revoked, now), cancelToken);
         store.Forget(whichHere);
+        // In a transaction, other requests see the sessions as they were until the commit, and this server would remember that. The
+        // answer goes out after the commit.
+        if (http.HttpContext?.Response is { HasStarted: false } response)
+            response.OnStarting(() =>
+            {
+                store.Forget(whichHere);
+                return Task.CompletedTask;
+            });
         return ended;
     }
 }

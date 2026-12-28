@@ -46,18 +46,19 @@ public class ForwardedRequestsTests
         Assert.That(await client.GetStringAsync("seen"), Does.EndWith(" https://app.example.com/shop"));
     }
 
-    [Test]
-    public async Task An_unknown_proxy_is_reported_once()
+    [TestCase("192.0.2.1", "192.0.2.1 are ignored, because it is not a known proxy")]
+    [TestCase(null, "a connection without an address, such as a Unix socket, are ignored. All visitors count as one address, so wrong " +
+        "passwords of one can make the others wait. Let the proxy connect over TCP")]
+    public async Task An_unknown_proxy_is_reported_once(string? sender, string warning)
     {
-        await using var app = await AccountsTestApp.StartAsync(_database, sender: "192.0.2.1", log: _log);
+        await using var app = await AccountsTestApp.StartAsync(_database, sender: sender, log: _log);
         using var client = app.GetTestClient();
         await client.GetStringAsync("seen");
         Assert.That(_log.Text, Does.Not.Contain("Forwarded headers from"));
         client.DefaultRequestHeaders.Add("X-Forwarded-For", "203.0.113.7");
         for (var i = 0; i < 3; i++)
             await client.GetStringAsync("seen");
-        Assert.That(_log.Text.Split('\n').Count(l => l.StartsWith("Warning: Forwarded headers from 192.0.2.1 are ignored", StringComparison.Ordinal)),
-            Is.EqualTo(1));
+        Assert.That(_log.Text.Split('\n').Where(l => l.Contains("Forwarded headers from")).Single(), Does.StartWith($"Warning: Forwarded headers from {warning}"));
     }
 
     private async Task<string> seen(string? trusted, string? sender, string forwardedFor)

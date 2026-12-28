@@ -1,3 +1,5 @@
+using CommonLibraries.Accounts.Services.Login.Local;
+
 namespace CommonLibraries.Accounts.Services.Accounts;
 
 /// <summary>
@@ -13,6 +15,14 @@ internal interface IAccountEmailService
     /// <summary>Gives an account another address, which is not confirmed. Links that were sent to the old one end.</summary>
     /// <returns>False when it is the same address, perhaps with other capital letters. Then it stays as confirmed as it was.</returns>
     Task<bool> ChangeAsync(Guid accountId, string email, CancellationToken cancelToken);
+
+    /// <summary>As <see cref="ChangeAsync"/>, for somebody who has entered the password of the account.</summary>
+    /// <param name="accountId">The account.</param>
+    /// <param name="verifiedHash">What <see cref="IPasswordCheckService.CheckOwnAsync"/> returned for the password.</param>
+    /// <param name="email">The new address.</param>
+    /// <param name="cancelToken">Cancels the work.</param>
+    /// <exception cref="AppException">Those of <see cref="IPasswordCheckService.LockAsync"/>.</exception>
+    Task<bool> ChangeOwnAsync(Guid accountId, string verifiedHash, string email, CancellationToken cancelToken);
 
     /// <summary>True when another account has confirmed the address.</summary>
     Task<bool> IsTakenAsync(string emailKey, Guid accountId, CancellationToken cancelToken);

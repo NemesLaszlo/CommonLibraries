@@ -29,6 +29,10 @@ internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSe
     // By the hash of the secret for requests, and by the id of the session for open connections.
     private readonly MemoryCache _cache = new(new MemoryCacheOptions());
 
+    // What a request has read before something was forgotten can be old, so it is not remembered after that.
+    private readonly Lock _remembering = new();
+    private int _timesForgotten;
+
     // How exact LastSeen is. Otherwise every request would write. Short sessions need it more exact, or they would end in use.
     private readonly TimeSpan _lastSeenStep = TimeSpan.FromTicks(Math.Min(TimeSpan.FromMinutes(5).Ticks, settings.Value.SessionDuration.Ticks / 4));
 
@@ -92,9 +96,13 @@ internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSe
     /// <summary>Makes this server look again. The others notice within <see cref="LoginSettings.SessionCheckInterval"/>.</summary>
     public void Forget(Func<SignedInUser, bool> which)
     {
-        foreach (var key in _cache.Keys)
-            if (_cache.TryGetValue(key, out SignedInUser? user) && which(user!))
-                _cache.Remove(key);
+        lock (_remembering)
+        {
+            _timesForgotten++;
+            foreach (var key in _cache.Keys)
+                if (_cache.TryGetValue(key, out SignedInUser? user) && which(user!))
+                    _cache.Remove(key);
+        }
     }
 
     // Not cancelled with the request: whoever signs out and closes the page is signed out.
@@ -125,6 +133,7 @@ internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSe
         CancellationToken cancelToken)
     {
         var now = clock.GetUtcNow().UtcDateTime;
+        var timesForgotten = Volatile.Read(ref _timesForgotten);
         if (_cache.TryGetValue(key, out SignedInUser? cached) && cached!.Ends > now && !(isUse && cached.LastSeen < now - _lastSeenStep)
             && !(readPermissions && await hasOtherPermissionsAsync(cached, cancelToken)))
             return cached;
@@ -136,8 +145,12 @@ internal sealed class SessionStore(IServiceScopeFactory scopes, IOptions<LoginSe
                 Forget(u => u.SessionId == cached.SessionId);
             return null;
         }
-        _cache.Set(key, user, settings.Value.SessionCheckInterval);
-        _cache.Set(user.SessionId, user, settings.Value.SessionCheckInterval);
+        lock (_remembering)
+            if (timesForgotten == _timesForgotten)
+            {
+                _cache.Set(key, user, settings.Value.SessionCheckInterval);
+                _cache.Set(user.SessionId, user, settings.Value.SessionCheckInterval);
+            }
         return user;
     }
 

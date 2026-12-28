@@ -50,9 +50,9 @@ internal sealed class EmailController(IAccountEmailService emails, IPasswordChec
     public async Task<IActionResult> Change(ChangeEmailDTO change, CancellationToken cancelToken)
     {
         var id = SignedInUser.AccountOf(User)!.Value;
-        await check.CheckOwnAsync(id, change.Password, ClientAddress.HashOf(HttpContext), cancelToken);
+        var verifiedHash = await check.CheckOwnAsync(id, change.Password, ClientAddress.HashOf(HttpContext), cancelToken);
         await countAsync(cancelToken);
-        if (await emails.ChangeAsync(id, change.Email, cancelToken))
+        if (await emails.ChangeOwnAsync(id, verifiedHash, change.Email, cancelToken))
             mails.SendConfirmation(Request, id);
         return NoContent();
     }

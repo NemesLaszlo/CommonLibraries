@@ -13,6 +13,13 @@ internal interface IAccountTokenService
     /// <param name="cancelToken">Cancels the work.</param>
     Task<string> CreateAsync(Guid accountId, AccountTokenPurpose purpose, string? emailKey, CancellationToken cancelToken);
 
+    /// <summary>
+    /// The account of a token that works. Lock it with <see cref="AccountLock"/> before <see cref="UseAsync"/>: a change of the account
+    /// locks it first and then ends its tokens, and the other way round the two would block each other.
+    /// </summary>
+    /// <exception cref="AppException"><see cref="AccountError.InvalidToken"/>: the token does not work, or not any more.</exception>
+    Task<Guid> AccountOfAsync(string token, AccountTokenPurpose purpose, CancellationToken cancelToken);
+
     /// <summary>Uses a token up, in the transaction of what it allows. Of two requests at once only one gets it.</summary>
     /// <exception cref="AppException"><see cref="AccountError.InvalidToken"/>: the token does not work, or not any more.</exception>
     Task<AccountToken> UseAsync(string token, AccountTokenPurpose purpose, CancellationToken cancelToken);

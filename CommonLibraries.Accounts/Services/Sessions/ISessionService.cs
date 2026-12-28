@@ -1,3 +1,4 @@
+using CommonLibraries.Accounts.Services.Accounts;
 using CommonLibraries.Accounts.Settings;
 using Microsoft.AspNetCore.Http;
 
@@ -7,8 +8,9 @@ namespace CommonLibraries.Accounts.Services.Sessions;
 internal interface ISessionService
 {
     /// <summary>
-    /// Signs an account in, for every login method. The caller has checked that it may sign in. A session that the browser already
-    /// has ends.
+    /// Signs an account in, for every login method. The caller has checked that it may sign in: for an account that is not new, in the same
+    /// transaction and after <see cref="AccountLock"/>. Otherwise somebody could end all sessions between the check and this one. A session
+    /// that the browser already has ends.
     /// </summary>
     /// <param name="context">The request, which gets the cookie.</param>
     /// <param name="accountId">The account.</param>
