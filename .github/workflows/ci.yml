@@ -55,6 +55,9 @@ jobs:
         run: docker compose -f CommonLibraries.Tests/compose.yaml up -d --wait --wait-timeout 180
       - run: dotnet build -c Release
       - run: dotnet test -c Release --no-build --filter TestCategory=Live
+        env:
+          # Switches off the check of certificates in every program with libldap. The library has to check them all the same.
+          LDAPTLS_REQCERT: never
       - name: Run the sample
         working-directory: samples/BookStore
         run: |

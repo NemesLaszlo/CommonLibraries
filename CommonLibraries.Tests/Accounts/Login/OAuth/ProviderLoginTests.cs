@@ -61,6 +61,15 @@ public sealed class ProviderLoginTests : IAsyncDisposable
     }
 
     [Test]
+    public async Task People_can_choose_their_account_at_Microsoft()
+    {
+        using var microsoft = new StandInProvider { Issuer = "https://login.microsoftonline.com/{tenantid}/v2.0" };
+        await using var app = await ProviderTestApp.StartAsync(ProviderTestApp.On("Microsoft", "TenantId=common"), microsoft);
+        using var browser = app.OpenBrowser();
+        Assert.That((await browser.OpenAsync("/api/account/login/microsoft")).Query, Does.Contain("&prompt=select_account"));
+    }
+
+    [Test]
     public async Task The_cookies_belong_to_the_way_back_only()
     {
         await _browser.OpenAsync(Login);

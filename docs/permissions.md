@@ -81,7 +81,7 @@ The page of the users needs these requests:
 | `POST api/account/users/{id}/reset-link` | `UserAdmin` | Makes a link to a new password that works once, for one hour. For somebody who gets no emails: the administrator hands it over |
 
 - An account that holds more than `Public` can only be changed with `SuperAdmin`. Otherwise somebody with `UserAdmin` could make a
-  link to a new password for an administrator, and become one.
+  link to a new password for an administrator, and become one. A link from before ends when the account gets a permission.
 - An account of the list has `permissions`, which administrators gave, and `permissionsFromDirectory`, which come from the
   settings or a group of the company directory. The second ones can only be changed there.
 - There is always an administrator who can sign in. Whoever takes the permission from the last one, or disables or deletes

@@ -71,7 +71,7 @@ Somebody has to be the first one. Who that is depends on the logins:
 |---|---|
 | Password | Whoever sends the setup form. `/login` shows it while `setupOpen` is true. Until then nobody can register |
 | Directory or Windows | Somebody named in `AdminUsers`, or in a group for `SuperAdmin` in `PermissionGroups`. With a password login besides, either way works |
-| Microsoft, Google or Okta, without a password login | The first person who signs in there, also when `AllowNewUsers` is false |
+| Microsoft, Google or Okta, without a password login | The first person who signs in there, also when `AllowNewUsers` is false. When the settings name somebody of the directory, only that person can be the first |
 
 **Do this yourself, right after the installation.** With the setup form or a provider, whoever comes first gets everything.
 
@@ -360,7 +360,8 @@ The answer has the code that your `MapError` gives. These can come on the pages 
 | `NotSignedIn` | 401 | There is no session, or it has ended | Lead to `/login` |
 
 `WrongPassword` does not say whether the name exists, or whether the person has to wait. Otherwise strangers could find out who has an
-account.
+account. The time does not tell it either: each of these answers takes a second. Only a directory that needs longer than that can still
+be slower for a name that it has.
 
 ### Linked logins on the profile page
 
@@ -417,6 +418,7 @@ Providers and the domain have limits of their own.
 
 - A password has 10 to 200 characters. A user name has 3 to 40 letters, digits, dots, underscores and hyphens.
 - A link to a new password works once, for one hour. A link that confirms an address works for three days.
+- A link that an administrator handed over ends when the account gets a permission. Otherwise whoever made it could use the permission.
 - A new password ends all other sessions.
 - When the link to a new password is the first proof that the mailbox belongs to the person, it also removes the linked logins. Somebody
   else could have registered with this address before and linked their own.
@@ -459,7 +461,7 @@ Providers and the domain have limits of their own.
 | `failed`, and the log says that the token is too old or from the future | The clock of the server |
 | `newUsersNotAllowed` for everybody | `AllowNewUsers` is false, and nobody has linked the login |
 | The start stops with "does not support LoginSettings:..." | The application does not call `AllowCompanyLogins()` |
-| The directory refuses the certificate | `Host` has to be a name in the certificate. For a private authority, set `CaCertificatesPath` |
+| The certificate of the directory is not accepted | `Host` has to be a name in the certificate. For a private authority, set `CaCertificatesPath`. The variable `LDAPTLS_REQCERT` and `ldap.conf` do not switch the check off here |
 | Windows asks for a password | The browser does not trust the address yet, or the name of the application has no `setspn` entry |
 
 - For each failed login at a provider or with Windows, the log has a line with the reason. It never has a password, a code

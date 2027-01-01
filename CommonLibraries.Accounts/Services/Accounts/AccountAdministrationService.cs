@@ -32,6 +32,8 @@ internal sealed class AccountAdministrationService(IAccountsDbContext db, AppPer
         db.AccountPermissions.RemoveRange(removed);
         db.AccountPermissions.AddRange(added.Select(p => new AccountPermission { AccountId = accountId, Permission = p }));
         await db.SaveChangesAsync(cancelToken);
+        if (got.Length > 0)
+            await tokens.EndHandedOverAsync(accountId, cancelToken);
         if (got.Length + lost.Length > 0)
             await events.RaiseAsync(new AccountEvent(AccountEventKind.PermissionsChanged, accountId)
             {
@@ -92,8 +94,9 @@ internal sealed class AccountAdministrationService(IAccountsDbContext db, AppPer
 
     private async Task checkActorAsync(Guid actorId, Guid accountId, string needed, CancellationToken cancelToken)
     {
-        // Otherwise a link to a new password would be a way to get the permissions of this account.
-        if ((await heldByAsync(accountId, cancelToken)).Any(p => p != AppPermissions.Public))
+        // Otherwise a link to a new password would be a way to get the permissions of this account. A name that this version of the
+        // application does not know counts too: on another server, or after the next update, it can mean something.
+        if (await db.AccountPermissions.AnyAsync(p => p.AccountId == accountId, cancelToken))
             needed = AppPermissions.SuperAdmin;
         if (!await db.Accounts.AnyAsync(a => a.Id == actorId && !a.Disabled, cancelToken)
             || !(await heldByAsync(actorId, cancelToken)).Contains(needed))

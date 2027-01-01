@@ -85,6 +85,16 @@ internal sealed class DirectoryAccountsLiveTests(DirectoryType type) : IAsyncDis
         Assert.That(problem, Is.InstanceOf<OptionsValidationException>());
         Assert.That(problem!.Message, Does.Contain("LoginSettings:Directory:AdminUsers").And.Contain("'nobody'").And.Contain("'*'"));
 
+        // Whoever comes from a provider does not become one, because the settings name somebody else.
+        await Assert.CatchAsync<OptionsValidationException>(() => _test.StartAsync(new()
+        {
+            ["Local:Enabled"] = "false",
+            ["OAuthSettings:Google:Enabled"] = "true",
+            ["OAuthSettings:Google:AppId"] = "id",
+            ["OAuthSettings:Google:AppSecret"] = "hidden",
+            ["HttpSettings:PublicUrl"] = "https://app.example.com"
+        }, done: false, directory: settings));
+
         // The form on the sign-in page can make the first one.
         await using (await _test.StartAsync(done: false, directory: settings))
             assertWarnings(1);

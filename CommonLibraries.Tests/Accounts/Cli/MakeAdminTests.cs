@@ -1,4 +1,5 @@
 using System.Net;
+using CommonLibraries.Accounts.Database;
 using CommonLibraries.Accounts.Models.Accounts;
 using CommonLibraries.Accounts.Models.Login;
 using CommonLibraries.Accounts.Services.Accounts;
@@ -108,6 +109,30 @@ public class MakeAdminTests(DatabaseEngine engine)
         Assert.That(await runAsync("ada"), Is.Zero);
         Assert.That(_output.ToString(), Is.EqualTo("ada was an administrator already.\n"));
         Assert.That(await eventsAsync(), Is.EqualTo(["MadeAdministrator nobody [SuperAdmin]"]));
+    }
+
+    [Test]
+    public async Task A_name_that_somebody_wrote_in_another_case_is_the_same_permission()
+    {
+        await _database.AddAccountAsync("ada", "superadmin");
+        Assert.That(await runAsync("ada"), Is.Zero, _log.Text);
+        Assert.That(_output.ToString(), Does.StartWith("ada was an administrator already.\n"));
+    }
+
+    [Test]
+    public async Task A_link_from_before_does_not_open_the_account_any_more()
+    {
+        var ada = await addWithPasswordAsync();
+        await _database.AddAsync(new AccountToken
+        {
+            Hash = Sha256Hex.Of("handed over"),
+            Purpose = AccountTokenPurpose.ResetPassword,
+            AccountId = ada.Id,
+            Ends = DateTime.UtcNow.AddHours(1)
+        });
+        Assert.That(await runAsync("ada"), Is.Zero, _log.Text);
+        await using var db = _database.Open();
+        Assert.That(await db.AccountTokens.Select(t => t.Used).SingleAsync(), Is.Not.Null);
     }
 
     [Test]

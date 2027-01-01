@@ -1,3 +1,5 @@
+using CommonLibraries.Accounts.Authorization;
+
 namespace CommonLibraries.Accounts.Settings;
 
 /// <summary>The LDAP server or Active Directory that people sign in with.</summary>
@@ -87,6 +89,11 @@ internal class DirectoryLoginSettings
     /// </summary>
     internal IEnumerable<string> GroupsOf(string permission) =>
         PermissionGroups.Where(p => p.Key.Equals(permission, StringComparison.OrdinalIgnoreCase)).SelectMany(p => filled(p.Value));
+
+    /// <summary>
+    /// True when the settings say which people of the directory are administrators. Then nobody else becomes the first one by coming first.
+    /// </summary>
+    internal bool NamesAdministrators => Enabled && (FilledAdminUsers.Any() || GroupsOf(AppPermissions.SuperAdmin).Any());
 
     private static IEnumerable<string> filled(string[]? names) =>
         (names ?? []).Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim());

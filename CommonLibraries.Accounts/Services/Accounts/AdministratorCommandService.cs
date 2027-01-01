@@ -7,8 +7,8 @@ using Microsoft.Extensions.Options;
 
 namespace CommonLibraries.Accounts.Services.Accounts;
 
-internal sealed class AdministratorCommandService(IAccountsDbContext db, IAccountEventService events, IOptions<LoginSettings> login,
-    TimeProvider clock) : IAdministratorCommandService
+internal sealed class AdministratorCommandService(IAccountsDbContext db, IAccountTokenService tokens, IAccountEventService events,
+    IOptions<LoginSettings> login, TimeProvider clock) : IAdministratorCommandService
 {
     public async Task<MadeAdministrator> MakeAdministratorAsync(string userName, bool enable, CancellationToken cancelToken)
     {
@@ -41,10 +41,12 @@ internal sealed class AdministratorCommandService(IAccountsDbContext db, IAccoun
 
         if (!await db.AccountStates.AnyAsync(s => s.Name == AccountState.SetupDone, cancelToken))
             db.AccountStates.Add(new AccountState { Name = AccountState.SetupDone, Changed = clock.GetUtcNow().UtcDateTime });
-        var wasAdministrator = await db.AccountPermissions
-            .AnyAsync(p => p.AccountId == account.Id && p.Permission == AppPermissions.SuperAdmin, cancelToken);
+        var wasAdministrator = await db.IsAdministratorAsync(account.Id, cancelToken);
         if (!wasAdministrator)
+        {
             db.AccountPermissions.Add(new AccountPermission { AccountId = account.Id, Permission = AppPermissions.SuperAdmin });
+            await tokens.EndHandedOverAsync(account.Id, cancelToken);
+        }
         await db.SaveChangesAsync(cancelToken);
         if (account.Disabled)
         {

@@ -5,6 +5,7 @@ using CommonLibraries.Accounts.Services.Login.Directory;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using static CommonLibraries.Tests.Accounts.Login.Directory.DirectoryTestApp;
 
 namespace CommonLibraries.Tests.Accounts.Login.Directory;
@@ -241,6 +242,37 @@ public class DirectoryAccountsTests(DatabaseEngine engine)
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             return await AccountsTestApp.ErrorOfAsync(response);
         }
+    }
+
+    [Test]
+    public async Task Every_refusal_takes_equally_long()
+    {
+        _test.Directory.Set("1", "ada");
+        _test.Directory.Set("2", "ben");
+        _test.Directory.Disabled["2"] = true;
+        await using var app = await _test.StartAsync();
+        await EnterAsync(app, "ada");
+        var clock = app.Services.GetRequiredService<InstantClock>();
+        // Only a wrong password needs a second connection.
+        _test.Directory.Answering = answer => clock.Advance(TimeSpan.FromMilliseconds(answer == DirectoryAnswer.WrongPassword ? 300 : 40));
+        // The third wrong one for ada writes that the login is blocked, and the fourth does not get to the directory.
+        foreach (var name in new[] { "nobody", "ben", "ada", "ada", "ada", "ada" })
+        {
+            var begun = clock.Elapsed;
+            Assert.That((await SignInAsync(app, name, "wrong")).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(clock.Elapsed - begun, Is.EqualTo(TimeSpan.FromSeconds(1)), name);
+        }
+        Assert.That(await _test.EventsAsync(), Does.Contain("SignInBlocked nobody"));
+    }
+
+    [Test]
+    public async Task A_refusal_that_took_longer_does_not_wait_any_more()
+    {
+        await using var app = await _test.StartAsync();
+        var clock = app.Services.GetRequiredService<InstantClock>();
+        _test.Directory.Answering = _ => clock.Advance(TimeSpan.FromSeconds(3));
+        Assert.That((await SignInAsync(app, "nobody", "wrong")).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(clock.Elapsed, Is.EqualTo(TimeSpan.FromSeconds(3)));
     }
 
     [Test]

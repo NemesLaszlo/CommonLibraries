@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using CommonLibraries.Accounts.Authorization;
 using CommonLibraries.Accounts.Database;
 using CommonLibraries.Accounts.Services.Sessions;
 using Microsoft.EntityFrameworkCore;
@@ -58,7 +57,7 @@ internal sealed class AccountDeletionService(IAccountsDbContext db, SessionStore
         var account = await db.LockAccountAsync(accountId, cancelToken) ?? throw errors.Create(whenGone, "There is no such account");
         if (check != null)
             await check();
-        if (await db.AccountPermissions.AnyAsync(p => p.AccountId == accountId && p.Permission == AppPermissions.SuperAdmin, cancelToken))
+        if (await db.IsAdministratorAsync(accountId, cancelToken))
             await db.KeepOneAdministratorAsync(accountId, errors, cancelToken);
         // From here on nobody can add a row with a foreign key to the account: they wait, and then it is gone. PostgreSQL does that only
         // after a change in a unique column. The value is never the hash of a name.

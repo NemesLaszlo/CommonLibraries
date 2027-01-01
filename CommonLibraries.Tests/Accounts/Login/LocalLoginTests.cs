@@ -239,6 +239,25 @@ public class LocalLoginTests(DatabaseEngine engine)
     }
 
     [Test]
+    public async Task Every_refusal_takes_equally_long()
+    {
+        await using var app = await start(done: true, sender: Here);
+        await addAda();
+        var clock = app.Services.GetRequiredService<InstantClock>();
+        using (await signIn(app, "ada", Password))
+            Assert.That(clock.Elapsed, Is.EqualTo(TimeSpan.Zero), "the right password does not wait");
+        // The fifth writes that the login is blocked, and the sixth has to wait without a look at the password.
+        foreach (var name in new[] { "nobody", "ada" })
+            for (var i = 0; i < 6; i++)
+            {
+                var begun = clock.Elapsed;
+                using var refused = await signIn(app, name, Wrong);
+                Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+                Assert.That(clock.Elapsed - begun, Is.EqualTo(TimeSpan.FromSeconds(1)), name);
+            }
+    }
+
+    [Test]
     public async Task The_right_password_forgets_earlier_mistakes()
     {
         await using var app = await start(done: true, sender: Here);

@@ -24,6 +24,12 @@ internal interface IAccountTokenService
     /// <exception cref="AppException"><see cref="AccountError.InvalidToken"/>: the token does not work, or not any more.</exception>
     Task<AccountToken> UseAsync(string token, AccountTokenPurpose purpose, CancellationToken cancelToken);
 
+    /// <summary>
+    /// Ends the links to a new password that administrators have handed over. Goes where an account gets a permission: whoever made a link
+    /// could have kept it, and would get the permission with it.
+    /// </summary>
+    Task EndHandedOverAsync(Guid accountId, CancellationToken cancelToken);
+
     /// <summary>Ends tokens that nobody has used.</summary>
     Task EndAsync(Expression<Func<AccountToken, bool>> which, CancellationToken cancelToken);
 }

@@ -6,6 +6,7 @@ using CommonLibraries.Accounts;
 using CommonLibraries.Accounts.Authorization;
 using CommonLibraries.Accounts.Middlewares;
 using CommonLibraries.Accounts.Services;
+using CommonLibraries.Accounts.Services.Login;
 using CommonLibraries.Accounts.Services.Sessions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -56,6 +57,9 @@ internal static class AccountsTestApp
                     app.Services.AddSingleton(mail);
                     added.SendMailWith<TestMail>();
                 }
+                // Otherwise each wrong password of a test would take a second.
+                app.Services.AddSingleton<InstantClock>();
+                app.Services.AddSingleton(provider => new LoginRefusal(provider.GetRequiredService<InstantClock>()));
                 accounts?.Invoke(added);
             });
         }, app => use(app, sender), new WebApplicationOptions { EnvironmentName = environment, ContentRootPath = contentRoot }, log, async app =>

@@ -36,6 +36,9 @@ internal sealed class AccountTokenService(IAccountsDbContext db, TimeProvider cl
         return await db.AccountTokens.AsNoTracking().SingleAsync(t => t.Hash == hash, cancelToken);
     }
 
+    public Task EndHandedOverAsync(Guid accountId, CancellationToken cancelToken) =>
+        EndAsync(t => t.AccountId == accountId && t.Purpose == AccountTokenPurpose.ResetPassword && t.EmailKey == null, cancelToken);
+
     public Task EndAsync(Expression<Func<AccountToken, bool>> which, CancellationToken cancelToken)
     {
         var now = clock.GetUtcNow().UtcDateTime;

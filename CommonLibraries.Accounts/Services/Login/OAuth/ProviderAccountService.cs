@@ -88,10 +88,11 @@ internal sealed class ProviderAccountService(IAccountsDbContext db, IExternalAcc
         var isSetupDone = await creation.IsSetupDoneAsync(cancelToken);
         if (isSetupDone && !allowsNewUsers)
             return (null, ProviderLoginError.NewUsersNotAllowed);
-        // With local accounts, the form on the sign-in page makes the first administrator.
-        if (!isSetupDone && login.Value.Local.Enabled)
+        // With local accounts, the form on the sign-in page makes the first administrator, and otherwise somebody of the directory when the
+        // settings name one.
+        if (!isSetupDone && (login.Value.Local.Enabled || login.Value.Directory.NamesAdministrators))
             return (null, ProviderLoginError.SetupNotDone);
-        // Without them it is the first person who comes, also when new users are not allowed: otherwise nobody could ever begin.
+        // Without both it is the first person who comes, also when new users are not allowed: otherwise nobody could ever begin.
         var first = isSetupDone ? FirstAdministrator.Never : allowsNewUsers ? FirstAdministrator.IfNone : FirstAdministrator.Always;
 
         var email = ExternalAccountService.EmailOf(user.Email);

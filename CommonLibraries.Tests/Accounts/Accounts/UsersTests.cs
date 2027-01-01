@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using CommonLibraries.Accounts.Database;
 using CommonLibraries.Accounts.Models.Accounts;
 using CommonLibraries.Accounts.Models.Login;
 using CommonLibraries.Accounts.Services.Accounts;
@@ -231,6 +232,48 @@ public class UsersTests(DatabaseEngine engine)
     }
 
     [Test]
+    public async Task A_link_from_before_does_not_open_an_account_that_has_got_a_permission()
+    {
+        var (eve, ben) = (await addAsync("eve", "UserAdmin"), await addAsync("ben"));
+        var link = await linkForAsync(ben, await _app.SignInAsync(eve.Id));
+        Assert.That(await setPermissionsAsync(ben, _adas), Is.EqualTo(HttpStatusCode.OK), "nothing new, so the link stays");
+        await using var db = _database.Open();
+        Assert.That(await db.AccountTokens.CountAsync(t => t.Used == null), Is.EqualTo(1));
+
+        Assert.That(await setPermissionsAsync(ben, _adas, SuperAdmin), Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await resetAsync(link), Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(await signInAsync("ben", Password), Is.EqualTo(HttpStatusCode.OK), "with the password from before");
+        // The administrator can hand over a new one.
+        Assert.That(await resetAsync(await linkForAsync(ben)), Is.EqualTo(HttpStatusCode.NoContent));
+    }
+
+    [Test]
+    public async Task A_link_in_an_email_works_also_after_a_new_permission()
+    {
+        var ben = await addAsync("ben");
+        await _database.AddAsync(new AccountToken
+        {
+            Hash = Sha256Hex.Of("sent"),
+            Purpose = AccountTokenPurpose.ResetPassword,
+            AccountId = ben.Id,
+            EmailKey = ComparisonForm.Of("ben@example.com"),
+            Ends = DateTime.UtcNow.AddHours(1)
+        });
+        Assert.That(await setPermissionsAsync(ben, _adas, "StockReader"), Is.EqualTo(HttpStatusCode.OK));
+        await using var db = _database.Open();
+        Assert.That(await db.AccountTokens.Select(t => t.Used).SingleAsync(), Is.Null, "only the owner of the mailbox has it");
+    }
+
+    [Test]
+    public async Task A_permission_that_this_version_does_not_know_protects_too()
+    {
+        var (eve, ben) = (await addAsync("eve", "UserAdmin"), await addAsync("ben", "Librarian"));
+        var eves = await _app.SignInAsync(eve.Id);
+        Assert.That(await askForLinkAsync(ben.Id, eves), Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(await askForLinkAsync(ben.Id, _adas), Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
     public async Task Somebody_who_gets_more_at_this_moment_is_protected_too()
     {
         var (eve, ben) = (await addAsync("eve", "UserAdmin"), await addAsync("ben"));
@@ -351,9 +394,9 @@ public class UsersTests(DatabaseEngine engine)
         return answer.StatusCode;
     }
 
-    private async Task<string> linkForAsync(Account account)
+    private async Task<string> linkForAsync(Account account, string? cookie = null)
     {
-        using var answer = await _app.SendAsync(HttpMethod.Post, $"api/account/users/{account.Id}/reset-link", _adas);
+        using var answer = await _app.SendAsync(HttpMethod.Post, $"api/account/users/{account.Id}/reset-link", cookie ?? _adas);
         return (string)(await answer.Content.ReadFromJsonAsync<JsonObject>())!["link"]!;
     }
 

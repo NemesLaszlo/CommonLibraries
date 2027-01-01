@@ -71,7 +71,8 @@ internal sealed class DirectoryStartCheck(IOptions<LoginSettings> options, Direc
     private async Task<bool> canHaveAdministratorAsync(int unknown, CancellationToken cancelToken)
     {
         var login = options.Value;
-        if (login.Local.Enabled || login.OAuthSettings.EnabledProviders.Any() || _settings.GroupsOf(AppPermissions.SuperAdmin).Any()
+        // Nobody of a provider becomes the first administrator, because the settings name some of the directory.
+        if (login.Local.Enabled || _settings.GroupsOf(AppPermissions.SuperAdmin).Any()
             || _settings.FilledAdminUsers.Count() > unknown)
             return true;
         await using var scope = scopes.CreateAsyncScope();

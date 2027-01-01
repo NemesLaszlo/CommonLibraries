@@ -19,7 +19,7 @@ internal sealed class DirectoryConnection : IDisposable
     private const int FilterError = 87;
     private const int ServerDown = 81;
 
-    private static readonly Lock Timeouts = new();
+    private static readonly Lock LibraryOptions = new();
 
     private readonly LdapConnection _connection;
     private readonly string _server;
@@ -141,9 +141,9 @@ internal sealed class DirectoryConnection : IDisposable
     {
         if (OperatingSystem.IsWindows())
             return new LdapConnection(address, null, AuthType.Basic);
-        lock (Timeouts)
+        lock (LibraryOptions)
         {
-            OpenLdapLibrary.SetTimeouts(timeout);
+            OpenLdapLibrary.SetOptions(timeout);
             return new LdapConnection(address, null, AuthType.Basic);
         }
     }

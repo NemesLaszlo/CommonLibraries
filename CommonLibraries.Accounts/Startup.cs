@@ -144,6 +144,7 @@ public static class AccountsStartup
     private static void addAccounts(IServiceCollection services)
     {
         services.AddSingleton<IAttemptLimitService, AttemptLimitService>();
+        services.AddSingleton<LoginRefusal>();
         services.AddScoped<IAccountEventService, AccountEventService>();
         services.AddScoped<IAccountCreationService, AccountCreationService>();
         services.AddScoped<IExternalAccountService, ExternalAccountService>();

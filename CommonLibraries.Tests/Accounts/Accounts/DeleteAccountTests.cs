@@ -192,9 +192,9 @@ public class DeleteAccountTests(DatabaseEngine engine)
     }
 
     [Test]
-    public async Task The_last_administrator_cannot_go()
+    public async Task The_last_administrator_cannot_go([Values(SuperAdmin, "superadmin")] string asWritten)
     {
-        var (ada, ben) = (await addAsync("ada", SuperAdmin), await addAsync("ben", SuperAdmin));
+        var (ada, ben) = (await addAsync("ada", asWritten), await addAsync("ben", asWritten));
         await using (var db = _database.Open())
             await db.Accounts.Where(a => a.Id == ben.Id).ExecuteUpdateAsync(set => set.SetProperty(a => a.Disabled, true));
         var adas = await _app.SignInAsync(ada.Id);

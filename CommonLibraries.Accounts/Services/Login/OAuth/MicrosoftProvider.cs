@@ -20,9 +20,13 @@ internal sealed class MicrosoftProvider(string name, string setting, MicrosoftLo
 
     public override string Authority => $"https://login.microsoftonline.com/{_tenant}/v2.0";
 
-    public override void Configure(OpenIdConnectOptions options) =>
+    public override void Configure(OpenIdConnectOptions options)
+    {
+        // Many people have an account of their own and one of their company. Otherwise Microsoft takes the one that is signed in and does not ask.
+        options.Prompt = OpenIdConnectPrompt.SelectAccount;
         options.TokenValidationParameters.IssuerValidatorUsingConfiguration = (issuer, token, _, configuration) =>
             checkIssuer(issuer, token as JsonWebToken, configuration as OpenIdConnectConfiguration);
+    }
 
     /// <summary>
     /// The person is known by <c>tid</c> and <c>oid</c>. The usual <c>sub</c> differs from application to application, so a new

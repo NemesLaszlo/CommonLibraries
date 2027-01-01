@@ -21,6 +21,10 @@ namespace CommonLibraries.Tests.Accounts.Login.OAuth;
 public class ProviderAccountsTests(DatabaseEngine engine)
 {
     private const string OnlyProviders = ";Local:Enabled=false";
+    // Nobody listens there, and the test answers in its place.
+    private const string WithDirectory = "Directory:Enabled=true;Directory:Host=127.0.0.1;Directory:Port=1;Directory:LdapRoot=DC=example;" +
+        "Directory:User=reader;Directory:Password=hidden";
+
     private const string Password = "correct horse";
 
     private AccountsDatabase _database = null!;
@@ -100,6 +104,17 @@ public class ProviderAccountsTests(DatabaseEngine engine)
         Assert.That(await namesAsync(), Is.Empty);
     }
 
+    [TestCase("AdminUsers:0=ben", false)]
+    [TestCase("PermissionGroups:SuperAdmin:0=CN=Admins,DC=example", false)]
+    [TestCase("AdminUsers:0=", true, Description = "names nobody")]
+    public async Task Administrators_of_the_directory_come_before_the_first_person_of_a_provider(string setting, bool isAllowed)
+    {
+        await using var app = await startAsync($"{OnlyProviders};{WithDirectory};Directory:{setting}", allowsNewUsers: false, done: false);
+        using var eve = app.OpenBrowser("eve-1");
+        Assert.That(await eve.SignInAsync(), Is.EqualTo(isAllowed ? "/members" : failed("setupNotDone")));
+        Assert.That(await eventsAsync(), Is.EqualTo(isAllowed ? ["FirstAdministrator self +SuperAdmin"] : Array.Empty<string>()));
+    }
+
     [Test]
     public async Task Without_new_users_only_people_with_an_account_get_in()
     {
@@ -163,8 +178,7 @@ public class ProviderAccountsTests(DatabaseEngine engine)
     [Test]
     public async Task Somebody_whom_the_directory_has_disabled_cannot_come_in_with_a_linked_login()
     {
-        await using var app = await startAsync(";Directory:Enabled=true;Directory:Host=127.0.0.1;Directory:Port=1;Directory:LdapRoot=DC=example;" +
-            "Directory:User=reader;Directory:Password=hidden");
+        await using var app = await startAsync($";{WithDirectory}");
         _directory.Set("1", "ada");
         await DirectoryTestApp.EnterAsync(app.App, "ada");
         await using (var db = _database.Open())

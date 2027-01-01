@@ -23,6 +23,9 @@ internal sealed class StandInDirectory : IDirectoryService
     /// <summary>Holds back each answer until it is done.</summary>
     public Task Wait { get; set; } = Task.CompletedTask;
 
+    /// <summary>Happens before it answers a login, for example that time goes by.</summary>
+    public Action<DirectoryAnswer> Answering { get; set; } = _ => { };
+
     /// <summary>How often it was asked about somebody who has signed in before.</summary>
     public int Questions => _questions;
 
@@ -35,14 +38,9 @@ internal sealed class StandInDirectory : IDirectoryService
     public async Task<DirectoryResult> SignInAsync(string userName, string password, CancellationToken cancelToken = default)
     {
         await Wait;
-        if (Always != null)
-            return Always;
-        var person = _people.Values.SingleOrDefault(p => ComparisonForm.Of(p.UserName) == ComparisonForm.Of(userName));
-        if (person == null || Disabled.ContainsKey(person.Id))
-            return new DirectoryResult(person == null ? DirectoryAnswer.NotFound : DirectoryAnswer.Disabled);
-        return password == Password
-            ? new DirectoryResult(DirectoryAnswer.Found, person)
-            : new DirectoryResult(DirectoryAnswer.WrongPassword) { PersonId = person.Id };
+        var result = Always ?? resultOf(userName, password);
+        Answering(result.Answer);
+        return result;
     }
 
     public async Task<DirectoryResult> FindAsync(string id, CancellationToken cancelToken = default)
@@ -56,6 +54,16 @@ internal sealed class StandInDirectory : IDirectoryService
         Task.FromResult(answerFor(WindowsAccounts.GetValueOrDefault(sid, "")));
 
     public Task<DirectoryResult> FindByPrincipalAsync(string principal, CancellationToken cancelToken = default) => FindBySidAsync(principal, cancelToken);
+
+    private DirectoryResult resultOf(string userName, string password)
+    {
+        var person = _people.Values.SingleOrDefault(p => ComparisonForm.Of(p.UserName) == ComparisonForm.Of(userName));
+        if (person == null || Disabled.ContainsKey(person.Id))
+            return new DirectoryResult(person == null ? DirectoryAnswer.NotFound : DirectoryAnswer.Disabled);
+        return password == Password
+            ? new DirectoryResult(DirectoryAnswer.Found, person)
+            : new DirectoryResult(DirectoryAnswer.WrongPassword) { PersonId = person.Id };
+    }
 
     private DirectoryResult answerFor(string id)
     {

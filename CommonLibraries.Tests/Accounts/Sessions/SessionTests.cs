@@ -70,6 +70,26 @@ public class SessionTests
         Assert.That(cookie, Does.Not.Contain("domain"));
     }
 
+    [TestCase("http://localhost", true, "Origin=https://localhost")]
+    [TestCase("http://localhost", true, "Origin=https://shop.example.com", "Sec-Fetch-Site=same-origin", Description = "the proxy changes the host")]
+    [TestCase("http://localhost", true, "X-Forwarded-Proto=https")]
+    [TestCase("http://localhost", true, "Forwarded=for=192.0.2.1;proto=https")]
+    [TestCase("http://localhost", false, "Origin=http://localhost", "Sec-Fetch-Site=same-origin")]
+    [TestCase("https://localhost", false, "Origin=https://localhost")]
+    public async Task A_cookie_that_is_less_safe_than_the_address_of_the_browser_is_reported_once(string address, bool isReported, params string[] headers)
+    {
+        using var log = new TestLog();
+        await using var app = await AccountsTestApp.StartAsync(_database, log: log);
+        using var client = app.GetTestClient();
+        foreach (var header in headers.Select(h => h.Split('=', 2)))
+            client.DefaultRequestHeaders.Add(header[0], header[1]);
+        var ada = await _database.AddAccountAsync();
+        for (var i = 0; i < 2; i++)
+            using (var response = await client.PostAsync($"{address}/test/sign-in/{ada.Id}", null))
+                Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(log.Text.Split("Warning: The session cookie is not marked as Secure"), Has.Length.EqualTo(isReported ? 2 : 1), log.Text);
+    }
+
     [Test]
     public async Task A_sign_in_never_continues_the_session_of_the_browser([Values] bool sameUser)
     {
