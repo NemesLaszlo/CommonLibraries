@@ -16,7 +16,9 @@ internal sealed class AppSettingsPatchService : IAppSettingsPatchService
     }
 
     /// <summary>Brings the settings file up to date. Never throws: the application can start with the settings it has.</summary>
-    /// <returns>Whether the file holds the content now; the content is null when it could not be put together.</returns>
+    /// <returns>
+    /// Whether the configuration can read the content from the file now; the content is null when the file stays in use as it is.
+    /// </returns>
     public (bool Saved, string? Content) Patch(string folder, PatchAppSettingsConfig config)
     {
         var path = Path.Combine(folder, config.SettingsFile);
@@ -25,7 +27,7 @@ internal sealed class AppSettingsPatchService : IAppSettingsPatchService
         if (!File.Exists(templatePath))
         {
             add(LogLevel.Information, null, $"{config.SettingsFile} was not updated, because there is no {config.TemplateFile}");
-            return (false, null);
+            return (false, readHidden(path));
         }
 
         string original, patched;
@@ -37,12 +39,12 @@ internal sealed class AppSettingsPatchService : IAppSettingsPatchService
         catch (Exception ex)
         {
             add(LogLevel.Error, ex, $"{config.SettingsFile} was not updated: the new content could not be put together");
-            return (false, null);
+            return (false, readHidden(path));
         }
         if (original == patched)
         {
             add(LogLevel.Information, null, $"{config.SettingsFile} is up to date");
-            return (true, patched);
+            return (!isHidden(path), patched);
         }
 
         var backupPath = $"{path}.backup.{DateTime.UtcNow.ToString("yyyy-MM-dd_HH_mm_ss", CultureInfo.InvariantCulture)}";
@@ -108,8 +110,7 @@ internal sealed class AppSettingsPatchService : IAppSettingsPatchService
     // Returns false when the file has changed since it was read.
     private bool overwriteFile(string path, string original, string patched, string backupPath)
     {
-        // The configuration does not read hidden and system files, so the caller has to use the values from memory.
-        if ((File.GetAttributes(path) & (FileAttributes.Hidden | FileAttributes.System)) != 0)
+        if (isHidden(path))
             throw new UnauthorizedAccessException($"{path} is a hidden or system file.");
         var newBytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true).GetBytes(patched);
         // No buffer: a failed write leaves nothing in the stream that could be written later, over the restored old text.
@@ -146,6 +147,27 @@ internal sealed class AppSettingsPatchService : IAppSettingsPatchService
             file.Write(bytes);
             file.SetLength(bytes.Length);
             file.Flush(true);
+        }
+    }
+
+    // The configuration does not read hidden and system files, so the caller has to use the values from memory.
+    private static bool isHidden(string path) =>
+        (File.GetAttributes(path) & (FileAttributes.Hidden | FileAttributes.System)) != 0;
+
+    // Null when the configuration reads the file itself, or when the application could not start with its text.
+    private static string? readHidden(string path)
+    {
+        try
+        {
+            if (!isHidden(path))
+                return null;
+            var content = File.ReadAllText(path);
+            _ = ReadSettings(content);
+            return content;
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 

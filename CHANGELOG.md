@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Settings on the command line with an empty value, a line break or a name of one letter no longer stop the application.
 - `AddBaseServices` works without `AddControllersWithViews` in Development too.
 - A missing template of the settings is no longer logged as an error.
+- An `appsettings.json` that is marked as hidden or system gives its settings also when there is nothing to update.
 - `RequestCancelAsync` answers `NotRunning` for a long-running job that has just ended. Around the end it could answer
   `CanceledOnThisNode`, although the job kept its result.
 

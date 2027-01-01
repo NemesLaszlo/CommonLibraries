@@ -183,6 +183,60 @@ public class AppSettingsPatchTests
         }
     }
 
+    // ASP.NET Core skips hidden and system files, so the settings have to come from memory.
+    [TestCase(FileAttributes.Hidden, Template)]
+    [TestCase(FileAttributes.System, Template)]
+    [TestCase(FileAttributes.Hidden, null)]
+    [TestCase(FileAttributes.Hidden, """{ "Mail": { "Port": 1 }, "Mail:Port": 2 }""", Description = "the setting would be there twice")]
+    public async Task A_hidden_file_still_gives_its_settings(FileAttributes attribute, string? template)
+    {
+        const string settings = """{ "Name": "mine", "Mail": { "Port": 25 } }""";
+        File.WriteAllText(SettingsPath, settings);
+        if (template != null)
+            File.WriteAllText(Path.Combine(_folder, "appsettings.template.json"), template);
+        File.SetAttributes(SettingsPath, attribute);
+        try
+        {
+            await expectSettings();
+            Assert.That(File.ReadAllText(SettingsPath), Is.EqualTo(settings));
+        }
+        finally
+        {
+            File.SetAttributes(SettingsPath, FileAttributes.Normal);
+        }
+    }
+
+    [Test]
+    public async Task A_hidden_file_that_is_up_to_date_still_gives_its_settings()
+    {
+        patch("""{ "Name": "mine" }""");
+        File.SetAttributes(SettingsPath, FileAttributes.Hidden);
+        try
+        {
+            await expectSettings();
+        }
+        finally
+        {
+            File.SetAttributes(SettingsPath, FileAttributes.Normal);
+        }
+    }
+
+    [Test]
+    [Platform("Win")]
+    public void A_hidden_file_that_is_not_valid_does_not_stop_the_start()
+    {
+        File.WriteAllText(SettingsPath, "{ not json");
+        File.SetAttributes(SettingsPath, FileAttributes.Hidden);
+        try
+        {
+            Assert.That(patch(null), Is.EqualTo((false, (string?)null)));
+        }
+        finally
+        {
+            File.SetAttributes(SettingsPath, FileAttributes.Normal);
+        }
+    }
+
     private bool canWrite()
     {
         try

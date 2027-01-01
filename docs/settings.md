@@ -54,6 +54,8 @@ the installation becomes the template with the old values filled in:
 - During development this also changes the file in your project. Add `appsettings.json.backup.*` to `.gitignore`.
 - Without a template, as usual during development, nothing happens. The list below says so.
 - If the file cannot be written, for example in a container, the application uses the new settings from memory.
+- A file that is marked as hidden or system is not changed. ASP.NET Core does not read such files, so the application gets the
+  settings from memory too.
 - If the result would not be a valid configuration, nothing is changed and the application starts with what it has.
 
 This runs before there is a log. To see what happened, write it out afterwards:
