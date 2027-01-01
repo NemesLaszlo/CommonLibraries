@@ -69,7 +69,8 @@ All below `api/administration/api-errors`, for signed-in users with `ErrorAuditR
 |---|---|
 | `GET` | A page of errors, the newest first |
 | `GET /{id}` | One error, with `message`, `exceptionType`, `server` and `requestId` |
-| `GET /export` | A CSV file with the same filters. `separator` is `comma` (the default), `semicolon` or `tab`. The export is an entry of the audit |
+| `GET /export/xlsx` | An Excel file with the same filters, at most 1,000,000 rows. The export is an entry of the audit |
+| `GET /export/csv` | A CSV file with the same filters. `separator` is `comma` (the default), `semicolon` or `tab`. It is an entry of the audit too |
 
 | Filter | Finds |
 |---|---|

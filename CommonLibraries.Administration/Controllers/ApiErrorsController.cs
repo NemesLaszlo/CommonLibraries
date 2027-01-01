@@ -13,8 +13,20 @@ namespace CommonLibraries.Administration.Controllers;
 [Authorize(AdministrationPermissions.ErrorAuditReader)]
 internal sealed class ApiErrorsController(IApiErrorQueryService apiErrors, IAdministrationErrors errors, TimeProvider clock) : AdministrationController
 {
-    private static readonly string[] columns =
-        ["At (UTC)", "Status", "Code", "Message", "Exception", "Method", "Path", "User", "Account id", "Server", "Request id"];
+    private static readonly ExportColumn<ApiErrorDTO>[] columns =
+    [
+        new("At (UTC)", 20, e => e.At),
+        new("Status", 10, e => e.Status),
+        new("Code", 24, e => e.Code),
+        new("Message", 60, e => e.Message),
+        new("Exception", 40, e => e.ExceptionType),
+        new("Method", 10, e => e.Method),
+        new("Path", 60, e => e.Path),
+        new("User", 24, e => e.UserName),
+        new("Account id", 38, e => e.AccountId),
+        new("Server", 20, e => e.Server),
+        new("Request id", 28, e => e.RequestId)
+    ];
 
     /// <summary>A page of the errors, the newest first.</summary>
     [HttpGet]
@@ -27,8 +39,15 @@ internal sealed class ApiErrorsController(IApiErrorQueryService apiErrors, IAdmi
         await apiErrors.FindAsync(id, cancelToken) ?? throw errors.Create(AdministrationError.NotFound, "There is no such error");
 
     /// <summary>The errors as a CSV file. The export is an entry of the audit.</summary>
-    [HttpGet("export"), OwnPagesOnly]
-    public async Task Export([FromQuery] ApiErrorFilterDTO filter, CancellationToken cancelToken, CsvSeparator separator = CsvSeparator.Comma) =>
-        await Response.WriteCsvAsync("api-errors", clock.GetUtcNow(), separator, columns, await apiErrors.ExportAsync(filter, cancelToken),
-            e => [e.At, e.Status, e.Code, e.Message, e.ExceptionType, e.Method, e.Path, e.UserName, e.AccountId, e.Server, e.RequestId], cancelToken);
+    [HttpGet("export/csv"), OwnPagesOnly]
+    public async Task ExportCsv([FromQuery] ApiErrorFilterDTO filter, CancellationToken cancelToken, CsvSeparator separator = CsvSeparator.Comma) =>
+        await Response.WriteCsvAsync("api-errors", clock.GetUtcNow(), separator, columns, await apiErrors.ExportAsync(filter, cancelToken), cancelToken);
+
+    /// <summary>The errors as an Excel file. The export is an entry of the audit.</summary>
+    [HttpGet("export/xlsx"), OwnPagesOnly]
+    public async Task ExportExcel([FromQuery] ApiErrorFilterDTO filter, CancellationToken cancelToken)
+    {
+        errors.CheckFitsExcel(await apiErrors.CountAsync(filter, cancelToken));
+        await Response.WriteExcelAsync("api-errors", "API errors", clock.GetUtcNow(), columns, await apiErrors.ExportAsync(filter, cancelToken), cancelToken);
+    }
 }

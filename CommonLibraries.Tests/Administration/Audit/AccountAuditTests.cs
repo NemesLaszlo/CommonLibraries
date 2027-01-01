@@ -171,13 +171,13 @@ public class AccountAuditTests(DatabaseEngine engine)
         var account = await _database.AddAccountAsync(name);
         await raiseAsync(new AccountEvent(AccountEventKind.Created, account.Id) { ActorId = account.Id });
         Assert.That(await readAsync($"?search={name}"), Does.Contain(name));
-        (await _app.SendAsync(HttpMethod.Get, $"api/administration/audit/export?search={name}", cookie)).Dispose();
+        (await _app.SendAsync(HttpMethod.Get, $"api/administration/audit/export/csv?search={name}", cookie)).Dispose();
         await raiseAsync(new AccountEvent(AccountEventKind.Deleted, account.Id) { ActorId = account.Id });
         await using (var db = _database.Open())
             await db.Accounts.Where(a => a.Id == account.Id).ExecuteDeleteAsync();
 
         Assert.That(await readAsync($"?accountId={account.Id}"), Does.Contain("AccountDeleted").And.Contain($"{account.Id}").And.Not.Contain(name));
-        Assert.That(await readAsync("/export"), Does.Contain("AccountDeleted").And.Not.Contain(name));
+        Assert.That(await readAsync("/export/csv"), Does.Contain("AccountDeleted").And.Not.Contain(name));
         var entries = await entriesAsync();
         Assert.That(entries, Has.Length.EqualTo(4));
         foreach (var entry in entries)

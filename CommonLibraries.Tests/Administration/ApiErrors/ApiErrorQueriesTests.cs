@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using CommonLibraries.Accounts.Models.Accounts;
 using CommonLibraries.Administration.Models.ApiErrors;
+using CommonLibraries.Tests.Administration.Export;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 
@@ -74,9 +75,11 @@ public class ApiErrorQueriesTests(DatabaseEngine engine)
     public async Task Filters_find_their_errors(string filter, string expected)
     {
         var names = expected.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var page = await readAsync($"?{filter}{(filter.Contains("to=") ? "" : "&to=2026-06-01")}");
+        var query = $"{filter}{(filter.Contains("to=") ? "" : "&to=2026-06-01")}";
+        var page = await readAsync($"?{query}");
         Assert.That(page["items"]!.AsArray().Select(nameOf), Is.EquivalentTo(names));
         Assert.That((int)page["totalItemCount"]!, Is.EqualTo(names.Length));
+        await _app.AssertExportsAsync("api/administration/api-errors/export", query, _cookie, names.Length);
     }
 
     [Test]

@@ -26,7 +26,7 @@ internal sealed partial class CsvWriter(Stream stream, CsvSeparator separator) :
         var text = value switch
         {
             null => "",
-            DateTime time => (time.Kind == DateTimeKind.Local ? time.ToUniversalTime() : time).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+            DateTime time => time.ToUtcSeconds().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
             _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? ""
         };
         // A spreadsheet shows a value after an apostrophe as it is, and does not calculate it.

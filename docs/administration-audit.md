@@ -134,7 +134,8 @@ All below `api/administration/audit`, for signed-in users with `AuditReader`:
 | `GET` | A page of entries, the newest first |
 | `GET /{id}` | One entry, with `server`, `requestId` and `changes` |
 | `GET /kinds` | The names of all kinds, those of the application last. Your pages have the words for them |
-| `GET /export` | A CSV file with the same filters. `separator` is `comma` (the default), `semicolon` or `tab` |
+| `GET /export/xlsx` | An Excel file with the same filters |
+| `GET /export/csv` | A CSV file with the same filters. `separator` is `comma` (the default), `semicolon` or `tab` |
 
 | Filter | Finds |
 |---|---|
@@ -191,7 +192,7 @@ part fails, the others are done all the same, and the log has the reason. It has
 2. Open `/api/administration/audit` in the same browser. The first entry is `ApplicationStarted`, with the name of the server
    in its details.
 3. Change something that writes an entry, and load the page again.
-4. Open `/api/administration/audit/export`. The browser saves `audit-<date>-<time>.csv`.
+4. Open `/api/administration/audit/export/xlsx`. The browser saves `audit-<date>-<time>.xlsx`, which opens in Excel or LibreOffice.
 
 | Problem | Reason |
 |---|---|
@@ -199,7 +200,8 @@ part fails, the others are done all the same, and the log has the reason. It has
 | The start stops with "The administration needs the accounts" | `AddAdministration` comes before `AddAccounts` |
 | `IAuditService.Add` throws "The audit does not know the kind" | The enum is not registered with `AddAuditKinds<T>()` |
 | The log warns "The audit has no entry ApplicationStarted of this server" | The database was away, or the migration with `AuditEntries` is missing |
-| A spreadsheet puts everything into one column | It expects another separator: `?separator=semicolon` |
+| A spreadsheet puts a CSV file into one column | It expects another separator: `?separator=semicolon`. An Excel file has no separator |
+| The Excel file is refused with 400, "An Excel file has room for 1,000,000 rows" | The filters leave more entries. Give `from` and `to`, or take the CSV file |
 
 ## In detail
 
@@ -217,7 +219,12 @@ part fails, the others are done all the same, and the log has the reason. It has
   (`EnableRetryOnFailure`), EF Core reads all rows first: give `from` and `to` then. A download that breaks off is an error in
   the browser, never a shorter file.
 - **Formulas.** A value that a spreadsheet would calculate, such as a user name that begins with `=`, gets an apostrophe in
-  front.
+  front in a CSV file. In an Excel file it stays as it is, because its cell is a text and has the format "Text".
+- **The Excel file** has one sheet, `Audit`. The times are dates of Excel in UTC, as the name of the column says, because Excel knows
+  no time zones. A text with more than 32,767 characters, the limit of a cell, is cut and says so at its end. Control characters
+  are left out. The entries are counted before the export, and more than 1,000,000 are refused: a sheet has 1,048,576 rows.
+- **The license.** [LargeXlsx](https://github.com/salvois/LargeXlsx) writes the Excel files. It is free for commercial use too, under
+  the BSD 2-Clause License: who passes on an application with it adds the copyright notice from its `LICENSE.txt`.
 - **Other sites** cannot start an export with a link, because it would write an entry in the name of an administrator. A
   frontend with an address of its own fetches the file with a script, and is in `HttpSettings:Cors:AllowOrigins`.
 - **A search** looks at every entry that the other filters leave. With millions of entries, give `from` and `to` as well.

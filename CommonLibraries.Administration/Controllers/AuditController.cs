@@ -14,8 +14,19 @@ namespace CommonLibraries.Administration.Controllers;
 internal sealed class AuditController(IAuditQueryService entries, AuditKinds kinds, IAdministrationErrors errors, TimeProvider clock)
     : AdministrationController
 {
-    private static readonly string[] columns =
-        ["At (UTC)", "Kind", "Actor", "Actor id", "Account", "Account id", "Target", "Server", "Request id", "Changes"];
+    private static readonly ExportColumn<AuditRow>[] columns =
+    [
+        new("At (UTC)", 20, e => e.At),
+        new("Kind", 32, e => e.Kind),
+        new("Actor", 24, e => e.ActorName),
+        new("Actor id", 38, e => e.ActorId),
+        new("Account", 24, e => e.AccountName),
+        new("Account id", 38, e => e.AccountId),
+        new("Target", 32, e => e.Target),
+        new("Server", 20, e => e.Server),
+        new("Request id", 28, e => e.RequestId),
+        new("Changes", 100, e => e.Changes)
+    ];
 
     /// <summary>A page of the entries, the newest first.</summary>
     [HttpGet]
@@ -32,8 +43,15 @@ internal sealed class AuditController(IAuditQueryService entries, AuditKinds kin
     public IEnumerable<string> GetKinds() => kinds.All;
 
     /// <summary>The entries as a CSV file. The export is itself an entry of the audit.</summary>
-    [HttpGet("export"), OwnPagesOnly]
-    public async Task Export([FromQuery] AuditFilterDTO filter, CancellationToken cancelToken, CsvSeparator separator = CsvSeparator.Comma) =>
-        await Response.WriteCsvAsync("audit", clock.GetUtcNow(), separator, columns, await entries.ExportAsync(filter, cancelToken),
-            e => [e.At, e.Kind, e.ActorName, e.ActorId, e.AccountName, e.AccountId, e.Target, e.Server, e.RequestId, e.Changes], cancelToken);
+    [HttpGet("export/csv"), OwnPagesOnly]
+    public async Task ExportCsv([FromQuery] AuditFilterDTO filter, CancellationToken cancelToken, CsvSeparator separator = CsvSeparator.Comma) =>
+        await Response.WriteCsvAsync("audit", clock.GetUtcNow(), separator, columns, await entries.ExportAsync(filter, cancelToken), cancelToken);
+
+    /// <summary>The entries as an Excel file. The export is itself an entry of the audit.</summary>
+    [HttpGet("export/xlsx"), OwnPagesOnly]
+    public async Task ExportExcel([FromQuery] AuditFilterDTO filter, CancellationToken cancelToken)
+    {
+        errors.CheckFitsExcel(await entries.CountAsync(filter, cancelToken));
+        await Response.WriteExcelAsync("audit", "Audit", clock.GetUtcNow(), columns, await entries.ExportAsync(filter, cancelToken), cancelToken);
+    }
 }

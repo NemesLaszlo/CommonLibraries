@@ -38,6 +38,8 @@ internal sealed class AuditQueryService(IAdministrationDbContext db, IAccountsDb
             Changes = JsonElement.Parse(entry.Changes ?? "[]")
         };
 
+    public Task<int> CountAsync(AuditFilterDTO filter, CancellationToken cancelToken) => entriesOf(filter).CountAsync(cancelToken);
+
     public async Task<IAsyncEnumerable<AuditRow>> ExportAsync(AuditFilterDTO filter, CancellationToken cancelToken)
     {
         audit.Add(AdministrationAuditKind.AuditExported, changes: AuditChanges.OfFilter(filter.Search,

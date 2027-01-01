@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - `appsettings.sample.json` in **CommonLibraries.AspNetCore** and **CommonLibraries.Caching**: every setting with its possible
   values, its default and an example, to copy into an application.
+- **CommonLibraries.Administration**: administrators download the audit and the errors of the API as an Excel file or as CSV, with the
+  filters of the page. The package LargeXlsx writes the Excel files. Its license, BSD 2-Clause, allows commercial use.
 
 ### Changed
 

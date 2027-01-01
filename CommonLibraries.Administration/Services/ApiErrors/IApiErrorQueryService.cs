@@ -11,6 +11,9 @@ internal interface IApiErrorQueryService
     /// <summary>One error, or null when there is none with this id.</summary>
     Task<ApiErrorDTO?> FindAsync(Guid id, CancellationToken cancelToken);
 
+    /// <summary>How many errors the filter leaves.</summary>
+    Task<int> CountAsync(ApiErrorFilterDTO filter, CancellationToken cancelToken);
+
     /// <summary>
     /// All errors that the filter leaves, read while they are sent. The export is in the audit before the first one is read.
     /// </summary>

@@ -178,7 +178,7 @@ public partial class ApiErrorRecordTests
         // Whatever administrators can read of them.
         var reader = await _app.SignInWithAsync(_database, "ErrorAuditReader");
         var everything = JsonSerializer.Serialize(errors);
-        foreach (var path in errors.Select(e => $"/{e.Id}").Append("").Append("/export"))
+        foreach (var path in errors.Select(e => $"/{e.Id}").Append("").Append("/export/csv"))
         {
             using var response = await _app.SendAsync(HttpMethod.Get, $"api/administration/api-errors{path}", reader);
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));

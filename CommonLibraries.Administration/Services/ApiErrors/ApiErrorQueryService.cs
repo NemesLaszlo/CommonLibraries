@@ -26,6 +26,8 @@ internal sealed class ApiErrorQueryService(IAdministrationDbContext db, IAccount
     public Task<ApiErrorDTO?> FindAsync(Guid id, CancellationToken cancelToken) =>
         db.ApiErrors.Where(e => e.Id == id).Select(all()).SingleOrDefaultAsync(cancelToken);
 
+    public Task<int> CountAsync(ApiErrorFilterDTO filter, CancellationToken cancelToken) => errorsOf(filter).CountAsync(cancelToken);
+
     public async Task<IAsyncEnumerable<ApiErrorDTO>> ExportAsync(ApiErrorFilterDTO filter, CancellationToken cancelToken)
     {
         audit.Add(AdministrationAuditKind.ApiErrorsExported, changes: AuditChanges.OfFilter(filter.Search,

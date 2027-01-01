@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
 using CommonLibraries.Administration.Models.ApiErrors;
+using CommonLibraries.Tests.Administration.Export;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
@@ -56,8 +57,9 @@ public class ApiErrorPageTests
     public async Task An_unknown_error_is_not_found() =>
         Assert.That(await _app.StatusOfAsync($"{Page}/{Guid.NewGuid()}", _cookie), Is.EqualTo(HttpStatusCode.NotFound));
 
-    [Test]
-    public async Task An_export_has_all_columns_and_is_in_the_audit()
+    [TestCase("csv")]
+    [TestCase("xlsx")]
+    public async Task An_export_has_all_columns_and_is_in_the_audit(string format)
     {
         await _database.AddAsync(new ApiError
         {
@@ -71,21 +73,39 @@ public class ApiErrorPageTests
             Server = "web-1",
             RequestId = "0HN1"
         });
-        using var response = await _app.SendAsync(HttpMethod.Get, $"{Page}/export?search=books&codes=General&status=500&server=web-1&separator=tab", _cookie);
-        Assert.That(Encoding.UTF8.GetString(await response.Content.ReadAsByteArrayAsync()), Is.EqualTo("\uFEFF" +
-            "\"At (UTC)\"\t\"Status\"\t\"Code\"\t\"Message\"\t\"Exception\"\t\"Method\"\t\"Path\"\t\"User\"\t\"Account id\"\t\"Server\"\t\"Request id\"\r\n" +
-            "\"2026-05-01 12:00:00\"\t\"500\"\t\"General\"\t\"'=1+1\"\t\"System.Exception\"\t\"GET\"\t\"/api/books\"\t\"\"\t\"\"\t\"web-1\"\t\"0HN1\"\r\n"));
-        Assert.That($"{response.Content.Headers.ContentDisposition}", Does.StartWith("attachment; filename=api-errors-"));
+        using var response = await _app.SendAsync(HttpMethod.Get, $"{Page}/export/{format}?search=books&codes=General&status=500&server=web-1&separator=tab", _cookie);
+        var file = await response.Content.ReadAsByteArrayAsync();
+        if (format == "xlsx")
+            assertExcel(ExcelFile.Read(file));
+        else
+            Assert.That(Encoding.UTF8.GetString(file), Is.EqualTo("\uFEFF" +
+                "\"At (UTC)\"\t\"Status\"\t\"Code\"\t\"Message\"\t\"Exception\"\t\"Method\"\t\"Path\"\t\"User\"\t\"Account id\"\t\"Server\"\t\"Request id\"\r\n" +
+                "\"2026-05-01 12:00:00\"\t\"500\"\t\"General\"\t\"'=1+1\"\t\"System.Exception\"\t\"GET\"\t\"/api/books\"\t\"\"\t\"\"\t\"web-1\"\t\"0HN1\"\r\n"));
+        Assert.That($"{response.Content.Headers.ContentDisposition}", Does.StartWith("attachment; filename=api-errors-").And.EndsWith($".{format}"));
         await using var db = _database.Open();
         var entry = await db.AuditEntries.SingleAsync(e => e.Kind == "ApiErrorsExported");
         Assert.That(entry.Changes, Is.EqualTo("""[{"field":"Search"},{"field":"Codes","old":null,"new":"General"},{"field":"Status","old":null,"new":500},""" +
             """{"field":"Server","old":null,"new":"web-1"}]"""));
     }
 
-    [Test]
-    public async Task A_page_of_another_site_cannot_export()
+    [TestCase("csv")]
+    [TestCase("xlsx")]
+    public async Task A_page_of_another_site_cannot_export(string format)
     {
-        using var response = await _app.SendAsync(HttpMethod.Get, $"{Page}/export", _cookie, origin: null, site: "cross-site");
+        using var response = await _app.SendAsync(HttpMethod.Get, $"{Page}/export/{format}", _cookie, origin: null, site: "cross-site");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+    }
+
+    private static void assertExcel(ExcelFile file)
+    {
+        Assert.That(file.SheetName, Is.EqualTo("API errors"));
+        Assert.That(file.Rows, Has.Length.EqualTo(2));
+        Assert.That(file.ValuesOf(0), Is.EqualTo(
+            new[] { "At (UTC)", "Status", "Code", "Message", "Exception", "Method", "Path", "User", "Account id", "Server", "Request id" }));
+        Assert.That(file.ValuesOf(1), Is.EqualTo(new object?[]
+        {
+            new DateTime(2026, 5, 1, 12, 0, 0, DateTimeKind.Utc), 500, "General", "=1+1", "System.Exception", "GET", "/api/books", null, null, "web-1", "0HN1"
+        }));
+        Assert.That(file.HasFormulas, Is.False);
     }
 }

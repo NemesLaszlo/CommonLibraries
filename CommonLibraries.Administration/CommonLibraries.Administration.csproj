@@ -6,6 +6,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="LargeXlsx" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../CommonLibraries.Accounts/CommonLibraries.Accounts.csproj" />
     <InternalsVisibleTo Include="CommonLibraries.Tests" />
   </ItemGroup>

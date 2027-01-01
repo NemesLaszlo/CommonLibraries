@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using CommonLibraries.Accounts.Models.Accounts;
 using CommonLibraries.Administration.Models.Audit;
+using CommonLibraries.Tests.Administration.Export;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 
@@ -74,7 +75,6 @@ public class AuditQueriesTests(DatabaseEngine engine)
     public async Task A_search_finds_a_part_of_the_names_and_of_the_target(string search, string expected)
     {
         await assertFindsAsync($"search={Uri.EscapeDataString(search)}", expected);
-        Assert.That(await exportedAsync($"search={Uri.EscapeDataString(search)}"), Has.Length.EqualTo(expected.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length));
     }
 
     [Test]
@@ -178,13 +178,8 @@ public class AuditQueriesTests(DatabaseEngine engine)
         // Those of the same time have no order that matters.
         Assert.That(namesOf(page), Is.EquivalentTo(expected.Split(' ', StringSplitOptions.RemoveEmptyEntries)), filter);
         Assert.That((int)page["totalItemCount"]!, Is.EqualTo(namesOf(page).Length), filter);
-    }
-
-    private async Task<string[]> exportedAsync(string filter)
-    {
-        using var response = await _app.SendAsync(HttpMethod.Get, $"api/administration/audit/export?{filter}&to=2026-06-01", _cookie);
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        return [.. (await response.Content.ReadAsStringAsync()).Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Skip(1)];
+        if (limit)
+            await _app.AssertExportsAsync("api/administration/audit/export", $"{filter}&to=2026-06-01", _cookie, namesOf(page).Length);
     }
 
     private async Task<JsonObject> readAsync(string path)
