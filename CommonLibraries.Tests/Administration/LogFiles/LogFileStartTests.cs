@@ -1,7 +1,6 @@
 using CommonLibraries.Administration.Models.LogFiles;
 using CommonLibraries.Administration.Models.Status;
 using CommonLibraries.Administration.Services.LogFiles;
-using CommonLibraries.Administration.Services.Status;
 using CommonLibraries.AspNetCore.Cli;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
@@ -185,6 +184,6 @@ public class LogFileStartTests
     private static async Task<(string Name, string Value, StatusState State)[]> linesOfStatusAsync(WebApplication app)
     {
         await using var scope = app.Services.CreateAsyncScope();
-        return [.. (await scope.ServiceProvider.GetServices<IStatusSource>().OfType<LogFileStatus>().Single().GetAsync(default)).Select(l => (l.Name, l.Value, l.State))];
+        return [.. (await scope.ServiceProvider.GetRequiredService<LogFileStatus>().GetAsync(default)).Select(l => (l.Name, l.Value, l.State))];
     }
 }

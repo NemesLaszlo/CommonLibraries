@@ -51,7 +51,7 @@ public class AdministrationBuilder
     /// <summary>Adds lines of the application to the status page.</summary>
     public AdministrationBuilder AddStatus<TSource>() where TSource : class, IStatusSource
     {
-        _services.AddScoped<IStatusSource, TSource>();
+        _services.AddStatusSource<TSource>();
         return this;
     }
 

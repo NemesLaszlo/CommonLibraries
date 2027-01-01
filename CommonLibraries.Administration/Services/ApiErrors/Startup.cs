@@ -18,7 +18,7 @@ internal static class ApiErrorsStartupExtensions
         services.AddSingleton<ApiErrorRecorder>();
         services.AddHostedService<ApiErrorWriter>();
         services.AddScoped<IApiErrorQueryService, ApiErrorQueryService>();
-        services.AddScoped<IStatusSource, ApiErrorStatus>();
+        services.AddStatusSource<ApiErrorStatus>();
         // Around all other filters, so it sees what they made of an exception.
         services.Configure<MvcOptions>(options => options.Filters.Add<ApiErrorFilter>(int.MinValue));
         // The first one, because a handler of the application that answers keeps the others from seeing the error.

@@ -1,5 +1,4 @@
 using CommonLibraries.Administration.Services.AppConfig;
-using CommonLibraries.Administration.Services.Status;
 using CommonLibraries.AspNetCore.Services.LogHelperService;
 using CommonLibraries.Tests.Administration.LogFiles;
 using CommonLibraries.Tests.Infrastructure;
@@ -48,7 +47,7 @@ public class AppLogLevelServiceTests
             app.Logger.LogDebug("Then");
             Assert.That(app.Services.GetRequiredService<ILogHelperService>().GetCurrentMinLevel(LogChannel.Microsoft), Is.EqualTo(LogEventLevel.Error));
             await using var scope = app.Services.CreateAsyncScope();
-            var lines = await scope.ServiceProvider.GetServices<IStatusSource>().OfType<AppConfigStatus>().Single().GetAsync(default);
+            var lines = await scope.ServiceProvider.GetRequiredService<AppConfigStatus>().GetAsync(default);
             Assert.That(lines.Single(l => l.Name == "LogLevels").Value, Is.EqualTo("Default Debug, Microsoft Error, System Debug"));
         }
         await using var restarted = await startAsync(sink, new() { ["Serilog:MinimumLevel"] = "Warning" });

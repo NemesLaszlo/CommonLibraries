@@ -20,7 +20,7 @@ internal static class AppConfigStartupExtensions
         // The page
         services.AddSingleton(fields);
         services.AddScoped<IAppConfigService, AppConfigService>();
-        services.AddScoped<IStatusSource, AppConfigStatus>();
+        services.AddStatusSource<AppConfigStatus>();
         services.AddChecked<AppConfigSettings>(configuration, AppConfigSettings.Section);
 
         // The logo

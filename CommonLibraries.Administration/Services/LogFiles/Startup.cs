@@ -23,7 +23,7 @@ internal static class LogFilesStartupExtensions
         // The page
         services.AddSingleton<LogFileStore>();
         services.AddScoped<ILogFileService, LogFileService>();
-        services.AddScoped<IStatusSource, LogFileStatus>();
+        services.AddStatusSource<LogFileStatus>();
     }
 
     /// <summary>Says in the log when there are no files, or when they are not as the page needs them. The application starts all the same.</summary>

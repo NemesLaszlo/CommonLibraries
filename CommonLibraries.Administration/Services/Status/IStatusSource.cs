@@ -8,6 +8,9 @@ namespace CommonLibraries.Administration.Services.Status;
 /// </summary>
 public interface IStatusSource
 {
-    /// <summary>The lines, in the order of the page. A source that is slow or fails does not stop the others.</summary>
+    /// <summary>
+    /// The lines, in the order of the page. All sources are asked at the same time, each with a scope of its own. One that fails, or takes
+    /// longer than five seconds, has a line that says so.
+    /// </summary>
     Task<IReadOnlyList<StatusLine>> GetAsync(CancellationToken cancelToken);
 }

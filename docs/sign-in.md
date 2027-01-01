@@ -454,7 +454,8 @@ Providers and the domain have limits of their own.
   or a token.
 - For an audit, register an `IAccountEvents` with `AddScoped`. It hears of new accounts, changed permissions, linked logins and names that
   are blocked after wrong passwords.
-- `IDirectoryStatus` says when this server last asked the directory, and whether it answered. A status page can show it.
+- `IDirectoryStatus` says when this server last asked the directory, and whether it answered. The
+  [status page](administration-status.md) shows it.
 
 ## What was never tried
 

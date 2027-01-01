@@ -58,11 +58,11 @@ public static class AdministrationStartup
         services.AddSingleton<AdministrationStart>();
         services.AddHostedService(provider => provider.GetRequiredService<AdministrationStart>());
         services.AddControllers().ConfigureApplicationPartManager(parts => parts.FeatureProviders.Add(new AdministrationControllerProvider()));
+        services.AddStatus();
         services.AddAppConfig(configuration, fields);
         services.AddAudit(kinds, fields);
         services.AddApiErrors(fields);
         services.AddLogFiles();
-        services.AddStatus();
         services.AddCleanUp(configuration);
         configure?.Invoke(new AdministrationBuilder(services, kinds, fields));
     }

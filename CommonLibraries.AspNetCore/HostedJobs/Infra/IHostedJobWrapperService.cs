@@ -10,4 +10,7 @@ internal interface IHostedJobWrapperService : IHostedService
     Type JobType { get; }
 
     void Initialize();
+
+    /// <summary>What it does at the moment, and how its last run ended.</summary>
+    HostedJobStatus GetStatus();
 }

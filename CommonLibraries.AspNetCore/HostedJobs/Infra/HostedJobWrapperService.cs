@@ -34,6 +34,7 @@ internal sealed class HostedJobWrapperService<TJob, TSettings>(
     private HostedJobSlot? nextSlot;
     private HostedJobSlot? lastSlot;
     private Task runningJob = Task.CompletedTask;
+    private HostedJobRun? lastRun;
 
     public string Name => job.Name;
 
@@ -44,6 +45,12 @@ internal sealed class HostedJobWrapperService<TJob, TSettings>(
         var monitor = job.GetSettings();
         reloadConfig(monitor.CurrentValue);
         changeListener = monitor.OnChange((jobSettings, _) => reloadConfig(jobSettings));
+    }
+
+    public HostedJobStatus GetStatus()
+    {
+        lock (gate)
+            return new HostedJobStatus(job.Name, stateNow(), lastRun, nextSlot?.Utc);
     }
 
     public Task StartAsync(CancellationToken cancellationToken)
@@ -75,6 +82,22 @@ internal sealed class HostedJobWrapperService<TJob, TSettings>(
         changeListener?.Dispose();
         lock (gate)
             timer?.Dispose();
+    }
+
+    // Under the gate.
+    private HostedJobState stateNow()
+    {
+        if (settings == null)
+            return HostedJobState.NotStarted;
+        if (!runningJob.IsCompleted)
+            return HostedJobState.Running;
+        return nextSlot == null ? HostedJobState.Off : HostedJobState.Waiting;
+    }
+
+    private void remember(bool succeeded)
+    {
+        lock (gate)
+            lastRun = new HostedJobRun(DateTime.UtcNow, succeeded);
     }
 
     private void reloadConfig(TSettings newSettings)
@@ -219,6 +242,7 @@ internal sealed class HostedJobWrapperService<TJob, TSettings>(
             cancelToken.ThrowIfCancellationRequested();
             await using var scope = sp.CreateAsyncScope();
             await job.Run(runSettings, scope.ServiceProvider, cancelToken);
+            remember(succeeded: true);
             // A job that runs every few seconds would fill the log with this line.
             var isFrequent = runSettings.IntervalSettings?.Interval < TimeSpan.FromMinutes(1);
             log.Log(isFrequent ? LogLevel.Debug : LogLevel.Information, "Hosted job: '{Job}' completed successfully", job.Name);
@@ -229,6 +253,7 @@ internal sealed class HostedJobWrapperService<TJob, TSettings>(
         }
         catch (Exception ex)
         {
+            remember(succeeded: false);
             log.LogError(ex, "Hosted job: '{Job}' failed", job.Name);
         }
     }

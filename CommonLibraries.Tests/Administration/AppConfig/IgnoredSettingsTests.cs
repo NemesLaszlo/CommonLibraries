@@ -1,6 +1,5 @@
 using CommonLibraries.Administration.Models.Status;
 using CommonLibraries.Administration.Services.AppConfig;
-using CommonLibraries.Administration.Services.Status;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -95,6 +94,6 @@ public class IgnoredSettingsTests
     private static async Task<(string Name, string Value, StatusState State)[]> linesAsync(WebApplication app)
     {
         await using var scope = app.Services.CreateAsyncScope();
-        return [.. (await scope.ServiceProvider.GetServices<IStatusSource>().OfType<AppConfigStatus>().Single().GetAsync(default)).Select(l => (l.Name, l.Value, l.State))];
+        return [.. (await scope.ServiceProvider.GetRequiredService<AppConfigStatus>().GetAsync(default)).Select(l => (l.Name, l.Value, l.State))];
     }
 }

@@ -5,7 +5,6 @@ using System.Text.RegularExpressions;
 using CommonLibraries.Administration.Models.ApiErrors;
 using CommonLibraries.Administration.Models.Status;
 using CommonLibraries.Administration.Services.ApiErrors;
-using CommonLibraries.Administration.Services.Status;
 using CommonLibraries.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
@@ -55,7 +54,7 @@ public partial class ApiErrorWriterTests
         Assert.That((errors.Length, errors.Count(e => e.AccountId == ada.Id)), Is.EqualTo((60, 20)));
 
         await using var scope = app.Services.CreateAsyncScope();
-        var line = (await scope.ServiceProvider.GetServices<IStatusSource>().OfType<ApiErrorStatus>().Single().GetAsync(default)).Single();
+        var line = (await scope.ServiceProvider.GetRequiredService<ApiErrorStatus>().GetAsync(default)).Single();
         Assert.That((line.Section, line.Name, line.Value, line.State), Is.EqualTo(("ApiErrors", "NotStoredInLastHour", "340", StatusState.Warning)));
     }
 

@@ -3,8 +3,8 @@ using System.Globalization;
 namespace CommonLibraries.Administration.Models.Status;
 
 /// <summary>
-/// One line of the status page. Never put a password, a connection string, an address of a server or a path into one: everybody who may
-/// open the page sees it.
+/// One line of the status page. Never put a password, a key, a connection string or a path into one: everybody who may open the page sees
+/// it.
 /// </summary>
 public sealed record StatusLine
 {
@@ -16,6 +16,11 @@ public sealed record StatusLine
 
     /// <summary>What the line is about. The page has the words for it.</summary>
     public string Name { get; }
+
+    /// <summary>
+    /// The one of several that the line is about, such as a job. It is a name that the page shows as it is. Null when there is only one.
+    /// </summary>
+    public string? Subject { get; init; }
 
     /// <summary>The value, in the form that <see cref="Type"/> says.</summary>
     public string Value { get; }

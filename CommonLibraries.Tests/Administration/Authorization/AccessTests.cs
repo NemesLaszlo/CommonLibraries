@@ -41,6 +41,7 @@ public partial class AccessTests
         ["PUT api/administration/app-config/logo"] = "SuperAdmin",
         ["DELETE api/administration/app-config/logo"] = "SuperAdmin",
         ["GET api/administration/logo/{key}"] = Everybody,
+        ["GET api/administration/status"] = "StatusReader",
         ["GET test/pages/audit"] = "AuditReader",
         ["POST test/pages/audit"] = "AuditReader",
         ["GET test/pages/audit/download"] = "AuditReader",
